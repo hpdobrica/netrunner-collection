@@ -21,7 +21,7 @@ pack.
 
 | Term | Means | Not |
 |---|---|---|
-| **Collection** | Everything you own, and the part of the app with Cards, Decks and Stats | |
+| **Collection** | Everything you own | |
 | **Cards** | The page that lists your collection | Collection list |
 | **Owned** | Copies you have, including those in built decks | |
 | **Built deck** | A deck marked as built: its cards are physically in it | |
@@ -39,12 +39,20 @@ pack.
 | **Normal packs**, **grid draft** | The two draft types | |
 | **Round**, **seat** | Which pack a player opens, and which player opens it | |
 | **Pool** | The cards one player has picked | |
+| **Print list** | The cards of a draft set to print, with checkboxes for what to include. Not the print queue, which holds cards already in a PDF | |
 | **Pull list** | The cards of a draft set, in the order to take them out of the collection | |
-| **Draft set number** | The number the random choices start from. `seed` in the code | set number |
+| **Seed** | The text the random choices start from, such as `2af3d47k` | draft set number |
 | **Draft settings** | The rules for making a draft set. `config` in the code | |
 | **Slot** | A place in a pack for one type of card | |
+| **Flex slot** | A slot that takes any of several card types | |
 | **Role** | What a card does in a deck, such as economy or killer | tag |
 | **Staple** | A basic economy card that every draft set has a fixed number of | |
+| **Staple fallback** | The option to use staples further down the list when you don't have enough of the top ones | |
+| **Power card** | A very strong card. At most one per pack | bomb |
+| **Playable card** | Any other reviewed card | |
+| **Heavy agenda** | An agenda that needs 5 or more advancements | |
+| **Ignore collection limits** | The option to make packs from any card with a limit above 0, whatever you own | ideal packs |
+| **Quick check**, **longer check** | The two checks that run when you save draft settings | trial run |
 | **Copy limit** | How many copies of a card a draft set may hold at a 6-player table | |
 
 ## Not consistent yet

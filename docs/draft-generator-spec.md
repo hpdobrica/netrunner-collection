@@ -12,7 +12,8 @@ published product. See the
 [glossary](glossary.md).
 
 The generator is written directly in JavaScript here. The Python version gets no more features; it stays as the
-reference to compare with. This plan replaces its `CONFIG_PLAN.md`. The reasoning behind the pack rules stays in its
+reference to compare with. This plan replaces its `CONFIG_PLAN.md`. Its snapshots, files for making a Python draft set
+again, are dropped on purpose. The reasoning behind the pack rules stays in its
 `PROPOSAL.md`.
 
 **Two draft types:**
@@ -26,6 +27,9 @@ reference to compare with. This plan replaces its `CONFIG_PLAN.md`. The reasonin
 
 Not in this plan: drafting normal packs in the app, remote drafting, other pack sizes in the UI, changing a card's roles,
 and packs with cards only FFG published.
+
+Other pack sizes would need exact halves rounded to the even number, as Python does, when counting packs per player. With 15 and 9
+cards that never comes up.
 
 ## What the app already has
 
@@ -47,7 +51,7 @@ In `static/draft/`:
 
 | File | Holds |
 |---|---|
-| `config.js` | The default settings and the loader that merges and checks changes |
+| `config.js` | The default settings. From step 4 also the loader, which merges and checks changes |
 | `cards.json` | The reviewed card file |
 | `generate.js` | The generator. No page, storage or network access |
 | `random.js` | Repeatable random numbers from a seed |
@@ -55,8 +59,8 @@ In `static/draft/`:
 
 - All of them go into `FILES` in `sw.js`, so making packs works offline. The security policy already allows workers from
   the app's own files.
-- The generator gets everything as inputs: the config, the cards, the owned copies, the request and the source of random
-  numbers. It has no globals to change.
+- The generator gets everything as inputs: the config, the cards, the owned copies, the request and the function that makes
+  random numbers from a seed. It has no globals to change.
 - `loadDB` must also check `agenda_points` and `advancement_cost` as numbers. It doesn't today, because nothing uses them.
 
 ## The card file
@@ -70,18 +74,30 @@ In `static/draft/`:
 | `title` | For people reading the file, and to find the card if the code isn't known |
 | `slot` | The card type, except that fracters, decoders and killers are `breaker` |
 | `roles` | `barrier gate sentry etr fracter decoder killer ai console econ` |
-| `tier` | `power`, `playable`, `excluded` or `untagged` (not reviewed yet) |
-| `copies` | The copy limit; blank if there is none |
-| `cube` | Whether the Stimhack cube has it. Only breaks ties when choosing what to print |
+| `tier` | `playable` or `power` (at most one per pack) |
+| `limit` | The copy limit, our decision. 0 means the card isn't used |
+| `anrsealed` | Copies in anrsealed's card pool. Where the limit starts when a card at 0 is turned on |
+| `stimhack` | Copies in the Stimhack cube. Only breaks ties when choosing what to print |
 | `package`, `reason` | Notes from the review |
 
 - Side, faction, agenda points and advancement costs come from the app's NetrunnerDB data.
-- **731 cards:** 610 can go in packs, 59 are excluded, and 62 (Vantage Point) are untagged and stay out until reviewed.
+- **Every card in the file is reviewed, and the limit alone decides whether it's used.** There are no excluded or untagged cards.
+- **669 cards:** 610 can go in packs and 59 have limit 0. Superdeep Borehole is the only one of those with tier `power`, as its
+  review says. 15 of the 59 have a reason from the review; the conversion gives the others "Left out by anrsealed".
+- **Cards that aren't in the file can't be used at all:** identities, cards only FFG published, and Vantage Point until its 62 cards
+  are reviewed.
 - **The order of the file is fixed**, and the generator goes through cards in that order. It never sorts by code, or by name
   in the device's language: either could give other packs for the same seed. It starts in the order Python sorts titles.
   Lists on screen keep sorting by name.
 - A new set isn't used in packs until its cards are added here.
 - Blood in the Water (cost X) always counts as 5 advancements.
+
+**When the device's card data is older than the card file**, it can miss cards that the file has, such as those of a new set:
+- At startup, the app also refreshes the card data if the app was updated since the last refresh, not only after a week. It does so
+  in the background, as now, and tries again at the next start if it fails.
+- A card whose code isn't known is looked up by its title. If that fails too, it's left out of the packs, with a note that says how
+  many cards were left out and why, and a **Refresh card data** button. (`CONFIG_PLAN.md` had an error here, but then one unknown
+  card would stop all packs.)
 
 ## Settings
 
@@ -206,19 +222,26 @@ What the less obvious ones mean:
 
 Only changes are stored, with the `version`: `{"version": 1, "copies": {"changed_limits": [{"code": "30053", "title": "Spin Doctor", "limit": 4}]}}`.
 
-- Slots and minimums keep the default order, because order affects which packs a seed gives. An item with the same name
-  replaces the default one in place; a new one goes at the end. 0 removes it.
-- The staple order is replaced as a whole.
+- Slots and minimums keep the default order, because order affects which packs a seed gives. A new item goes at the end.
+- In an item that the defaults already have, only the values you change are replaced. With 3 flex slots, they still accept the
+  same card types; with a new maximum for economy, its minimum stays.
+- 0 simply means 0: no slots of that type, no minimum, or, as a maximum, none allowed. No maximum is `null`.
+- Lists inside an item, such as the types a flex slot accepts, are replaced as a whole. So is the staple order.
 - Numbers are stored as written here. Percentages are only for display.
+- All changes can be reset at once, or one setting at a time.
+- In the app, the minus button stops at 1 for ICE and breaker slots, and says why: matching ICE to breakers needs both.
 
 ### Copy limits
 
 | Limit | What happens |
 |---|---|
-| 1 up to the highest limit | The card's new limit, also for an excluded or untagged card. For an untagged one the app warns that its roles were never reviewed |
+| 1 up to the highest limit | The card's new limit, also if the card file has 0 |
 | 0 | The card is never used |
 | Above the highest limit | Not allowed |
 
+- Turning on a card at 0 starts at its `anrsealed` count, at most 3, or at 1 if there is none.
+- Each card shows its limit next to the copies you own, such as "Limit 3, you own 1", because a higher limit does nothing without
+  more copies. If you changed it, it also shows "Default: 3", and the reason if the card file has one.
 - If the highest limit is below a reviewed limit, the card is lowered to it.
 - A limit has no effect on a card used as a staple, which has its own count. The app says so.
 - The copy limit is about the packs. The 3-copy limit for a deck is separate.
@@ -237,11 +260,12 @@ It returns all problems at once, each naming its setting:
 
 - wrong types, negative numbers, shares above 100%, a minimum above its maximum
 - unknown setting names, and a missing or unknown `version`
-- slots that don't add up to 15, unknown slots or types, more than one flex slot per side, a flex slot that accepts a type
+- slots that don't add up to `standard_pack_size` (flex slots included), unknown slots or types, more than one flex slot per side, a flex slot that accepts a type
   without a slot, fewer than 1 ICE or 1 breaker slot
 - staples that break the rules above, are listed twice (also under two codes), are on the wrong side, or are fewer than the
   titles used
-- unknown or repeated cards in the copy limits, identities, and cards only FFG published, each with its own message
+- unknown or repeated cards in the copy limits, identities, cards only FFG published, and cards not reviewed yet, each with its
+  own message
 - a highest limit or reference table size below 1
 
 A card with an unknown code is looked up by title, with a warning. If that fails too, it's a problem that names the card.
@@ -251,11 +275,10 @@ A card with an unknown code is looked up by title, with a warning. If that fails
 - The ICE and breaker types, and a card's slot following from its type.
 - No title twice in a pack.
 - Breakers of one type per pack: at most the breaker slots divided by 3, rounded up.
-- The console maximum never drops below 1 in small packs.
+- The console maximum never drops below 1 in small packs, unless it's set to 0.
 - Which cards are spread evenly over rounds, seats and packs.
 - The faction cap also applies to agenda packs.
 - A grid draft is for 2 players and sized for 3.
-- Exact halves round to the even number, as in Python. `Math.round` gives a different pack count at some sizes.
 - How long the search tries.
 
 ## Making a draft set
@@ -264,43 +287,133 @@ The settings never mention players or the draft type. Those are part of each req
 
 | Choice | Default |
 |---|---|
-| Draft type | Grid draft |
-| Players (normal packs) | 2–10 |
-| Use cards in built decks | Off: packs only use cards that are free, so decks marked as built on the Decks page stay together |
+| Draft type | Grid draft the first time, then your last choice |
+| Players (normal packs, 2–10) | 2 the first time, then your last choice |
+| Use cards in built decks | Off: packs only use cards that are free, so decks marked as built on the Decks page stay together. Python counts them by default. Not shown with *Ignore collection limits*, where the packs don't depend on the collection |
 | Staple fallback | Off |
-| Ignore collection limits | Off |
-| Draft set number (the seed) | Random, shown with the draft set |
+| Ignore collection limits | Off, but on if you'd have to print at least three quarters of the draft set, see below |
+| Seed | Random, shown with the draft set. You can type your own |
 
-**Ignore collection limits** makes packs from any reviewed card in any number, so a draft set never fails because of what you own.
-The result lists the whole draft set, and which of its cards you still need to print. The copy limits still apply, and the staple
+**Ignore collection limits** makes packs from any card with a limit above 0, in any number, so a draft set never fails because of what you own.
+The result lists the whole draft set, and which of its cards you still need to print (see "The print list"). The copy limits still apply, and the staple
 fallback doesn't, because the top staples are always available. Python calls this "ideal packs" and has it only for normal
 packs; here it works for grid drafts too, so those are tested with the checker and not against Python.
 
-The same number gives the same packs only with the same settings, collection, card data and app version.
+**Counting what's missing.** As soon as the draft type and players are chosen, and again whenever a choice changes, the app
+shows "You'd need to print at least 78 of 240 cards". It counts without making packs:
+- For each of Corp, agendas and Runner, it compares what the draft set needs with the usable copies (allowed in packs, and
+  within the copy limit): the staples, the cards of each type, and the cards with each role.
+- One card can fill both a type and a role, so the larger of the two shortages counts, not their sum. Missing staples are added.
+- It skips rules that depend on the exact mix, such as faction balance, so it says "at least". In 27 tests the planned list was
+  at most 9 cards longer.
+- **At three quarters of the draft set or more, *Ignore collection limits* is on by default.** In those tests that meant at most
+  18% more cards to print, for more variety and no wait. The share is used and not the size of the collection, because the same
+  collection can be fine for 2 players and far too small for 6: System Gateway only is 32% and 76%.
+- Once you've set the option yourself, the app leaves it alone.
+- Copies in the print queue aren't owned, so they count as missing, but the app says how many of them are already queued.
+- With an empty collection, the page also offers **Add your cards**, which opens setup.
+
+**The seed** can be any text of up to 40 characters, such as `masquerade`. A random one has 8 small letters and digits, without
+lookalikes such as 0 and o. Capitals, and spaces at the start and end, don't matter. The same seed gives the same packs only with
+the same settings, collection, card data and app version. With *Ignore collection limits*, the collection doesn't matter.
+
+**The result names cards by code**, the one in the card file. Titles are looked up when they're shown.
+
+**The Draft tab has four screens.** There is one draft set and at most one draft at a time, and the tab opens where you left off:
+
+| Screen | Button | Goes to |
+|---|---|---|
+| **1. Form**, when there's no draft set | Make draft set | 2 |
+| | Change, next to "Draft settings" (from step 4) | The settings page, and back to 1 |
+| **2. Draft set**: the packs and the print list | Start draft (grid draft only) | 3 |
+| | New draft set, after asking | 1 |
+| **3. Picking** | The last pick | 4 |
+| | Abandon, after asking: deletes the picks, not the draft set | 2 |
+| **4. Finished**: both players' cards | Draft again, after asking: the same grids once more | 3 |
+| | New draft set, after asking | 1 |
+
+**New draft set** deletes the existing one. The question names it, such as "Normal packs for 6 players, made on 19 December", and says so
+if the players' cards are deleted too.
 
 **The result is one of three:**
 
 | Result | What the app shows |
 |---|---|
-| Packs | Grid: the draft can start. Normal: the packs and a pull list, see below |
-| The collection falls short | The cards to print, and whether the staple fallback would need fewer. One button makes the PDF and puts them in the print queue |
-| The settings can't make this draft set | Which rule failed. Never a crash |
+| Packs | The packs and the print list. Grid: the draft can start. Normal: also a pull list, see below |
+| No packs found: the search ran out of tries | "No packs found this time", and **Try again**, which uses a new random seed |
+| The settings can't make this draft set | Which setting is the problem. Only when counting proves it, such as 7 end-the-run ICE in 6 ICE slots |
 
-- Cards in the print queue aren't owned yet. Once they're marked printed, they're in the collection and the draft set can be made.
+- **A collection that falls short gets packs too.** The app plans which cards are missing, then makes the packs as if you had
+  them, and lists them to print. Python gives only the list, and you make the draft set again after printing. In 70 test draft
+  sets from 7 collection and draft combinations that fell short, the packs needed exactly the cards on the planned list.
+- If the staple fallback is off and would need fewer prints, the app says so.
+- It's never a crash. A search that fails doesn't prove that packs are impossible, so the app doesn't say they are.
+- If the settings were changed, "No packs found" also names the rules the packs kept breaking, such as "too many cards of one
+  faction", and offers to go back to the default settings. For that, the dealing step has to report which rules were still
+  broken. Python's doesn't.
+- **If planning the prints fails**, the app makes a draft set that ignores collection limits and lists the cards you're
+  missing for it. That list always works, but can be much longer than needed. Python stops with an error here, for example
+  for a grid draft from System Gateway only.
+- **Look for a shorter list** is a button shown only in that case. It continues planning in the background, with up to 16
+  tries instead of 4. It goes on from try 5, because the first 4 would fail the same way again. It can be cancelled, and the
+  first draft set stays until one with a shorter list is found. The app promises no time, and says so if it finds nothing shorter.
+  Next to the button it shows the counted minimum, so you know whether searching is worth it.
 - Making a draft set shows that it's working, and can be cancelled.
 
+**The print list** is shown with the packs, with checkboxes for what goes into the PDF. They only change what is printed, never
+the packs, and the number of cards changes as you tick them. One button makes the PDF and puts the cards in the print queue.
+
+| Checkbox | Starts |
+|---|---|
+| Not owned | Always on |
+| In built decks | On, so the decks stay whole. Off if you chose **Use cards in built decks** |
+| Free cards too, to print everything | Off |
+| Already in the print queue | Off |
+
+- Each copy the draft set needs is in one group. Free copies are used first, then copies in built decks. Copies that are missing
+  after that are in the print queue or not owned.
+- The print list and the pull list follow the collection as it is now. For a copy that has to come from a built deck, the pull
+  list names the deck. Once reprinted copies are marked printed, they're free, so the deck stays whole.
+- A grid draft can start before anything is printed, because the picking happens on the device.
+- **The draft set is kept on the device** until you delete it with **New draft set**, so it's still there after printing, and closing the
+  app halfway through sorting loses nothing. It isn't part of backups.
+
 **Normal packs, for drafting in person:**
-- The **pull list** is made for going through the collection once. Every card of the draft set is listed by set and card number,
-  under the printing you own, and each line says which packs its copies go into: `Hedge Fund 3× → C1, C4, C7`. You put each
+- The **pull list** is made for going through the collection once. Every card of the draft set has one line, by set and card number,
+  under the printing you own most of. The line says which packs its copies go into: `Hedge Fund 3× → C1, C4, C7`. You put each
   card straight on its pack's pile, with no sorting afterwards.
+- If you own a card from several sets, its line names them all with their card numbers: `Hedge Fund (System Gateway 75, …) 6× → …`.
+  Which copies you take is up to you. `bySet()` already returns the other sets.
+- Copies you still have to print are marked on the line, such as "1 to print".
 - Packs have short labels: C1, C2… for Corp, A1… for agendas, R1… for Runner. A key says which round and seat each is for.
 - The list can show one side at a time, because a 6-player draft set has 48 packs (18 Corp, 6 agenda, 24 Runner).
 - The **contents of each pack** are there too, to check a finished pack.
 - Both can be copied as text.
-- The last draft set is kept on the device until a new one replaces it, so closing the app halfway through sorting loses nothing.
-  It isn't part of backups.
 
-**Draft files** made by the Python generator can still be loaded for now. Remove that once making draft sets in the app works.
+**Draft files** made by the Python generator can be loaded until step 3, which removes it before the release. Users have never had it.
+
+## The tabs and the top bar
+
+Drafting uses the collection, built decks and the print queue, so Draft is no longer a separate part of the app.
+
+- **Cards, Decks, Stats and Draft are four equal tabs:** in a bar at the bottom on phones and tablets (up to 860 px, as the bar
+  for Collection and Draft is now), and in the top bar on wide screens. Decks and Stats need icons.
+- The tabs are in the page once, and only the styles decide where they and the top bar go, so both are easy to change back.
+- **The printer button, the lock and the options menu are in the top bar on every page**, also while picking.
+- **On phones and tablets the top bar scrolls away with the page.** On wide screens it stays, because it holds the tabs.
+- **A failed save shows a popup**, because the top bar may be out of sight. It says why, has **Try again**, and stays until the
+  save works or you close it. There's never more than one. "Saving…" and "Saved" stay in the top bar.
+
+Checked in a mock-up at 360 px, what depends on the top bar's place:
+- **The print queue menu** is fixed 52 px from the top on phones, so it would stay there while the bar scrolls away. Place it
+  relative to the bar instead (tested).
+- **The options menu** is 714 px tall, so its end can be behind the tabs. Limit its height and let it scroll.
+- Nothing else in the styles depends on it. Wide screens haven't been tried.
+
+**Printing from the Draft page:**
+- PDF progress and errors are shown next to the print list, with the same texts and buttons as on a deck's print page.
+- Print jobs are named after the draft set, such as "Grid draft 2af3d47k", with the seed.
+- A locked collection doesn't stop you from making draft sets or PDFs. Only marking cards as printed needs it unlocked, as now.
 
 ## Storing the settings
 
@@ -326,34 +439,75 @@ Changed settings go into the collection as one optional field, `draftConfig`, so
 
 Needed only once settings can be changed.
 
+**The Draft settings page** opens from the form, where a line shows the state: "Default", "3 changes" or "3 changes, might not work".
+It's off by default and turned on in the **⋯** menu. Until then the form doesn't have the line. The page has two parts:
+- **Cards:** search for a card and change its limit, and the staple order for Corp and Runner.
+- **Advanced** (step 5), closed at first, with a note that changes here can easily make packs impossible: slots, minimums, agenda
+  packs, balance and the rest.
+
 **Normal packs and grid drafts are checked separately**, each with its own result, such as "Works for grid drafts, not for
-normal packs". Settings can work for one and not the other: with 4 copies per staple, or 3 breaker slots and 1 program slot,
-the Python generator makes grids but fails at 15-card tables.
+normal packs". Settings can work for one and not the other: 4 copies per staple work for grids, but not for 15-card packs,
+because each player has only 3 Corp packs and no title is twice in a pack.
 
-1. **On every change**, the loader and a quick count: can the slots hold the minimums, do the staples fit, what would the
-   collection be short of. For grids and for normal packs at 2–10 players.
-2. **After saving**, a trial run in the background makes real packs with any number of copies: a grid draft set first, then
-   6 players, then the other sizes. It makes 2 tries each and never plans prints.
+1. **On every change**, the loader and the **settings count**, see "What the settings count checks" below, and what the collection would be short
+   of. For grids and for normal packs at 2–10 players. Settings that are invalid, or that counting proves
+   can't work for **either** draft type, can't be saved, but the edits are kept. If only one type can't work, it's a warning. So
+   is a collection that's short of cards: "you'd need to print at least N".
+2. **On Save, a quick check** makes real packs with any number of copies: a grid draft set first, then 6 players, then the other
+   sizes. It makes 2 tries each and never plans prints. It takes about 3 seconds on the PC. If it passes, the new settings are
+   used from then on. It stops at the first size that fails.
+3. **If it fails, a longer check starts by itself**, with the full 12 tries of a real draft set, because 2 tries can fail with
+   settings that work (seen with 3 breaker slots and 1 program slot). It checks the size that failed. If that
+   passes, the quick check goes on with the other sizes. If it fails, the warning names that size, and the others aren't checked. On
+   the PC it takes about 30 seconds when the settings can't work.
 
-| | Can it be saved? |
-|---|---|
-| The collection is short of cards | Yes, with "you'd need to print at least N" |
-| One draft type can't work, or a trial run failed | Yes, with a warning that names the type and sizes |
-| The settings are invalid, or counting proves that **neither** type can work | No, but the edits are kept |
+| When | What the app shows | Buttons |
+|---|---|---|
+| A check is running | "Checking…", and in the longer check "These settings might not work. Checking more thoroughly…" with the rules the packs kept breaking | **Stop and keep editing**, **Proceed anyway** |
+| The longer check passed | The new settings are in use | |
+| The longer check failed | "These settings probably don't work", with the reason, and the draft type and size that failed | **Proceed anyway**, **Discard changes** |
 
-- A failed trial run doesn't prove that settings are impossible, so it only warns.
-- For the likely cause, it puts your changes back to the default one at a time until packs work.
-- An interrupted check shows as "Not checked, might not work".
+- The settings can't be changed while a check is running. **Stop and keep editing** stops it and makes them editable again. After
+  a failed check they're editable too.
+- **Proceed anyway** saves at once, without asking again. The settings stay marked as "might not work".
+- Until a check passes or you choose **Proceed anyway**, drafts use the previous settings. The edits are kept on the device, also
+  if the app is closed.
+- A failed check doesn't prove that settings are impossible, so it never blocks saving.
+- For the likely cause (step 5), it puts your changes back to the default one at a time until packs work. The slots of one side
+  count as one change, because they must add up. If no single change is enough, it starts from the defaults and adds the changes
+  one by one until packs fail, and names the last one together with those before it.
+- When a check has passed, the app shows one Corp and one Runner pack from it as an example. They can hold cards you don't own,
+  and the app says so.
+- Settings aren't checked again after an app update. If they stop working, making a draft set says so.
+- Settings that came from a backup are used right away. They haven't been checked on this device, so they show as "Not checked, might not work".
 - Two ways back: to the defaults, and to the last settings that worked.
+
+**What the settings count checks.** It's not the count of missing cards on the form. Each problem names the setting that causes it:
+
+| Check | Example that can't work | Step |
+|---|---|---|
+| A staple doesn't have more copies than there are packs | 4 copies per player with only 3 Corp packs per player | 4 |
+| The staples fit in their slots | Two upgrade staples need 8 slots at 2 players, but there are only 6 | 4 |
+| There are enough cards, even with everything printed | Most resources set to 0, so the rest can't fill the slots | 4 |
+| The minimums fit in the slots, per pack and for the whole draft set: end the run, all ICE types together, economy, breaker types, consoles | At least 7 end-the-run ICE in a pack with 6 ICE slots | 5 |
+| Agenda packs can reach their points and stay under the limit for heavy agendas | 15 agendas worth at least 60 points | 5 |
+| The faction limits can work | At most 10% per faction, with too few neutral cards to fill the rest | 5 |
+
+A faction limit that only works with enough neutral cards in the packs gives a warning, and doesn't block saving.
 
 ## Testing
 
 The tests run in a browser, like those in `tests/draft/`, so nothing needs installing. They don't run on deploy.
 
 **1. The same packs as Python.** With the same random numbers, the default settings must give the same packs, prints and
-pull lists. This catches most porting mistakes.
-- The generator takes its random numbers as an input. The app uses `random.js`; the tests use a copy of Python's random
-  numbers that lives only in `tests/`. So draft set #5 in the app has other packs than draft set #5 in Python.
+pull lists. This catches most porting mistakes. Python's optional prints aren't compared, because the app doesn't have them.
+- **Python uses the app's random numbers, not the other way round.** The script below has the same few lines as `random.js` and
+  swaps them in while it runs, so `generate.py` doesn't change. The tests then cover the `random.js` that users run, and the same
+  seed gives the same packs in both. Tried with a simple generator: 30 draft sets, all valid and all different.
+- The generator takes a function as input that turns a text into a source of random numbers, because it starts a new one for each
+  part and try, from `seed/part/try`, as Python does.
+- For a collection that falls short, the planned print list is compared, and the packs with what Python makes once those cards
+  are added.
 - A script in the Python project writes the expected results, for the sample collections only: normal packs at several
   table sizes, a grid draft, the staple fallback, and two collections that fall short (NSG+NISEI ×1 for 6 players and
   System Gateway only for 2).
@@ -361,24 +515,56 @@ pull lists. This catches most porting mistakes.
   replaces it with a plain loop. `exp` may also differ in the last digit.
 - **Limit the effort.** If a few draft sets still differ only because of last digits, rely on the checker for those.
 
-**2. A checker that shares no code with the generator**, ported from `check_packs.py`. It first has to accept the draft sets made
+**2. A checker that shares no code with the generator**, ported from `check_packs.py`. It counts every card with the economy
+role, whatever its type, as the generator does. It first has to accept the draft sets made
 by Python and notice the deliberately broken ones from `test_generator.py`. Then it checks many seeds, table sizes and
-collections, and that every printed card has a Null Signal or NISEI printing.
+collections, and that every printed card has a Null Signal or NISEI printing. One of them is a grid draft from System Gateway
+only, where Python fails: once the listed cards are added, packs must be possible, also with the shorter list.
 
-**3. Loader tests**, one for each rule above, and that old and new backups restore as described.
+**The card file** has a test of its own: every card in it is in NetrunnerDB's current data, with the same title, side and type. That
+finds typos, and cards that were renamed.
+
+**3. Loader tests**, from step 4: one for each rule above, and that old and new backups restore as described.
+
+**4. Tests with changed settings**, from step 4. The checker then gets the settings as an input, and still works out everything
+else itself. Until then it can use the default numbers. Each test is one small change:
+
+| Change | What should happen |
+|---|---|
+| Spin Doctor's limit from 3 to 4 | Up to 4 copies in the packs |
+| Spin Doctor's limit from 3 to 0 | It never appears |
+| Echo's limit from 0 to 3 | It can appear |
+| Superdeep Borehole's limit from 0 to 1 | It can appear, and counts as the power card of its pack |
+| The highest limit set to 2 | No card except staples has more than 2 copies at a 6-player table |
+| A card at 0 used as a staple | Refused, until its limit is raised |
+| A different staple order | The new top 2 are used |
+| A card that was renamed or reprinted | Its limit and its place in the staple order still apply, and a reprint gives the same packs |
+| Packs checked against other settings than they were made with | The checker reports them as broken |
+
+In step 5, the same for the advanced settings:
+- A different slot mix, no upgrade slots, and 1 ICE and 1 breaker slot with lower minimums all work. 0 of either is refused.
+- Settings that contradict each other are blocked by the settings count.
+- Blood in the Water isn't heavy if heavy starts at 6 advancements.
+- A faction cap of 20% passes the settings count, but the check on Save names it as the likely cause, also when other settings were changed
+  too. If only two changes together fail, it names both.
 
 **This repository is public.** Test files never contain a real collection: not `2-players-my-collection`, and not
 the generator's saved grid draft set, which was also made from a backup.
 
 ## Steps
 
-1. **Commit the grid draft**, which is still uncommitted on `grid-draft`. The steps up to 3 build on it and stay off `main`.
-2. **Card file, config and generator**, with the checker and the comparison with Python. Rename `set.js` and `readSet()` to
-   `draft-set.js` and `readDraftSet()`. Nothing visible changes. Measure
-   how long it takes on a phone: a grid draft set, 6 and 10 players, and a collection that falls short.
-3. **Make a draft set on the Draft page**, with the default settings: both draft types, the pull list, the pack contents, the
-   cards to print and *Ignore collection limits*. **Then playtest**, because nothing has been playtested yet, **and release**.
-4. **Copy limits and staple order**, with storing the settings, the quick check, the trial run and its warnings. Off by
+1. **Make Draft a tab** next to Cards, Decks and Stats, see "The tabs and the top bar". The grid draft itself is already
+   committed on `grid-draft`. The steps up to 3 build on it and stay off `main`.
+   Update the README, which describes the old menu.
+2. **Card file, default settings and generator**, with the checker and the comparison with Python. Rename `set.js` and `readSet()` to
+   `draft-set.js` and `readDraftSet()`, and `tests/draft/grid-set.json` to `grid-draft-set.json`. Nothing visible changes. Measure
+   how long it takes on a phone: a grid draft set, 6 and 10 players, and System Gateway only at 2 players, which falls short.
+3. **Make a draft set on the Draft page**, with the default settings: the four screens, both draft types, *Use cards in built decks*,
+   the staple fallback, the pull list, the pack contents, the
+   count of what's missing, the print list with its checkboxes and PDF progress, "No packs found" with **Try again**, *Ignore collection limits*, and refreshing the card data after an app update. Remove loading draft files, and
+   update the README. **Then playtest**, because nothing has been playtested yet, **and release**.
+4. **Copy limits and staple order**, with the loader and its tests, the Draft settings page, storing the settings, the settings count, the checks on Save and their warnings,
+   the "settings can't make this" result, and the broken rules in "No packs found". Off by
    default, turned on in the app's settings.
 5. **Advanced settings** (slots, minimums, balance and the rest) with finding the likely cause, if playtesting shows they're
    needed.
@@ -386,11 +572,25 @@ the generator's saved grid draft set, which was also made from a backup.
 **One changelog entry for the whole feature.** Steps 1–3 are released together: nothing goes to `main`, and so to users,
 before step 3 is done. Every commit that changes `static/` still needs a `VERSION` bump, and until then says
 `Changelog: none (part of the draft feature, announced when it's released)`. The last commit before the release adds the
-entry, including that the Collection tab is now called Cards. Steps 4 and 5 come after that and get their own lines.
+entry, including that the Collection tab is now called Cards and that the tabs are at the bottom on phones. Steps 4 and 5 come after that and get their own lines.
+
+## Possible later improvements
+
+- **Saving several draft sets**, to run them again. It needs a list where you can open and delete them. Their cards have to be saved,
+  not only the seed, because the seed gives other packs once the collection changes.
+- **Optional print suggestions.** When the collection is big enough, Python also suggests up to 10 cards to print: more copies of
+  the card types the draft set uses most of, for variety, and better staples if the staple fallback filled in lower ones
+  (`optional_prints()` in `generate.py`). Left out of the first version on purpose. Worth adding if drafts feel too similar.
 
 ## Risks
 
-- **Speed on a phone is unknown.** On the PC, Python took 0.04–0.5 seconds for draft sets that worked, and 2 and 5 seconds for two
-  that needed prints. Settings that can't work took 40 seconds or more. If step 2 shows it's too slow, reduce the search
+- **Speed on a phone is unknown.** On the PC, Python took 0.04–0.5 seconds for draft sets that worked, and 4 to 28 seconds for
+  those that needed prints: 4 for NSG+NISEI ×1 at 6 players, 20 for System Gateway only at 2, 28 for an empty collection at 10. Settings that can't work took 40 seconds or more. If step 2 shows it's too slow, reduce the search
   for prints first.
+- **Rounding down makes some rules weaker in grids.** "At least 1 barrier" becomes 0.6 and then 0 in a 9-card grid, so about 1
+  in 10 Corp grids lacks an ICE type. The draft set as a whole still has enough. It's kept for now, so the packs can be compared
+  with Python's, and gets a comment in `generate.js` where the numbers are scaled. Look at it again after playtesting. Rounding to
+  the nearest number worked for all 60 grid draft sets tried: every Corp grid had all three ICE types and at least 2 economy
+  cards, and the console rule above wasn't needed. But the grids were more alike, and whether small collections need more prints
+  wasn't tested.
 - **Vantage Point** needs its 62 cards reviewed before it can be in packs. Planned for once the feature works well.
