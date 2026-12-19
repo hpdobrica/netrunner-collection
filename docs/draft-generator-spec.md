@@ -7,7 +7,8 @@ Status: planned, nothing implemented · 2026-12-19
 The app makes balanced draft packs from your own collection, with settings you can change later. It replaces the
 draft file made by the Python generator (`generate.py`, in the separate `drafting-exploration` project).
 
-All the packs or grids made for one draft are called a **kit** here, because a set is already a product. See the
+All the packs or grids made for one draft are called a **draft set** here, never just a set, which is a
+published product. See the
 [glossary](glossary.md).
 
 The generator is written directly in JavaScript here. The Python version gets no more features; it stays as the
@@ -150,7 +151,7 @@ The full defaults, with the values the Python generator uses today:
     }
   },
   "balance": {
-    "whole_kit": {
+    "whole_draft_set": {
       "faction_share_tolerance": 0.05,
       "ice_to_breaker_tolerance": 0.2
     },
@@ -193,7 +194,7 @@ What the less obvious ones mean:
 | Setting | Meaning |
 |---|---|
 | `packs.standard_pack_size` | The pack that the slots and per-pack minimums are written for. Grids scale them down to 9 cards, rounded down, with more packs per player |
-| `minimums.per_player` | What the whole kit has at least, times the number of players it's sized for. No promise that each player ends up with that many |
+| `minimums.per_player` | What the whole draft set has at least, times the number of players it's sized for. No promise that each player ends up with that many |
 | `minimums.per_pack` | What every pack has at least (`min`) or at most (`max`) |
 | `faction_share_tolerance` | How far a faction's share of the faction cards may be from an even split. 0.05 means 20–30% for each of the 4 Corp factions |
 | `ice_to_breaker_tolerance` | How far each ICE type's share may be from the share of the breakers that beat it |
@@ -257,7 +258,7 @@ A card with an unknown code is looked up by title, with a warning. If that fails
 - Exact halves round to the even number, as in Python. `Math.round` gives a different pack count at some sizes.
 - How long the search tries.
 
-## Making a kit
+## Making a draft set
 
 The settings never mention players or the draft type. Those are part of each request:
 
@@ -268,10 +269,10 @@ The settings never mention players or the draft type. Those are part of each req
 | Use cards in built decks | Off: packs only use cards that are free, so decks marked as built on the Decks page stay together |
 | Staple fallback | Off |
 | Ignore collection limits | Off |
-| Kit number (the seed) | Random, shown with the kit |
+| Draft set number (the seed) | Random, shown with the draft set |
 
-**Ignore collection limits** makes packs from any reviewed card in any number, so a kit never fails because of what you own.
-The result lists the whole kit, and which of its cards you still need to print. The copy limits still apply, and the staple
+**Ignore collection limits** makes packs from any reviewed card in any number, so a draft set never fails because of what you own.
+The result lists the whole draft set, and which of its cards you still need to print. The copy limits still apply, and the staple
 fallback doesn't, because the top staples are always available. Python calls this "ideal packs" and has it only for normal
 packs; here it works for grid drafts too, so those are tested with the checker and not against Python.
 
@@ -283,23 +284,23 @@ The same number gives the same packs only with the same settings, collection, ca
 |---|---|
 | Packs | Grid: the draft can start. Normal: the packs and a pull list, see below |
 | The collection falls short | The cards to print, and whether the staple fallback would need fewer. One button makes the PDF and puts them in the print queue |
-| The settings can't make this kit | Which rule failed. Never a crash |
+| The settings can't make this draft set | Which rule failed. Never a crash |
 
-- Cards in the print queue aren't owned yet. Once they're marked printed, they're in the collection and the kit can be made.
-- Making a kit shows that it's working, and can be cancelled.
+- Cards in the print queue aren't owned yet. Once they're marked printed, they're in the collection and the draft set can be made.
+- Making a draft set shows that it's working, and can be cancelled.
 
 **Normal packs, for drafting in person:**
-- The **pull list** is made for going through the collection once. Every card of the kit is listed by set and card number,
+- The **pull list** is made for going through the collection once. Every card of the draft set is listed by set and card number,
   under the printing you own, and each line says which packs its copies go into: `Hedge Fund 3× → C1, C4, C7`. You put each
   card straight on its pack's pile, with no sorting afterwards.
 - Packs have short labels: C1, C2… for Corp, A1… for agendas, R1… for Runner. A key says which round and seat each is for.
-- The list can show one side at a time, because a 6-player kit has 48 packs (18 Corp, 6 agenda, 24 Runner).
+- The list can show one side at a time, because a 6-player draft set has 48 packs (18 Corp, 6 agenda, 24 Runner).
 - The **contents of each pack** are there too, to check a finished pack.
 - Both can be copied as text.
-- The last kit is kept on the device until a new one replaces it, so closing the app halfway through sorting loses nothing.
+- The last draft set is kept on the device until a new one replaces it, so closing the app halfway through sorting loses nothing.
   It isn't part of backups.
 
-**Draft files** made by the Python generator can still be loaded for now. Remove that once making kits in the app works.
+**Draft files** made by the Python generator can still be loaded for now. Remove that once making draft sets in the app works.
 
 ## Storing the settings
 
@@ -331,7 +332,7 @@ the Python generator makes grids but fails at 15-card tables.
 
 1. **On every change**, the loader and a quick count: can the slots hold the minimums, do the staples fit, what would the
    collection be short of. For grids and for normal packs at 2–10 players.
-2. **After saving**, a trial run in the background makes real packs with any number of copies: a grid kit first, then
+2. **After saving**, a trial run in the background makes real packs with any number of copies: a grid draft set first, then
    6 players, then the other sizes. It makes 2 tries each and never plans prints.
 
 | | Can it be saved? |
@@ -352,30 +353,30 @@ The tests run in a browser, like those in `tests/draft/`, so nothing needs insta
 **1. The same packs as Python.** With the same random numbers, the default settings must give the same packs, prints and
 pull lists. This catches most porting mistakes.
 - The generator takes its random numbers as an input. The app uses `random.js`; the tests use a copy of Python's random
-  numbers that lives only in `tests/`. So kit #5 in the app has other packs than kit #5 in Python.
+  numbers that lives only in `tests/`. So draft set #5 in the app has other packs than draft set #5 in Python.
 - A script in the Python project writes the expected results, for the sample collections only: normal packs at several
   table sizes, a grid draft, the staple fallback, and two collections that fall short (NSG+NISEI ×1 for 6 players and
   System Gateway only for 2).
 - Python 3.12's `sum()` adds decimals more precisely than a plain loop, and a last digit can change a choice. The script
   replaces it with a plain loop. `exp` may also differ in the last digit.
-- **Limit the effort.** If a few kits still differ only because of last digits, rely on the checker for those.
+- **Limit the effort.** If a few draft sets still differ only because of last digits, rely on the checker for those.
 
-**2. A checker that shares no code with the generator**, ported from `check_packs.py`. It first has to accept the kits made
+**2. A checker that shares no code with the generator**, ported from `check_packs.py`. It first has to accept the draft sets made
 by Python and notice the deliberately broken ones from `test_generator.py`. Then it checks many seeds, table sizes and
 collections, and that every printed card has a Null Signal or NISEI printing.
 
 **3. Loader tests**, one for each rule above, and that old and new backups restore as described.
 
 **This repository is public.** Test files never contain a real collection: not `2-players-my-collection`, and not
-the generator's saved grid kit, which was also made from a backup.
+the generator's saved grid draft set, which was also made from a backup.
 
 ## Steps
 
 1. **Commit the grid draft**, which is still uncommitted on `grid-draft`. The steps up to 3 build on it and stay off `main`.
 2. **Card file, config and generator**, with the checker and the comparison with Python. Rename `set.js` and `readSet()` to
-   match the glossary. Nothing visible changes. Measure
-   how long it takes on a phone: a grid kit, 6 and 10 players, and a collection that falls short.
-3. **Make a kit on the Draft page**, with the default settings: both draft types, the pull list, the pack contents, the
+   `draft-set.js` and `readDraftSet()`. Nothing visible changes. Measure
+   how long it takes on a phone: a grid draft set, 6 and 10 players, and a collection that falls short.
+3. **Make a draft set on the Draft page**, with the default settings: both draft types, the pull list, the pack contents, the
    cards to print and *Ignore collection limits*. **Then playtest**, because nothing has been playtested yet, **and release**.
 4. **Copy limits and staple order**, with storing the settings, the quick check, the trial run and its warnings. Off by
    default, turned on in the app's settings.
@@ -389,7 +390,7 @@ entry, including that the Collection tab is now called Cards. Steps 4 and 5 come
 
 ## Risks
 
-- **Speed on a phone is unknown.** On the PC, Python took 0.04–0.5 seconds for kits that worked, and 2 and 5 seconds for two
+- **Speed on a phone is unknown.** On the PC, Python took 0.04–0.5 seconds for draft sets that worked, and 2 and 5 seconds for two
   that needed prints. Settings that can't work took 40 seconds or more. If step 2 shows it's too slow, reduce the search
   for prints first.
 - **Vantage Point** needs its 62 cards reviewed before it can be in packs. Planned for once the feature works well.
