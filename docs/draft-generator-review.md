@@ -44,7 +44,7 @@ NSG+NISEI ×1) worked.
 **Fix.** If planning fails, use the missing cards from an *Ignore collection limits* draft set as the print list. Add this
 collection to the tests.
 
-**Status:** done. Accepted, with a **Look for a shorter list** button added that continues planning with up to 16 tries. In a
+**Status:** done, and **changed by item 25**: the example was partly wrong, and the button is gone. Accepted, with a **Look for a shorter list** button added that continues planning with up to 16 tries. In a
 test, the list from *Ignore collection limits* had 304–315 cards (10 seeds) against 185 with 16 tries, and all 15 draft sets
 made after adding the listed cards worked. Now in the plan under "Making a draft set" and "Testing".
 
@@ -312,4 +312,99 @@ After the 19 items, the whole plan was read once more. Settled then:
 - **Limits changed in Draft settings have no `reason`.** `CONFIG_PLAN.md` had it mainly for "Was 3", and the app shows "Default: 3"
   instead. The card file keeps its reasons.
 
-Nothing is open.
+## Second review
+
+**In progress: items 26–38 are open.**
+
+A second full review on 2026-12-20 found 19 more points. "Before step" is the step of the plan that needs the answer.
+
+| # | Item | Before step | Status |
+|---|---|---|---|
+| 20 | The print list can't be reached after the draft | 1 | done |
+| 21 | Draft without setup, and failed saves while picking | 1 | done |
+| 22 | Player names, who picks first and where you play have no screen | 3 | done |
+| 23 | How a draft set is stored, and what a second tab does | 3 | done |
+| 24 | Random numbers need an exact recipe | 2 | done |
+| 25 | Planning prints: wrong System Gateway example, and whether **Look for a shorter list** is needed | 3 | done |
+| 26 | JavaScript reorders objects that have card codes as keys | 2 | open |
+| 27 | The comparison tests need fixed card data and owned copies | 2 | open |
+| 28 | Step 2 renames `readSet()`, which step 3 removes | 2 | open |
+| 29 | Features missing from the list of step 3 | 3 | open |
+| 30 | Where **Add your cards** leads | 3 | open |
+| 31 | Refresh card data only when the card file has an unknown card | 3 | open |
+| 32 | When the form and the draft set screen redraw, without losing typed text | 3 | open |
+| 33 | Which choices are remembered | 3 | open |
+| 34 | The check on Save can't report each draft type separately, because it stops at the first failure | 4 | open |
+| 35 | Five cards have an `anrsealed` count of 0, so they should start at 1 | 4 | open |
+| 36 | Print tie-breaks also use the copy limit, not only `stimhack` | 2 | open |
+| 37 | Old editor ideas dropped without saying so | 5 | open |
+| 38 | Very large PDFs may fail on a phone (not tested) | 3 | open |
+
+**20. Print list after the draft.** Done. The finished screen has it too, for only the drafted cards or the whole draft set. Now in
+the plan under "Making a draft set".
+
+**21. Setup and failed saves.** Done. Draft works without setup, because drafts can be made by printing everything. A failed
+save doesn't stop a draft: you can keep picking, the popup warns you, and the next save that works includes every pick. Now in the
+plan under "The tabs and the top bar".
+
+**22. Names, first pick and where you play.** Done. The draft set screen gets the choice between **On this device** and **In person**, so a grid
+draft can also be played with real cards. Normal packs show it too, with **On this device** disabled. Names and who picks first are on
+that screen too, and **Draft again** now leads there instead of straight to picking. Now in the plan under "Making a draft set".
+
+**23. Storage.** Done. The draft set, names and picks are one record, with an ID and date, so a list of several can come later. Now in
+the plan under "Making a draft set".
+
+**24. Random numbers.** Done. sfc32 in `random.js` and in the Python script, with fixed rules for picking and shuffling, and a small
+test. The comparison with Python is dropped at the first intentional change to the pack rules, and each file will say so in a
+comment. Now in the plan under "Testing".
+
+**25. Planning prints.** Item 1 above is partly wrong: with the staple fallback off, planning works for System Gateway only (185
+prints, 10 of 10 draft sets valid). It fails with 4 tries only with the fallback on. With up to 16 tries that gave a list of 187.
+
+Done. Planning continues by itself until a try works, up to 16, so the button is gone. The *Ignore collection limits* list is only the
+last resort. The staple fallback tip is left out if only its own planning fails. How long 16 tries take wasn't measured. Now in the
+plan under "Making a draft set" and "Testing".
+
+### Open items
+
+The fixes below are suggestions, not decisions.
+
+**26. Card order in JavaScript.** Objects with card codes as keys are ordered by number, not in the order they were filled, which
+would change the packs. *Suggested:* use `Map` or lists wherever order matters. Where Python sorts titles, use the card file's order.
+Slot names are still sorted by name before dealing.
+
+**27. Fixed data for the comparison tests.** The expected packs depend on card facts and owned copies, which change over time.
+*Suggested:* put both in the test file, from the sample collections only.
+
+**28. Rename in step 2.** Step 2 renames `readSet()` to `readDraftSet()`, and step 3 removes loading draft files. The tests need
+another way to get their cards then, and the stats in `set.js` stay. *Suggested:* decide what is renamed, kept and removed.
+
+**29. Missing from step 3's list:** the long list when planning fails, progress and cancelling, the note about left-out cards, the
+staple fallback tip, and **Add your cards**. *Suggested:* add them.
+
+**30. Where Add your cards leads.** Once setup is done, `#welcome` redirects to the collection, so the button can't always open setup.
+Marking prints as printed also counts as having done setup, so setup is never offered after that. *Suggested:* open setup before
+it's done, and adding by set after.
+
+**31. Refreshing card data.** The plan refreshes after every app update, but the page doesn't know the app's `VERSION`. *Suggested:*
+refresh only when the card file has a card the device doesn't know.
+
+**32. Redrawing.** The form and the draft set screen depend on the collection, the print queue and the PDF progress. *Suggested:* say
+when they redraw, without losing typed text.
+
+**33. Remembered choices.** Only the draft type, the players and where you play are said to be remembered. *Suggested:* decide for
+the others, and which value applies to *Use cards in built decks* while it's hidden.
+
+**34. Check on Save per draft type.** The check stops at the first size that fails, so it can't say "works for normal packs, not for
+grids", as the plan promises. *Suggested:* check each type separately, and skip a type that counting already ruled out.
+
+**35. Cards with an `anrsealed` count of 0:** Storgotic Resonator, Direct Access, Jeitinho, The Nihilist and Whistleblower. Turned on,
+they would start at 0. *Suggested:* start at 1 if the count is 0 or missing.
+
+**36. Ties when choosing prints.** The plan says `stimhack` breaks them, but Python also uses the copy limit. *Suggested:* correct the
+plan.
+
+**37. Dropped without saying so:** the editor ideas (pack builder, sliders, live odds, dragging to reorder), opening the settings to
+everyone later, "Check now", and "works at some sizes". *Suggested:* decide for each, and list them.
+
+**38. Very large PDFs.** 1,200 cards are about 134 pages, which may be too much for a phone. Not tested. *Suggested:* try it in step 3.
