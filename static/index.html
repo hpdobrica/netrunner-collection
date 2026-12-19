@@ -15,13 +15,19 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="draft/draft.css">
 <link rel="stylesheet" href="icons/icons.css">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="#collection">Netrunner Collection</a>
-  <nav>
-    <a href="#collection" data-nav="collection">Collection</a>
+  <!-- The parts of the app: a bar at the bottom of small screens, in the header on wide ones (.modes in app.css). -->
+  <div class="modes" role="navigation" aria-label="App">
+    <a href="#collection" data-mode="collection"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 7V4h12v13h-3M4 7h13v13H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Collection</a>
+    <a href="#draft" data-mode="draft"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Draft</a>
+  </div>
+  <nav aria-label="Collection">
+    <a href="#collection" data-nav="collection">Cards</a>
     <a href="#decks" data-nav="decks">Decks</a>
     <a href="#stats" data-nav="stats">Stats</a>
   </nav>

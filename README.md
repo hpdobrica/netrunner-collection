@@ -99,6 +99,13 @@ Until then the new set shows without a symbol. Bump `VERSION` in `sw.js` too.
 
 The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 
+## Tests
+
+The rules of the grid draft have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
+serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
+The example set there is made from the generator's sample collection (`--collection "NSG+NISEI x1"`) and has no `owned`
+list: this repository is public.
+
 ## Using it
 
 - **Publisher**: the ⋯ menu (and setup) switches between all products, Null Signal only or FFG only.
@@ -106,14 +113,14 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
   onward, and new cycles count as Null Signal automatically. Cards only the hidden publisher printed are hidden too.
   Copies you own of a reprint count no matter which printing they are.
 - **Setup**: tick the products you own complete (×1, ×2…) and the ones you only have part of. You can also
-  paste starter/printed deck lists. Then the cards of the partial products open in the Collection list, to set
+  paste starter/printed deck lists. Then the cards of the partial products open in the Cards list, to set
   one by one. Setup is shown on the first run only; later, add products on *Add by set*.
-- **Add by set** (*Add cards: By set* on Collection): whole products only. Each shows the complete boxes you own
+- **Add by set** (*Add cards: By set* on Cards): whole products only. Each shows the complete boxes you own
   and how far you are into the next one (*1 box + 204/205 of another*). **+** adds a box's worth of every card;
   **−** removes one, if you own a complete box; **Clear** sets every card to 0. Removing asks first if a built deck
-  would be left short or alt-art copies would go. A product's name opens its cards in the Collection list, and
+  would be left short or alt-art copies would go. A product's name opens its cards in the Cards list, and
   *N missing* only the cards short of the next box.
-- **Collection**: a list with a row per printing (no images, so it's quick on a phone). The first column is the
+- **Cards**: a list with a row per printing (no images, so it's quick on a phone). The first column is the
   set symbol and card number, so you know which box a card is filed in. Sorted by name, a card's printings sit
   together; *N printings* lists the others. Click a column heading to sort, again to reverse; *Set* sorts the way
   cards sit in a binder. Owned and Alt art are per printing. In decks and Free are per card (decks don't record
@@ -122,7 +129,7 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
   To type counts, click a row, then `↑`/`↓` move, `0`–`9` set the count, `+`/`−` adjust, `A` / `Shift+A` alt art.
 - **Card details** (click a card's name anywhere): image, text, copies per printing and decks. `←`/`→` or the
   ‹ › buttons either side of it go to the previous / next card of the page it was opened from, in the order shown
-  (the whole filtered Collection list, not just the rows loaded so far).
+  (the whole filtered Cards list, not just the rows loaded so far).
 - **Lock** (padlock at the top): stops count changes, so a stray tap can't edit your collection or a saved deck's
   cards (a deck's +/−, adding cards and Delete are hidden). New decks can still be saved, and decks built,
   deconstructed, renamed and printed.
@@ -165,6 +172,14 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 - **Stats**: the shape of the collection at a glance: totals, how complete each set is (one box as sold is 100%,
   counting only that set's printings), how much is tied up in built decks, breakdowns by
   faction and type, and a shopping list. Tap a bar to go to that set, deck or filtered list. Nothing new is stored.
+- **Grid draft** (*Draft* in the bar at the bottom, or in the header on wide screens; it works without setup): a 2-player draft on one device, from a `.json` set made
+  by the pack generator (`generate.py --grid --json`, a separate project). Players take turns picking a row or column of
+  each 3×3 grid. Corp grids come first, then the agendas, then Runner grids. First pick alternates. The agendas are 2 packs
+  of 15: each player takes 2 from the pack they hold, then the packs are swapped, until both are empty. Older files with
+  agenda grids also work. Every pick is saved in
+  this browser, apart from the collection and its backups. At the end each player's Corp and Runner pools are listed by set and card number, and can be copied
+  as card lists. The code is in `static/draft/`: `rules.js` (the rules, no page or storage access), `set.js` (the file,
+  stats and lists), `pick.js` (the pick screen) and `view.js` (setup, saving and results).
 - **Several tabs**: a change in one tab shows up in the others. A tab that somehow missed it reloads instead
   of overwriting the newer data.
 

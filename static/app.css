@@ -13,6 +13,7 @@
   --built: #5b8def;
   --radius: 8px;
   --tap: 36px;
+  --bar: 0px; /* height of the bar at the bottom, on small screens */
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
@@ -64,6 +65,11 @@ label.check { display: inline-flex; align-items: center; gap: 6px; min-height: v
 .top nav { display: flex; gap: 4px; }
 .top nav a { padding: 8px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; white-space: nowrap; }
 .top nav a.on { color: var(--text); background: var(--panel2); }
+.modes { display: flex; padding: 3px; border-radius: 8px; background: var(--panel2); }
+.modes a { display: flex; align-items: center; padding: 4px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+.modes a.on { color: var(--text); background: var(--panel); font-weight: 600; }
+.modes svg { display: none; }
+[data-mode="draft"] .top nav, [data-mode="draft"] .pq, [data-mode="draft"] .lock-btn { display: none; }
 .save-status { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .save-status.error { color: var(--bad); }
 .lock-btn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap); padding: 0; color: var(--muted); }
@@ -324,12 +330,12 @@ a.sx-row:hover { background: var(--panel2); }
 ul.plain { padding-left: 18px; margin: 0; }
 
 .toast {
-  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60;
+  position: fixed; left: 50%; bottom: calc(20px + var(--bar) + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60;
   background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 8px; max-width: calc(100% - 32px);
 }
 .toast[hidden] { display: none; }
 /* Stays until used, above the ordinary toast. */
-.toast.update:not([hidden]) { display: flex; align-items: center; gap: 12px; white-space: nowrap; bottom: calc(76px + env(safe-area-inset-bottom)); padding: 6px 6px 6px 16px; }
+.toast.update:not([hidden]) { display: flex; align-items: center; gap: 12px; white-space: nowrap; bottom: calc(76px + var(--bar) + env(safe-area-inset-bottom)); padding: 6px 6px 6px 16px; }
 /* What's new: the headline may be long, so it wraps; the buttons don't. */
 .toast.news:not([hidden]) { white-space: normal; width: max-content; gap: 8px; }
 .toast.news button { white-space: nowrap; }
@@ -345,14 +351,25 @@ ul.plain { padding-left: 18px; margin: 0; }
 .storage-ok { color: var(--ok); }
 .install-hint { color: var(--muted); border-left: 3px solid var(--accent); padding-left: 10px; }
 
+/* Collection / Draft come first, then the pages of the part you are in. */
+@media (min-width: 861px) { .top nav { padding-left: 16px; border-left: 1px solid var(--line); } }
+
 /* tablets and phones */
 @media (max-width: 860px) {
+  :root { --bar: 54px; }
+  body { padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom)); }
+  .modes { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--bar) + env(safe-area-inset-bottom)); padding: 0 0 env(safe-area-inset-bottom);
+    border-radius: 0; background: var(--panel); border-top: 1px solid var(--line); }
+  .modes a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; padding: 0; border-radius: 0; font-size: 12px; line-height: 1.2; }
+  .modes a.on { color: var(--accent); background: none; }
+  .modes svg { display: block; }
   .deck-id.big { width: 120px; }
 }
 @media (max-width: 640px) {
   main { padding: 12px; }
   .top { gap: 8px; padding: 0 8px; }
   .brand { display: none; }
+  [data-mode="draft"] .brand { display: block; padding-left: 4px; }
   .top nav a { padding: 8px 10px; }
   .save-status { font-size: 11px; }
   h1 { font-size: 19px; }

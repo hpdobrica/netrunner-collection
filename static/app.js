@@ -101,6 +101,9 @@ function loadDB(raw) {
 
 const imgUrl = (code, size = 'medium') => DB.tpl.replace('{code}', code).replace('/large/', `/${size}/`);
 
+// NetrunnerDB's 750 × 1050 px image. Most older cards have none.
+const imgLarge = code => imgUrl(code, 'xlarge').replace(/\.jpg$/, '.webp');
+
 const NRDB_API = 'https://netrunnerdb.com/api/2.0/public/';
 const NRDB_MAX_AGE = 7 * 24 * 3600e3;
 
@@ -530,7 +533,8 @@ function route() {
   // Setup is for the first run only; afterwards products are added on Add by set. Until it is finished or
   // skipped, every page leads to it, so a first visit through a link to another page still starts there.
   if (UI.view === 'welcome' && S.onboarded) { location.replace('#sets'); return; }
-  if (UI.view !== 'welcome' && !S.onboarded) { location.replace('#welcome'); return; }
+  // A draft doesn't use the collection, so it needs no setup.
+  if (UI.view !== 'welcome' && UI.view !== 'draft' && !S.onboarded) { location.replace('#welcome'); return; }
   render();
 }
 
@@ -553,14 +557,53 @@ function render() {
   $('#menu-publisher').innerHTML = publisherSeg();
   renderPrintMenu();
   backupNote();
-  // Pages opened from another one light up its tab: a deck and Find under Decks, Add by set under Collection.
+  // Pages opened from another one light up its tab: a deck and Find under Decks, Add by set under Cards.
   const parent = { deck: 'decks', find: 'decks', proxies: 'decks', print: 'decks', sets: 'collection' }[UI.view] || UI.view;
   for (const a of $$('[data-nav]')) a.classList.toggle('on', a.dataset.nav === parent);
+  // Collection or Draft. The collection's tabs, print queue and lock are hidden while drafting (app.css).
+  const mode = document.body.dataset.mode = UI.view === 'draft' ? 'draft' : 'collection';
+  for (const a of $$('.modes a')) {
+    a.classList.toggle('on', a.dataset.mode === mode);
+    a.setAttribute('aria-current', a.dataset.mode === mode);
+  }
   const app = $('#app');
   FIND.scored = null; // the collection or decks may have changed
-  const views = { welcome: viewWelcome, collection: viewCollection, sets: viewSets, decks: viewDecks, deck: viewDeck, stats: viewStats, find: viewFind, proxies: viewProxies, print: viewPrintDecks };
+  const views = { welcome: viewWelcome, collection: viewCollection, sets: viewSets, decks: viewDecks, deck: viewDeck, stats: viewStats, find: viewFind, proxies: viewProxies, print: viewPrintDecks, draft: viewDraft };
   (views[UI.view] || viewCollection)(app);
   renderModal();
+}
+
+// Where to fetch some printings from, in binder order: [{ icon, name, cards: [{ code, number, also }] }]. Like By set
+// on a deck's page, a card is under the printing you own (also: your other ones), or as given if you own none.
+function bySet(codes) {
+  const where = p => ({ icon: setIcon(p.pack.cycle_code), name: p.pack.name, number: p.position ?? '' });
+  const found = codes.filter(c => DB.byCode.has(c)).map(code => {
+    const c = DB.byCode.get(code), [p, ...more] = deckPrintings({ t: { printings: DB.titles.get(c.key).printings, newest: c } });
+    return { code, p, also: more.map(where) };
+  }).sort((a, b) => setCmp(setKey(a.p), setKey(b.p)));
+  const groups = [];
+  for (const { code, p, also } of found) {
+    if (groups.at(-1)?.pack !== p.pack) groups.push({ ...where(p), pack: p.pack, cards: [] });
+    groups.at(-1).cards.push({ code, number: where(p).number, also });
+  }
+  const unknown = codes.filter(c => !DB.byCode.has(c));
+  if (unknown.length) groups.push({ icon: setIcon(''), name: 'Set not known', cards: unknown.map(code => ({ code, number: '', also: [] })) });
+  return groups;
+}
+
+// The 2-player draft (static/draft/) is loaded when first opened. It is kept in IndexedDB on its own, apart from the
+// collection and its backups.
+async function viewDraft(app) {
+  // Already open when the app redraws because its data changed: openDraft then decides what needs redrawing.
+  if (!$('#draft')) app.innerHTML = '<div id="draft"><p class="loading">Loading…</p></div>';
+  const el = $('#draft');
+  try {
+    const { openDraft } = await import('./draft/view.js');
+    if (!el.isConnected) return;
+    await openDraft(el, { esc, imgUrl, imgLarge, bySet, toast, showText, load: k => idb.get('settings', k), save: (k, v) => idb.put('settings', k, v) });
+  } catch (e) {
+    el.innerHTML = `<p class="error">Could not open the draft: ${esc(e.message)}</p><p><button class="primary" data-act="retry">Try again</button></p>`;
+  }
 }
 
 /* ---------- shared fragments ---------- */
@@ -653,7 +696,7 @@ function welcomeSummary() {
   const lists = W.decks.trim() ? ' Cards from the pasted lists are added too.' : '';
   if (!complete.length && !partial.length) return lists ? lists.trim() : 'Pick at least one product above, or skip.';
   return (`${complete.length ? `${plural(cards, 'card')} from ${plural(complete.length, 'complete product')} will be added.` : ''}${lists}` +
-    (partial.length ? ` ${complete.length || lists ? 'After that, the' : 'The'} cards of ${plural(partial.length, 'partial product')} open in the Collection list to set one by one.` : '')).trim();
+    (partial.length ? ` ${complete.length || lists ? 'After that, the' : 'The'} cards of ${plural(partial.length, 'partial product')} open in the Cards list to set one by one.` : '')).trim();
 }
 
 async function finishWelcome() {
@@ -938,10 +981,10 @@ function viewSets(app) {
   const packs = visiblePacks().filter(p => !(UI.setsHideRotated && p.cycle?.rotated) && (!PACK_STATES[f] || packState(p) === f));
   app.innerHTML = `
   <div class="products">
-    <a href="#collection" class="back">← Collection</a>
+    <a href="#collection" class="back">← Cards</a>
     <h1>Add by set</h1>
     <p class="muted">Add or remove whole boxes of a product. To change single cards, tap a product's name: its cards open in the
-      Collection list.</p>
+      Cards list.</p>
     ${lockNote}
     <div class="toolbar">
       <span class="seg small">${[['all', 'All'], ['none', 'Not owned'], ['some', 'Incomplete'], ['complete', 'Complete']]
@@ -963,7 +1006,7 @@ function productRow(p) {
   const missing = have ? ` · <a href="javascript:" data-act="pack-missing" data-v="${p.code}">${need - have} missing</a>` : '';
   return `<div class="prod-row ${PACK_STATES[packState(p)][1]}" data-pack="${p.code}">
     <span class="sdot"></span>
-    <span class="prod-name"><a href="javascript:" data-act="pack-cards" data-v="${p.code}" title="Show its cards in the Collection list">${esc(p.name)}</a>
+    <span class="prod-name"><a href="javascript:" data-act="pack-cards" data-v="${p.code}" title="Show its cards in the Cards list">${esc(p.name)}</a>
       <small>${plural(p.cards.length, 'card')} · ${releaseYear(p)}</small></span>
     <span class="prod-state">${state}${missing}</span>
     <span class="stepper"><button data-act="pack-box" data-v="${p.code}" data-d="-1" aria-label="Remove a box" title="Remove one box's worth of every card">−</button><span class="n">${boxes}</span><button data-act="pack-box" data-v="${p.code}" data-d="1" aria-label="Add a box" title="Add one box's worth of every card">+</button></span>

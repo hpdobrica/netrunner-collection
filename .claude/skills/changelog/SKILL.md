@@ -46,7 +46,7 @@ Several commits in one go: show all their lines together before the first commit
   `**Print queue.** Each proxy PDF you make waits…`. The toast shows the lead-in, so make it stand alone.
   `fixed` lines usually have no lead-in; then the toast shows the first 60 characters.
 - Second person, present tense: "You can now…", "X now shows Y".
-- Use the UI's names, as on screen: "Print cards", "Add by set", "Hide rotated", "Collection list". Never
+- Use the UI's names, as on screen: "Print cards", "Add by set", "Hide rotated", "Cards list". Never
   function, variable or CSS names.
 - Write a fix as what works now, not as the bug: "Deck names and notes are saved as you type", not
   "Fixed a bug where notes were lost".

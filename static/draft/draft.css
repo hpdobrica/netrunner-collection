@@ -1,0 +1,74 @@
+/* The draft page (#draft). Colours and controls come from app.css. */
+.dr-pick, .dr-result, .dr-setup, .dr-foot { --p0: #5b8def; --p1: #e0863a; max-width: 1100px; margin: 0 auto; }
+.dr-setup { max-width: 640px; }
+.dr-setup h2 { margin-top: 24px; }
+.dr-setup [type="text"] { min-height: var(--tap); padding: 0 10px; width: 100%; }
+.dr-file { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel2); cursor: pointer; }
+.dr-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.dr-file:focus-within { outline: 2px solid var(--accent); }
+.dr-choose { flex: none; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.dr-name { min-width: 0; overflow-wrap: anywhere; }
+.dr-players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dr-mode { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.dr-mode .check { white-space: normal; }
+
+.p0 { --pc: var(--p0); }
+.p1 { --pc: var(--p1); }
+.dr-turn { padding: 8px 12px; border-radius: var(--radius); border-left: 6px solid var(--pc); background: var(--panel); font-size: 17px; overflow-wrap: anywhere; }
+.dr-turn small { color: var(--muted); font-size: 13px; }
+.dr-hint { margin: 4px 0 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr-last { margin: 6px 0 0; font-size: 13px; }
+
+/* The whole grid fits the window, so both lines of a card can be seen at once. 1.4: a card's height for its width. */
+.dr-grid { display: grid; grid-template-columns: 44px repeat(3, minmax(0, 1fr)); grid-template-rows: 44px; gap: 6px; margin: 10px auto 16px;
+  max-width: max(300px, calc((100vh - 270px - var(--bar)) / 3 / 1.4 * 3 + 62px)); }
+.dr-pack { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(94px, 12%), 1fr)); gap: 8px; margin: 10px 0 16px; }
+.dr-line { display: grid; place-items: center; min-height: 0; padding: 0; color: var(--muted); }
+/* The player's colour: dark text reads on both. */
+.dr-line.on { background: var(--pc); color: #0b0e14; border-color: var(--pc); font-size: 20px; font-weight: 700; }
+.dr-slot { position: relative; aspect-ratio: 300 / 419; }
+.dr-card { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; overflow: hidden; border: none; border-radius: 6px; }
+.dr-card img, .dr-big img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dr-card img.broken, .dr-big img.broken { display: none; }
+.dr-slot.on .dr-card, .dr-slot.taken .dr-card { outline: 4px solid var(--pc); outline-offset: -1px; }
+.dr-slot.taken .dr-card img, .dr-slot.taken .dr-card .ph { opacity: .25; }
+.dr-card:disabled { opacity: 1; }
+.dr-owner { position: absolute; left: 4px; right: 4px; top: 40%; padding: 2px 4px; border-radius: 4px; background: var(--panel); border-bottom: 3px solid var(--pc);
+  text-align: center; font-size: 12px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.dr-take { position: absolute; left: 4px; right: 4px; top: 40%; padding: 6px 2px; border-radius: 4px; background: var(--pc); color: #0b0e14; font-weight: 700; text-align: center;
+  font-size: 13px; pointer-events: none; }
+.dr-take:empty { display: none; }
+.dr-zoom { position: absolute; right: 0; bottom: 0; width: 36px; height: 36px; min-height: 0; padding: 0; display: grid; place-items: end; background: none; border: none; }
+.dr-zoom svg { box-sizing: content-box; padding: 5px; border-radius: 6px 0; background: var(--panel); color: var(--text); }
+
+.dr-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; }
+.dr-pool { min-width: 0; margin-bottom: 16px; padding: 10px 12px; border-top: 4px solid var(--pc); border-radius: var(--radius); background: var(--panel); }
+.dr-pool h3 { margin: 0 0 8px; font-size: 15px; overflow-wrap: anywhere; }
+.dr-pool h3 .muted { font-weight: normal; }
+.dr-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; }
+.dr-stats span { display: grid; font-size: 12px; color: var(--muted); }
+.dr-stats b { font-size: 17px; color: var(--text); font-variant-numeric: tabular-nums; }
+.dr-stats small { color: var(--muted); font-weight: normal; }
+.dr-stats .ok b { color: var(--ok); }
+.dr-types { margin: 0 0 8px; font-size: 12px; }
+.dr-type { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; font-size: 13px; }
+.dr-type > span { flex: 0 0 100%; font-size: 12px; }
+.dr-type button { min-height: 30px; padding: 2px 8px; font-size: 13px; text-align: left; }
+.dr-pool h4 { margin: 14px 0 4px; font-size: 14px; }
+.dr-pool h4 .muted { font-weight: normal; }
+.dr-set { list-style: none; margin: 0; padding: 0; }
+.dr-set li { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
+.dr-set button { flex: 1; min-width: 0; min-height: 36px; padding: 4px 0; border: none; background: none; text-align: left; overflow-wrap: anywhere; }
+.dr-set small { text-align: right; }
+.dr-no { flex: 0 0 34px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dr-foot { text-align: center; }
+
+.dr-big { padding: 0; border: none; background: none; width: min(420px, calc(100vw - 24px), calc((100vh - 90px) / 1.4)); max-width: none; max-height: none; }
+.dr-big::backdrop { background: #000b; }
+.dr-big div { position: relative; aspect-ratio: 300 / 419; border-radius: 12px; overflow: hidden; background: var(--panel2); }
+.dr-big button { display: block; width: 100%; margin-top: 8px; }
+
+@media (max-width: 640px) {
+  .dr-cols { grid-template-columns: 1fr; gap: 0; }
+  .dr-grid { grid-template-columns: 40px repeat(3, minmax(0, 1fr)); grid-template-rows: 40px; gap: 4px; margin-left: -8px; }
+}
