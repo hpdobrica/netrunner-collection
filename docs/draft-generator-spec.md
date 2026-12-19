@@ -216,7 +216,7 @@ What the less obvious ones mean:
 | `ice_to_breaker_tolerance` | How far each ICE type's share may be from the share of the breakers that beat it |
 | `staples.titles`, `copies_per_player` | How many titles from the top of `order` are used, and copies of each per player. Lower titles are used only with the staple fallback |
 | `copies.limits_written_for_players` | Smaller tables use the same limits; larger ones scale them up, rounded down |
-| `copies.changed_limits` | Your own limits: `{"code", "title", "limit", "reason"}`, `reason` optional |
+| `copies.changed_limits` | The limits a user changed: `{"code", "title", "limit"}`. Reasons are only in the card file |
 
 ### Merging your changes
 

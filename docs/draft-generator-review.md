@@ -309,4 +309,7 @@ After the 19 items, the whole plan was read once more. Settled then:
 - *Ignore collection limits* uses cards with a limit above 0, the pull list marks copies to print, and the check of settings by
   counting is called the settings count.
 
-Still open: whether a user's own limit needs the optional `reason` field.
+- **Limits changed in Draft settings have no `reason`.** `CONFIG_PLAN.md` had it mainly for "Was 3", and the app shows "Default: 3"
+  instead. The card file keeps its reasons.
+
+Nothing is open.
