@@ -71,7 +71,8 @@ function loadDB(raw) {
     if (!pack || !okCode(c.code) || typeof c.title !== 'string') continue;
     // Side, faction and type are short lowercase codes; they show as names, or as they are if unknown.
     if (![c.side_code, c.faction_code, c.type_code].every(v => typeof v === 'string' && /^[a-z-]{1,40}$/.test(v))) continue;
-    const card = nums({ ...c, pack, key: norm(c.stripped_title || c.title) }, ['position', 'quantity', 'deck_limit', 'faction_cost']);
+    const card = nums({ ...c, pack, key: norm(c.stripped_title || c.title) }, ['position', 'quantity', 'deck_limit', 'faction_cost',
+      'agenda_points', 'advancement_cost']);
     DB.byCode.set(c.code, card);
     pack.cards.push(card);
     let t = DB.titles.get(card.key);

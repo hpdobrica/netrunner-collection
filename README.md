@@ -103,6 +103,9 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 
 The rules of the grid draft, and of saving it, have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
 serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
+The tests of the draft set generator are there too: the random numbers, the card file, a separate checker of all pack rules, and
+a comparison with the earlier Python generator. They get the card data from NetrunnerDB, so they need the internet, and take
+a few minutes. Add `?seeds=10` to the address to check more draft sets. `speed.html` measures how long making a draft set takes.
 The example set there is made from the generator's sample collection (`--collection "NSG+NISEI x1"`) and has no `owned`
 list: this repository is public.
 
@@ -185,7 +188,9 @@ list: this repository is public.
   this browser, apart from the collection and its backups. If saving fails you can keep drafting: the next save that works includes every pick.
   At the end each player's Corp and Runner pools are listed by set and card number, and can be copied
   as card lists. The code is in `static/draft/`: `rules.js` (the rules, no page or storage access), `set.js` (the file,
-  stats and lists), `pick.js` (the pick screen), `save.js` (the saving rules) and `view.js` (setup and results).
+  stats and lists), `pick.js` (the pick screen), `save.js` (the saving rules) and `view.js` (setup and results). The generator that will replace
+  the draft file isn't used yet: `generate.js`, `random.js`, `worker.js`, `config.js` (the default settings) and `cards.json`
+  (the card file), see the [plan](docs/draft-generator-spec.md).
 - **Several tabs**: a change in one tab shows up in the others. A tab that somehow missed it reloads instead
   of overwriting the newer data.
 

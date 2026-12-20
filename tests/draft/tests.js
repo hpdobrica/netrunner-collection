@@ -1,7 +1,10 @@
-// Tests for static/draft/rules.js, set.js and save.js. They run in a browser, so no Node is needed: see README, "Tests".
+// Tests for static/draft/. The ones for rules.js, set.js and save.js are here, those for making draft sets in generator.js and
+// python.js. They run in a browser, so no Node is needed: see README, "Tests".
 import { createDraft, applyPick, currentTurn, isDone, firstOf, poolOf, lineSlots, packSlots, LINES } from '../../static/draft/rules.js';
 import { readSet, statsFor, cardList, byType } from '../../static/draft/set.js';
 import { createSaver } from '../../static/draft/save.js';
+import generatorTests from './generator.js';
+import pythonTests from './python.js';
 
 const tests = [], test = (name, fn) => tests.push([name, fn]);
 const eq = (a, b, what = '') => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error(`${what}\n  got      ${x}\n  expected ${y}`); };
@@ -291,10 +294,13 @@ test('a pick made while Try again finds another tab\'s version is dropped, not s
   eq([s.draft.id, one.draft.id], ['b', 'b']);
 });
 
+generatorTests(test, eq);
+await pythonTests(test);
+
 let failed = 0;
 for (const [name, fn] of tests) {
   const li = document.createElement('li');
-  try { await fn(); li.textContent = '✓ ' + name; } catch (e) { failed++; li.className = 'fail'; li.textContent = `✗ ${name}: ${e.message}`; }
+  try { const note = await fn(); li.textContent = `✓ ${name}${note ? `: ${note}` : ''}`; } catch (e) { failed++; li.className = 'fail'; li.textContent = `✗ ${name}: ${e.message}`; }
   document.getElementById('out').append(li);
 }
 document.getElementById('sum').textContent = failed ? `${failed} of ${tests.length} failed` : `All ${tests.length} tests passed`;

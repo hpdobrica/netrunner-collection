@@ -1,6 +1,6 @@
 # Spec: Make draft packs in the app
 
-Status: step 1 is built, the rest is planned · 2026-12-20
+Status: steps 1 and 2 are built, the rest is planned. The phone measurement of step 2 moved to step 3 · 2026-12-20
 
 ## Goal
 
@@ -646,9 +646,7 @@ the generator's saved grid draft set, which was also made from a backup.
 1. **Make Draft a tab** next to Cards, Decks and Stats, see "The tabs and the top bar". The grid draft itself is already
    committed on `grid-draft`. The steps up to 3 build on it and stay off `main`.
    Update the README, which describes the old menu.
-2. **Card file, default settings and generator**, with the checker and the comparison with Python. Nothing visible changes. Measure
-   how long it takes on a phone: a grid draft set, 6 and 10 players, and System Gateway only at 2 players, which falls short, also as a grid draft with the staple fallback, which needs
-   more than 4 planning tries.
+2. **Card file, default settings and generator**, with the checker and the comparison with Python. Nothing visible changes.
 3. **Make a draft set on the Draft page**, with the default settings:
    - The four screens, both draft types, and where you play
    - Storing the draft set, names and picks as one record
@@ -668,6 +666,9 @@ the generator's saved grid draft set, which was also made from a backup.
      collection.
 
    **Try the largest PDF on a phone**, about 1,200 cards or 134 pages, see "Risks".
+
+   **Measure how long making a draft set takes on a phone**, with `tests/draft/speed.html`: a grid draft set, 6 and 10 players, and
+   System Gateway only at 2 players, which falls short, also as a grid draft with the staple fallback. Moved here from step 2.
 
    **Then playtest**, because nothing has been playtested yet, **and release**.
 4. **Copy limits and staple order**, with the loader and its tests, the Draft settings page, storing the settings, the settings count, the checks on Save and their warnings, **Check now**,
@@ -699,7 +700,7 @@ entry, including that the Collection tab is now called Cards and that the tabs a
 ## Risks
 
 - **Speed on a phone is unknown.** On the PC, Python took 0.04–0.5 seconds for draft sets that worked, and 4 to 28 seconds for
-  those that needed prints: 4 for NSG+NISEI ×1 at 6 players, 20 for System Gateway only at 2, 28 for an empty collection at 10. Settings that can't work took 40 seconds or more. If step 2 shows it's too slow, reduce the search
+  those that needed prints: 4 for NSG+NISEI ×1 at 6 players, 20 for System Gateway only at 2, 28 for an empty collection at 10. Settings that can't work took 40 seconds or more. If the measurement in step 3 shows it's too slow, reduce the search
   for prints first.
 - **Rounding down makes some rules weaker in grids.** "At least 1 barrier" becomes 0.6 and then 0 in a 9-card grid, so about 1
   in 10 Corp grids lacks an ICE type. The draft set as a whole still has enough. It's kept for now, so the packs can be compared

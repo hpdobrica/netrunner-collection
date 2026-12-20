@@ -1,0 +1,201 @@
+// Tests of the random numbers, the card file, the checker and the generator. Add ?seeds=20 to the address for a longer run.
+import { randomFrom } from '../../static/draft/random.js';
+import { DEFAULTS } from '../../static/draft/config.js';
+import { fallbackPrints, makeDraftSet } from '../../static/draft/generate.js';
+import { check, checkerCards } from './check.js';
+import { cards, file, packs, printings, run, sample, unknown } from './data.js';
+
+const SEEDS = Number(new URLSearchParams(location.search).get('seeds')) || 3;
+const facts = checkerCards(file, printings);
+const total = prints => prints.reduce((n, p) => n + p.n, 0);
+
+export default function generatorTests(test, eq) {
+  // Keep. If this fails, every seed gives other packs. The same numbers come from write_app_packs.py in the Python project.
+  test('random numbers: the same text gives the same numbers', () => {
+    const first = text => { const r = randomFrom(text); return [r.random(), r.random(), r.random(), r.random()]; };
+    eq(first('1'), [0.39367726165801287, 0.5734977738466114, 0.49397922051139176, 0.400773010449484]);
+    eq(first('masquerade'), [0.8537285008933395, 0.7126344034913927, 0.36963762855157256, 0.08314047381281853]);
+    eq(first('1/runner/0'), [0.8074940401129425, 0.26188998110592365, 0.5262233219109476, 0.92542659281753]);
+    eq(first('Đorđe ✓'), [0.6536722020246089, 0.47295452118851244, 0.1743510696105659, 0.7417456407565624]);
+  });
+  test('random numbers: picking and shuffling are even', () => {
+    const r = randomFrom('even'), picked = Array(8).fill(0), firsts = Array(5).fill(0);
+    for (let i = 0; i < 40000; i++) {
+      picked[r.below(8)]++;
+      const list = [0, 1, 2, 3, 4];
+      r.shuffle(list);
+      firsts[list[0]]++;
+    }
+    if (picked.some(n => Math.abs(n - 5000) > 300) || firsts.some(n => Math.abs(n - 8000) > 400)) throw new Error(`${picked} / ${firsts}`);
+  });
+
+  test('the card file: every card is in NetrunnerDB, with the same title, side and type, and can be printed', () => {
+    const byCode = new Map(printings.map(p => [p.code, p])), released = new Map(packs.map(p => [p.code, p.date_release || '9999']));
+    const sides = { ice: 'corp', operation: 'corp', asset: 'corp', upgrade: 'corp', agenda: 'corp', breaker: 'runner', program: 'runner',
+      hardware: 'runner', resource: 'runner', event: 'runner' };
+    const roles = ['barrier', 'gate', 'sentry', 'etr', 'fracter', 'decoder', 'killer', 'ai', 'console', 'econ'], bad = [];
+    for (const c of file) {
+      const p = byCode.get(c.code), ok = (v, what) => { if (!v) bad.push(`${c.code} ${c.title}: ${what}`); };
+      if (!p) { ok(false, 'not in NetrunnerDB'); continue; }
+      ok(p.title === c.title, `the title is ${p.title}`);
+      ok(p.side_code === sides[c.slot], `the side is ${p.side_code}`);
+      ok(p.type_code === (c.slot === 'breaker' ? 'program' : c.slot), `the type is ${p.type_code}`);
+      ok((c.slot === 'breaker') === ['fracter', 'decoder', 'killer'].some(r => c.roles.includes(r)), 'a breaker without its type, or the other way round');
+      ok(released.get(p.pack_code) >= '2018-12', 'this printing is by FFG, so it can\'t be printed'); // FFG's last sets are from September 2018
+      ok(['playable', 'power'].includes(c.tier), `unknown tier ${c.tier}`);
+      ok(Number.isInteger(c.limit) && c.limit >= 0 && c.limit <= DEFAULTS.copies.highest_limit, `limit ${c.limit}`);
+      ok(c.roles.every(r => roles.includes(r)), `unknown role in ${c.roles}`);
+    }
+    if (new Set(file.map(c => c.code)).size !== file.length || new Set(file.map(c => c.title)).size !== file.length) bad.push('a card is listed twice');
+    if (unknown.length) bad.push(`${unknown.length} cards left out`);
+    if (bad.length) throw new Error(bad.join('\n'));
+    return `${file.length} cards, ${file.filter(c => c.limit).length} usable`;
+  });
+  test('the default staples are in the card file, usable and economy cards', () => {
+    for (const side of ['corp', 'runner']) {
+      for (const s of DEFAULTS.staples.order[side]) {
+        const c = cards.find(x => x.code === s.code);
+        eq([c?.title, c?.side, c?.limit > 0, c?.roles.includes('econ')], [s.title, side, true, true], s.title);
+      }
+    }
+  });
+
+  test('the checker notices broken draft sets', async () => {
+    const owned = sample('NSG+NISEI x2'), request = { type: 'normal', players: 6, seed: '1', fallback: true };
+    const good = await run('draftSet', { owned, request });
+    eq(check(good, request, owned, facts), [], 'the draft set to break');
+    const rng = randomFrom('broken'), one = list => list[rng.below(list.length)], of = code => facts.get(code);
+    const done = {}, missed = [], note = (edit, found, what) => { done[edit] = (done[edit] || 0) + 1; if (!found) missed.push(what); };
+    // Event, resource and hardware may replace each other, because of the flex slots.
+    const group = code => ['event', 'resource', 'hardware'].includes(of(code).slot) ? 'flex' : of(code).slot;
+    for (let trial = 0; trial < 4000; trial++) {
+      const set = { ...structuredClone(good), prints: undefined }, p = one(set.packs), i = rng.below(p.cards.length), old = p.cards[i];
+      const same = file.map(c => c.code).filter(c => of(c).side === of(old).side), edit = one(['any card', 'duplicate', 'limit 0', 'swap packs']);
+      if (edit === 'any card') p.cards[i] = one(same.filter(c => group(c) !== group(old)));
+      else if (edit === 'duplicate') p.cards[i] = p.cards[(i || p.cards.length) - 1];
+      else if (edit === 'limit 0') p.cards[i] = one(same.filter(c => !of(c).limit));
+      else { // cards of different types between two packs of the same side
+        const q = one(set.packs.filter(x => x.kind === p.kind && x !== p)), j = rng.below(q.cards.length);
+        if (!['ice', 'breaker', 'program'].includes(of(old).slot) || of(old).slot === of(q.cards[j]).slot) continue;
+        [p.cards[i], q.cards[j]] = [q.cards[j], old];
+      }
+      note(edit, check(set, request, owned, facts).length, `${edit}, trial ${trial}`);
+    }
+    // Rules that random edits rarely isolate.
+    const title = good.packs[0].cards.find(c => !DEFAULTS.staples.order.corp.some(s => s.code === c));
+    const edited = (name, expect, change) => {
+      const set = structuredClone(good), r = { ...request }, o = new Map(owned);
+      change(set, r, o);
+      note(name, check(set, r, o, facts).some(b => b.includes(expect)), name);
+    };
+    edited('owned', '0 owned', (s, r, o) => o.set(title, 0));
+    edited('print list', 'print list', s => s.prints.push({ code: title, n: 1 }));
+    edited('print list of any card', 'print list', (s, r, o) => { r.ignoreLimits = true; r.fallback = false; o.clear(); });
+    edited('label', 'rounds or seats', s => { s.packs[0].seat = 2; });
+    edited('staples off', 'staples short', (s, r) => { r.fallback = false; });
+    edited('seat order', 'power per round uneven', s => {
+      const power = p => p.cards.filter(c => of(c).tier === 'power').length;
+      for (const kind of ['corp', 'agenda', 'runner']) {
+        s.packs.filter(p => p.kind === kind).sort((a, b) => power(b) - power(a)).forEach((p, i) => { p.round = Math.floor(i / 6) + 1; p.seat = i % 6 + 1; });
+      }
+    });
+    if (missed.length) throw new Error(`missed ${missed.length}: ${missed.slice(0, 10).join('; ')}`);
+    return Object.entries(done).map(([k, n]) => `${k} ${n}/${n}`).join(', ');
+  });
+  test('the checker notices broken grid drafts', async () => {
+    const owned = sample('NSG+NISEI x2'), points1 = file.filter(c => c.slot === 'agenda' && c.limit && facts.get(c.code).points === 1).map(c => c.code);
+    let noticed = 0;
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const request = { type: 'grid', seed: String(seed) }, good = await run('draftSet', { owned, request });
+      eq(check(good, request, owned, facts), [], 'the grid draft to break');
+      for (const [expect, change] of [
+        ['agenda: wrong rounds or seats', (all, [a]) => all.splice(all.indexOf(a), 1)],
+        ['not 15 agendas', (all, [a]) => a.cards.pop()],
+        ['a title twice', (all, [a]) => { a.cards[0] = a.cards[1]; }],
+        [' points', (all, [a]) => { a.cards = points1.slice(0, 15); }],
+      ]) {
+        const set = structuredClone(good);
+        change(set.packs, set.packs.filter(p => p.kind === 'agenda'));
+        if (!check(set, request, owned, facts).some(b => b.includes(expect))) throw new Error(`missed: ${expect}`);
+        noticed++;
+      }
+    }
+    return `${noticed}/${noticed}`;
+  });
+
+  // Many draft sets, all checked. jobs: [{ name, owned, request }]. Returns the results with their job.
+  const makeAll = async (jobs, allowed = () => true) => {
+    const out = await Promise.all(jobs.map(async j => ({ ...j, set: await run('draftSet', { owned: j.owned, request: j.request }) })));
+    const label = j => `${j.name}, ${JSON.stringify(j.request)}`;
+    const bad = out.flatMap(j => (j.set.result !== 'packs' ? [`${label(j)}: no packs found`]
+      : [...check(j.set, j.request, j.owned, facts), ...(allowed(j) ? [] : ['unexpected result'])].map(b => `${label(j)}: ${b}`)));
+    if (bad.length) throw new Error(`${bad.length} problems in ${out.length} draft sets\n${bad.slice(0, 20).join('\n')}`);
+    // The same request with other seeds must give other packs.
+    const different = new Set(out.map(j => JSON.stringify(j.set.packs))).size;
+    const short = out.filter(j => j.set.planned), last = out.filter(j => j.set.ignoredLimits && !j.request.ignoreLimits);
+    const spare = short.filter(j => total(j.set.planned) !== total(j.set.prints));
+    return { out, note: `${out.length} draft sets, ${different} different, ${short.length} with a planned print list`
+      + `${spare.length ? ` (${spare.length} with spare cards on it)` : ''}${last.length ? `, ${last.length} that ignore collection limits as a last resort` : ''}` };
+  };
+  const seeds = Array.from({ length: SEEDS }, (_, i) => String(i + 1));
+  const requests = types => types.flatMap(t => seeds.map(seed => ({ ...t, seed })));
+
+  for (const name of ['NSG+NISEI x2', 'NSG+NISEI x1', 'NSG only x1', 'SG+SU21+Elevation+Borealis', 'SG+Elevation', 'SG only', 'empty']) {
+    test(`every rule holds: ${name}, grid drafts and 2 to 10 players`, async () => {
+      const types = [false, true].flatMap(fallback => [{ type: 'grid', fallback },
+        ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map(players => ({ type: 'normal', players, fallback }))]);
+      return (await makeAll(requests(types).map(request => ({ name, owned: sample(name), request })))).note;
+    });
+  }
+  test('every rule holds: random parts of a collection', async () => {
+    const jobs = [];
+    for (let k = 0; k < 24; k++) {
+      const rng = randomFrom(`part ${k}`), keep = [0.3, 0.5, 0.7, 0.85][rng.below(4)], players = [2, 3, 4, 6, 8][rng.below(5)], owned = new Map();
+      for (const [code, n] of sample('NSG+NISEI x1')) owned.set(code, Array.from({ length: n }, rng.random).filter(v => v < keep).length);
+      const type = k % 4 === 3 ? { type: 'grid' } : { type: 'normal', players };
+      jobs.push(...requests([{ ...type, fallback: k % 2 === 0 }]).map(request => ({ name: `part ${k}, ${keep * 100}%`, owned, request })));
+    }
+    return (await makeAll(jobs)).note;
+  });
+  test('every rule holds: ignoring collection limits, and the packs don\'t depend on the collection', async () => {
+    const types = [{ type: 'grid' }, ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map(players => ({ type: 'normal', players }))];
+    const all = requests(types).map(r => ({ ...r, fallback: true, ignoreLimits: true }));
+    const [a, b] = await Promise.all(['empty', 'NSG+NISEI x1'].map(name => makeAll(all.map(request => ({ name, owned: sample(name), request })))));
+    a.out.forEach((j, i) => {
+      eq(j.set.packs, b.out[i].set.packs, 'other packs with another collection');
+      eq(total(j.set.prints), j.set.packs.flatMap(p => p.cards).length, 'with no cards, everything is printed');
+    });
+    return `${a.note}, twice`;
+  });
+  test('System Gateway only, grid draft with the staple fallback: the planned prints are enough', async () => {
+    const owned = sample('SG only'), request = { type: 'grid', fallback: true, seed: '1' };
+    const { out: [{ set }] } = await makeAll([{ name: 'SG only', owned, request }], j => j.set.planned);
+    // Python fails here. With the listed cards added, packs must be possible.
+    const have = new Map(owned);
+    for (const { code, n } of set.planned) have.set(code, (have.get(code) || 0) + n);
+    const after = await makeAll(seeds.map(seed => ({ name: 'SG only with its prints', owned: have, request: { ...request, seed } })), j => !j.set.planned && !j.set.ignoredLimits);
+    return `${total(set.planned)} to print, then ${after.note}`;
+  });
+  // Planning doesn't depend on the seed, so these use other random numbers to get the rare cases.
+  test('planning goes on after 4 tries, but not for the staple fallback tip', () => {
+    const owned = sample('SG only'), request = { type: 'grid', fallback: true, seed: '1' };
+    const input = { config: DEFAULTS, cards, owned, request, randomFrom: text => randomFrom(`v0:${text}`) }; // 4 tries fail with these
+    eq(fallbackPrints(input), null);
+    const set = makeDraftSet(input);
+    eq([set.result, set.ignoredLimits, check(set, request, owned, facts)], ['packs', false, []]);
+    return `${total(set.planned)} to print`;
+  });
+  test('if planning fails, the packs ignore collection limits', () => {
+    const owned = sample('SG only'), request = { type: 'normal', players: 2, fallback: true, seed: '1' };
+    const stuck = { random: () => 0, below: () => 0, shuffle: () => {} }; // always the same swap, so no plan is found
+    const set = makeDraftSet({ config: DEFAULTS, cards, owned, request, randomFrom: text => text.startsWith('plan/') ? stuck : randomFrom(text) });
+    eq([set.result, set.planned, set.ignoredLimits, check(set, request, owned, facts)], ['packs', null, true, []]);
+    return `${total(set.prints)} to print`;
+  });
+  test('the same request gives the same packs, and a seed can be any text', async () => {
+    const owned = sample('NSG+NISEI x2'), make = seed => run('draftSet', { owned, request: { type: 'grid', seed } });
+    const [a, b, c] = await Promise.all(['masquerade', 'masquerade', 'Đorđe ✓'].map(make));
+    eq(a, b);
+    if (JSON.stringify(a) === JSON.stringify(c)) throw new Error('another seed gave the same packs');
+  });
+}
