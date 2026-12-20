@@ -383,7 +383,8 @@ picks first.
   faction", and offers to go back to the default settings. For that, the dealing step has to report which rules were still
   broken. Python's doesn't.
 - **Planning the prints** makes 4 tries and takes the shortest list, as Python does. If all 4 fail, it continues until one works, up to
-  16 tries. For a grid draft from System Gateway only with the staple fallback on, 4 tries fail and continuing gives a list of 187.
+  16 tries. With Python's own random numbers, 4 tries failed for a grid draft from System Gateway only with the staple fallback on, and
+  continuing gave a list of 187. With the app's random numbers, 4 tries are enough there, and the list has 185 cards.
 - **Between cards that fill the same gap**, better ones are slightly preferred, as in Python. Each missing copy costs
   `1 + 0.02 × (3 − limit)`, plus 0.04 if the card isn't in the Stimhack cube. The limit is the one in use, so from step 4 it's the
   user's own.
