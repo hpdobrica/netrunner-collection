@@ -50,6 +50,8 @@
 .dr-pull small { display: block; }
 .dr-note { color: var(--warn); }
 .dr-labels { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 45%; }
+.dr-labels .p0, .dr-labels .p1 { border-left: 4px solid var(--pc); overflow-wrap: anywhere; }
+.dr-view { margin: 16px 0; }
 .dr-labels span { padding: 2px 6px; border-radius: 4px; background: var(--panel2); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .dr-players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

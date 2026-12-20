@@ -2,7 +2,7 @@
 // pack labels.
 import { DEFAULTS } from '../../static/draft/config.js';
 import { countMissing } from '../../static/draft/generate.js';
-import { labelled, labelKey, packsText, printRows, printText, pullList, pullNotes, pullText, sourcesOf, toPrint } from '../../static/draft/lists.js';
+import { labelled, labelKey, packsText, pilesOf, pileText, printRows, printText, pullList, pullNotes, pullText, sourcesOf, toPrint } from '../../static/draft/lists.js';
 import { SAMPLES, cards, run, sample } from './data.js';
 
 const total = prints => prints.reduce((n, p) => n + p.n, 0);
@@ -81,14 +81,24 @@ export default function listTests(test, eq) {
     eq([c8.round, c8.seat], [2, 2]);
     // The pull list has every copy once.
     const list = pullList(all, new Map(), codes => [{ name: 'All', cards: codes.map(code => ({ code, number: 1, also: [] })) }]);
-    eq([list[0].cards.reduce((n, c) => n + c.labels.length, 0), list[0].cards.length], [720, new Set(all.flatMap(p => p.cards)).size]);
+    eq([list[0].cards.reduce((n, c) => n + c.to.length, 0), list[0].cards.length], [720, new Set(all.flatMap(p => p.cards)).size]);
   });
   test('the pull list: one line per card, with its packs and what can\'t just be taken', () => {
     const groups = pullList(labelled(packs), copies({ x: { free: 1, decks: [{ name: 'Reg Kit', n: 1 }] }, a: { queued: 2 }, y: { free: 9 }, r: { free: 2 } }), bySet);
     const hedge = groups[0].cards[1];
-    eq([hedge.n, hedge.labels, pullNotes(hedge)], [3, ['C1', 'C2', 'C4'], ['1 to print', '1 from Reg Kit']]);
+    eq([hedge.n, hedge.to.map(pileText), pullNotes(hedge)], [3, ['C1', 'C2', 'C4'], ['1 to print', '1 from Reg Kit']]);
     eq(pullText(groups, titles), ['Gateway', '1 Offworld Office 2× → A1, A2 [2 in the print queue]',
       '2 Hedge Fund (or Core 2019 110) 3× → C1, C2, C4 [1 to print, 1 from Reg Kit]', '', 'Other', '1 Sure Gamble 2× → R1, R2', '2 IPO 2× → C1, C3'].join('\n'));
+  });
+  test('the pull list of a finished draft: which player\'s pile each copy goes to', () => {
+    const cards = { x: { title: 'Hedge Fund', side: 'corp' }, r: { title: 'Sure Gamble', side: 'runner' } };
+    const piles = pilesOf([['x', 'r', 'x'], ['r', 'x']], [{ name: 'Ana' }, { name: 'Boris' }], cards);
+    eq(piles.map(p => [p.label, p.cards]), [['Ana Corp', ['x', 'x']], ['Ana Runner', ['r']], ['Boris Corp', ['x']], ['Boris Runner', ['r']]]);
+    const groups = pullList(piles, copies({ x: { free: 2 }, r: { free: 5 } }), bySet);
+    eq(pullText(groups, cards), ['Gateway', '1 Hedge Fund (or Core 2019 110) 3× → Ana Corp 2×, Boris Corp 1× [1 to print]', '', 'Other',
+      '1 Sure Gamble 2× → Ana Runner 1×, Boris Runner 1×'].join('\n'));
+    // Two players with the same name still have piles of their own.
+    eq(pullList(pilesOf([['x'], ['x']], [{ name: 'Ana' }, { name: 'Ana' }], cards), new Map(), bySet)[0].cards[0].to.map(t => t.pile.player), [0, 1]);
   });
   test('the pack contents as text', () => eq(packsText(labelled(packs).slice(0, 2), titles), 'C1\nHedge Fund\nIPO\n\nC2\nHedge Fund'));
 }

@@ -56,18 +56,26 @@ export const toPrint = (rows, ticked) => rows.map(r => ({ code: r.code, n: GROUP
 /** The cards that go into the PDF as text: "3 Hedge Fund" lines. */
 export const printText = (list, cards) => list.map(x => `${x.n} ${cards[x.code].title}`).join('\n');
 
+/** The four piles of a finished draft: each player's Corp and Runner cards. pools: the cards of each player. */
+export const pilesOf = (pools, players, cards) => pools.flatMap((codes, p) => [['corp', 'Corp'], ['runner', 'Runner']].map(([side, name]) =>
+  ({ player: p, side, label: `${players[p].name} ${name}`, counted: true, cards: codes.filter(c => cards[c].side === side) })));
+
 /**
- * The pull list: every card of the packs once, in the order to go through the collection. bySet: codes -> groups of cards, from
- * the app. -> the same groups, with for each card also n, labels (the packs its copies go into) and its sources.
+ * The pull list: every card of the piles once, in the order to go through the collection. piles: packs from labelled(), or pilesOf().
+ * bySet: codes -> groups of cards, from the app. -> the same groups, with for each card also n, its sources, and to: the piles its
+ * copies go into, as [{ pile, n }].
  */
-export function pullList(packs, copies, bySet) {
+export function pullList(piles, copies, bySet) {
   const where = new Map();
-  for (const p of packs) for (const code of p.cards) where.set(code, [...where.get(code) || [], p.label]);
+  for (const pile of piles) for (const [code, n] of tally(pile.cards)) where.set(code, [...where.get(code) || [], { pile, n }]);
   return bySet([...where.keys()]).map(g => ({ ...g, cards: g.cards.map(c => {
-    const labels = where.get(c.code);
-    return { ...c, n: labels.length, labels, ...sourcesOf(labels.length, copies.get(c.code)) };
+    const to = where.get(c.code), n = to.reduce((k, x) => k + x.n, 0);
+    return { ...c, n, to, ...sourcesOf(n, copies.get(c.code)) };
   }) }));
 }
+
+/** A pile on a line of the pull list: "C1", or "Ana Corp 2×". A pack never has two copies of a card. */
+export const pileText = ({ pile, n }) => pile.counted ? `${pile.label} ${n}×` : pile.label;
 
 /** What a line of the pull list says about copies you can't just take: "1 to print", "2 from Reg Kit". */
 export const pullNotes = c => [c.missing && `${c.missing} to print`, c.queued && `${c.queued} in the print queue`,
@@ -76,7 +84,7 @@ export const pullNotes = c => [c.missing && `${c.missing} to print`, c.queued &&
 /** The pull list as text. cards: code -> { title }. */
 export const pullText = (groups, cards) => groups.map(g => [g.name, ...g.cards.map(c => {
   const also = c.also.length ? ` (or ${c.also.map(a => `${a.name} ${a.number}`).join(', ')})` : '', notes = pullNotes(c);
-  return `${c.number} ${cards[c.code].title}${also} ${c.n}× → ${c.labels.join(', ')}${notes.length ? ` [${notes.join(', ')}]` : ''}`;
+  return `${c.number} ${cards[c.code].title}${also} ${c.n}× → ${c.to.map(pileText).join(', ')}${notes.length ? ` [${notes.join(', ')}]` : ''}`;
 })].join('\n')).join('\n\n');
 
 /** The contents of packs as text. */

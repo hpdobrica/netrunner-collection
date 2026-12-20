@@ -192,7 +192,8 @@ They only use sample collections: this repository is public, so never put a real
     are already in the print queue. They never change the packs. The PDF goes into the print queue like any other.
   - In person, the *pull list* has every card once, by set and card number, with the packs its copies go into, such as C1 and C4.
     The contents of each pack are there too, to check it.
-  - At the end of a grid draft, each player's cards are listed by set and card number, and can be copied. You can print only the drafted
+  - At the end of a grid draft, each player's cards are listed by set and card number, and can be copied. Its *Pull list*
+    view has both players' cards in one list, with whose Corp or Runner pile each copy goes to. You can print only the drafted
     cards, or the whole draft set. *Draft again* plays the same grids once more.
   - There's one draft set at a time. It's saved in this browser with every pick, apart from the collection and its backups, until
     you choose *New draft set*. If saving fails you can keep drafting: the next save that works includes every pick.

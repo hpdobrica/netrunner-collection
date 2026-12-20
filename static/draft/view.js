@@ -6,7 +6,8 @@ import { showPick, poolHtml, setList, zoom } from './pick.js';
 import { createSaver } from './save.js';
 import { withFacts } from './generate.js';
 import { cancel, formScreen, remember, remembered, runJob } from './form.js';
-import { inPersonSection, printDialog } from './print.js';
+import { inPersonSection, printDialog, pullSection, viewSwitch } from './print.js';
+import { pilesOf } from './lists.js';
 import { build, copy, setHtml } from './page.js';
 
 const KEY = 'draft';
@@ -215,12 +216,21 @@ function donePage(r) {
   const node = build(`<section class="dr-result">
     <h1>Draft finished</h1>
     <p class="muted">Build a Corp and a Runner deck of at least 40 cards each, with any influence and at most 3 copies of a card. A 40–44 card Corp deck needs 18–19 agenda points. Identities: The Syndicate and The Catalyst.</p>
-    <p class="muted">Cards are listed by set and card number, so you can fetch them. If your collection here has a card, its set is the one you own it from.</p>
-    <div class="dr-cols">${'<div><div data-pool></div><div data-pool></div></div>'.repeat(2)}</div>
+    <div data-part="players">
+      <p class="muted">Cards are listed by set and card number, so you can fetch them. If your collection here has a card, its set is the one you own it from.</p>
+      <div class="dr-cols">${'<div><div data-pool></div><div data-pool></div></div>'.repeat(2)}</div>
+    </div>
     <p class="dr-foot"><button data-do="again">Draft again</button> <button class="danger" data-do="new">New draft set</button></p>
   </section>`);
   const print = printDialog(ctx, r, data, whole => whole ? r.packs.flatMap(p => p.cards) : [0, 1].flatMap(p => poolOf(r.draft, p)), true);
-  node.querySelector('.dr-cols').before(print.button);
+  const pull = pullSection(ctx, r, data, { piles: pilesOf([0, 1].map(p => poolOf(r.draft, p)), playersOf(r), data().cards),
+    intro: 'Go through your collection once, and make four piles: a Corp and a Runner pile for each player.' });
+  const byPlayer = node.querySelector('[data-part="players"]');
+  byPlayer.after(pull.node);
+  byPlayer.before(print.button, viewSwitch(r, view => {
+    byPlayer.hidden = view !== 'players';
+    pull.node.hidden = view !== 'pull';
+  }));
   node.append(print.dialog);
 
   function update() {
@@ -229,12 +239,13 @@ function donePage(r) {
       const { p, side } = pools[i];
       setHtml(box, poolHtml(ctx, { state: r.draft, cards, players: playersOf(r) }, p, side, { list, extra: `<button data-do="copy" data-p="${p}" data-side="${side}">Copy list</button>` }));
     });
+    pull.update();
     print.update();
   }
 
   node.addEventListener('click', e => {
     const b = e.target.closest('[data-do]'), what = b?.dataset.do;
-    if (!b || print.dialog.contains(b)) return;
+    if (!b || print.dialog.contains(b) || pull.node.contains(b)) return;
     if (what === 'zoom') zoom(ctx, data().cards, b.dataset.code);
     if (what === 'copy') copy(ctx, b.closest('.dr-pool').querySelector('h3').textContent, cardList(poolOf(r.draft, +b.dataset.p), data().cards, b.dataset.side));
     if (what === 'again' && confirm('Draft the same grids again? Both players\' cards are deleted, so copy the lists first.')) commit({ ...r, draft: null });

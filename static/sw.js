@@ -4,7 +4,7 @@
 
 // Change VERSION with every deploy. The new worker then caches the new files and waits; the app shows
 // "New version available" and switches only when the user taps Reload.
-const VERSION = '2026-12-20.5';
+const VERSION = '2026-12-20.6';
 const SHELL = 'shell-' + VERSION;
 // Card images, the oldest removed first. The 750 px ones (xlarge) are about four times the size, so they have their
 // own limit; a grid draft has about 280 different cards. Roughly 30 MB and 60 MB when full.

@@ -51,7 +51,7 @@ pack.
 | **Pool** | The cards one player has picked | |
 | **Print list** | The cards of a draft set to print, with checkboxes for what to include. Not the print queue, which holds cards already in a PDF | |
 | **Planned print list** | The cards that make packs possible when a collection falls short, worked out before the packs are made. The print list comes from the packs themselves | |
-| **Pull list** | The cards of a draft set, in the order to take them out of the collection | |
+| **Pull list** | The cards of a draft set, or the ones both players drafted, in the order to take them out of the collection | |
 | **Pack label** | The short name of a pack in a draft set: C1 for Corp, A1 for agendas, R1 for Runner | |
 | **Seed** | The text the random choices start from, such as `2af3d47k` | draft set number |
 | **Draft settings** | The rules for making a draft set. `config` in the code | |

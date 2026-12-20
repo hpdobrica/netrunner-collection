@@ -348,7 +348,7 @@ the same settings, collection, card data and app version. With *Ignore collectio
 | 1. Form | The count of what's missing, and *Ignore collection limits* unless you've set it yourself | Seed, draft type, players and the other choices |
 | 2. Draft set | Print list, pull list and PDF progress | Names, who picks first, where you play, and the ticked checkboxes |
 | 3. Picking | Nothing, as now | Everything, including a selected row or column |
-| 4. Finished | Print list, PDF progress, and the sets you own the cards from | The ticked checkboxes |
+| 4. Finished | Print list, pull list, PDF progress, and the sets you own the cards from | The ticked checkboxes, and the view |
 
 What you typed or chose also stays when you go to another tab of the menu and come back.
 
@@ -414,6 +414,9 @@ the packs, and the number of cards changes as you tick them. One button makes th
 - **After a grid draft, the finished screen has the print list too**, so you can print what you drafted and play with real cards.
   There you choose between only the cards both players drafted, which it starts with, and the whole draft set. The checkboxes are
   the same. While picking, the print list isn't shown.
+- **The finished screen has two views**, to switch between at the top. **By player**, which it starts with, shows each player's cards with
+  their stats. **Pull list** shows both players' cards as one list, to go through the collection once. Each line says which of four piles
+  its copies go to: `Hedge Fund 4× → Ana Corp 2×, Boris Corp 2×`. Otherwise it works like the pull list for drafting in person, see below.
 - **The draft set is kept on the device** until you delete it with **New draft set**, so it's still there after printing, and closing the
   app halfway through sorting loses nothing. It isn't part of backups.
 
