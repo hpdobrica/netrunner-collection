@@ -200,10 +200,10 @@ const opened = async s => { const t = tab(s); await t.open(); return t; };
 /** A tab with a saved draft of n picks. */
 const drafting = async (s, n = 1) => { const t = await opened(s); await t.commit(newSet()); await t.commit(start(t.record)); for (let i = 0; i < n; i++) await t.commit(pick(t.record)); return t; };
 
-test('a new record has the packs, what was asked for, empty names and no picks', () => {
+test('a new record has the packs, what was asked for, the names to start with and no picks', () => {
   const packs = [{ kind: 'corp', round: 1, seat: 1, cards: ['x'] }];
   const { id, made, ...r } = newRecord({ packs, ignoredLimits: true }, { type: 'normal', players: 6, seed: 's', ignoreLimits: false }, true);
-  eq(r, { version: VERSION, rev: 0, type: 'normal', players: 6, seed: 's', useDecks: true, askedToIgnore: false, ignoredLimits: true, packs, names: ['', ''], first: 0, draft: null });
+  eq(r, { version: VERSION, rev: 0, type: 'normal', players: 6, seed: 's', useDecks: true, askedToIgnore: false, ignoredLimits: true, packs, names: ['Player 1', 'Player 2'], first: 0, draft: null });
   eq([/^\d+-\d+$/.test(id), Date.now() - Date.parse(made) < 1000, newSet().players], [true, true, 2]);
 });
 test('a pick that can\'t be saved counts, and the next save that works includes it', async () => {

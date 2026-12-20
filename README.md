@@ -112,7 +112,7 @@ They only use sample collections: this repository is public, so never put a real
 
 - **Getting around**: Cards, Decks, Stats and Draft are tabs, at the bottom of the screen on phones and tablets and in
   the top bar on wide screens. The top bar also has the print queue (printer button), the lock (padlock) and the options menu (⋯), on
-  every page. On phones and tablets it scrolls away with the page.
+  every page, and stays in view when you scroll.
 - **Saving** is automatic. If it fails, a popup says why and offers *Try again*. Keep the app open until a save works:
   what isn't saved is lost when you close it.
 - **Publisher**: the ⋯ menu (and setup) switches between all products, Null Signal only or FFG only.
@@ -196,7 +196,7 @@ They only use sample collections: this repository is public, so never put a real
     view has both players' cards in one list, with whose Corp or Runner pile each copy goes to. You can print only the drafted
     cards, or the whole draft set. *Draft again* plays the same grids once more.
   - There's one draft set at a time. It's saved in this browser with every pick, apart from the collection and its backups, until
-    you choose *New draft set*. If saving fails you can keep drafting: the next save that works includes every pick.
+    you choose *Abandon draft*, or *New draft set* when it's finished. If saving fails you can keep drafting: the next save that works includes every pick.
 
   The code is in `static/draft/`: `view.js` (the four screens), `form.js` (the form, and making a draft set), `pick.js` (picking),
   `print.js` (the print list, pull list and pack contents), `save.js` (the saving rules), `rules.js` (the rules of a grid draft),

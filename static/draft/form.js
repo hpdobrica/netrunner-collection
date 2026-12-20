@@ -58,13 +58,20 @@ export function cancel() {
   making = null;
 }
 
+/** Fills in the form with the choices of a draft set, to make it again with the staple fallback. */
+export function fillWithFallback(ctx, r) {
+  form = { ...remembered(ctx), type: r.type, useDecks: r.useDecks, seed: r.seed, fallback: true, ignore: false };
+  if (r.type === 'normal') form.players = r.players;
+}
+
 /** How many copies of each card the packs may use. */
 const owned = (copies, inDecks, queued = false) => new Map([...copies].map(([code, c]) =>
   [code, c.free + (inDecks ? c.decks.reduce((n, d) => n + d.n, 0) : 0) + (queued ? c.queued : 0)]));
 
 /**
  * The form. data() gives { facts, unknown, copies } as they are now, see view.js. newer: a record from a newer version of the app is
- * stored. onMade(record, { input, prints }): a draft set was made. changed(): draw the changes.
+ * stored. onMade(record, { input, prints }): a draft set was made. changed(): draw the changes. -> { node, update, start }: start()
+ * makes the draft set, as the button does.
  */
 export function formScreen(ctx, data, { newer, onMade, changed }) {
   form ||= { ...remembered(ctx), seed: '', fallback: false, ignore: null };
@@ -170,10 +177,11 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     failed = '';
     update();
   }
+  const start = () => make(seedFrom(f.seed));
   const acts = {
     fewer: () => setPlayers(Math.max(MIN, f.players - 1)),
     more: () => setPlayers(Math.min(MAX, f.players + 1)),
-    make: () => make(seedFrom(f.seed)),
+    make: start,
     again: () => { f.seed = node.elements.seed.value = ''; make(randomSeed()); },
     cancel: () => { cancel(); update(); },
   };
@@ -187,5 +195,5 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     failed = '';
     update();
   });
-  return { node, update };
+  return { node, update, start };
 }

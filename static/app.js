@@ -302,7 +302,7 @@ async function reloadState() {
 const unsaved = { draft: '', collection: '' };
 
 // part: 'collection' or 'draft'. state: 'Saving…', 'Saved', 'Not saved' (with a text for the popup and the error) or ''.
-// The state is in the top bar, which may have scrolled away, so a failed save also opens a popup. There is only one, the
+// The state in the top bar is easy to miss, so a failed save also opens a popup. There is only one, the
 // draft's text first. It stays until the saves work or it's closed.
 function saveStatus(part, state, text, error) {
   const el = $('#save-status'), box = $('#save-error');

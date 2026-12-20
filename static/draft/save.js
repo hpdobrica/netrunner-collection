@@ -5,11 +5,14 @@
 /** The format of the record. Version 1 was never released, so it isn't converted. */
 export const VERSION = 2;
 
+/** The names to start with. An empty name counts as this too. */
+export const defaultName = p => `Player ${p + 1}`;
+
 /** A new record. result: from makeDraftSet. request: what was asked for. useDecks: cards in built decks could be used. */
 export const newRecord = (result, request, useDecks, made = new Date().toISOString()) => ({
   version: VERSION, id: crypto.getRandomValues(new Uint32Array(2)).join('-'), rev: 0, made,
   type: request.type, players: request.type === 'grid' ? 2 : request.players, seed: request.seed, useDecks,
-  askedToIgnore: !!request.ignoreLimits, ignoredLimits: result.ignoredLimits, packs: result.packs, names: ['', ''], first: 0, draft: null,
+  askedToIgnore: !!request.ignoreLimits, ignoredLimits: result.ignoredLimits, packs: result.packs, names: [0, 1].map(defaultName), first: 0, draft: null,
 });
 
 /** 'ok', 'none', or 'newer': made by a newer version of the app, so it can't be read and must be left alone. */

@@ -298,7 +298,7 @@ The settings never mention players or the draft type. Those are part of each req
 | Seed | Random each time, shown with the draft set. You can type your own |
 
 **What's remembered**, on the device only and not in backups: the draft type, the players, *Use cards in built decks* and where you
-play. A new draft set starts fresh with everything else: empty player names, player 1 picking first, and the print list's checkboxes
+play. A new draft set starts fresh with everything else: "Player 1" and "Player 2" as names, player 1 picking first, and the print list's checkboxes
 at their starting values. While *Use cards in built decks* is hidden, your last choice is kept for when it's shown again.
 
 **Ignore collection limits** makes packs from any card with a limit above 0, in any number, so a draft set never fails because of what you own.
@@ -335,9 +335,9 @@ the same settings, collection, card data and app version. With *Ignore collectio
 | **1. Form**, when there's no draft set | Make draft set | 2 |
 | | Change, next to "Draft settings" (from step 4) | The settings page, and back to 1 |
 | **2. Draft set**: the packs and the print list | Start draft (grid draft on this device only) | 3 |
-| | New draft set, after asking | 1 |
+| | Abandon draft, after asking: deletes the packs | 1 |
 | **3. Picking** | The last pick | 4 |
-| | Abandon, after asking: deletes the picks, not the draft set | 2 |
+| | Start over, after asking: deletes the picks, not the draft set | 2 |
 | **4. Finished**: both players' cards and the print list | Draft again, after asking: deletes the picks, to play the same grids once more | 2 |
 | | New draft set, after asking | 1 |
 
@@ -352,7 +352,8 @@ the same settings, collection, card data and app version. With *Ignore collectio
 
 What you typed or chose also stays when you go to another tab of the menu and come back.
 
-**New draft set** deletes the existing one. The question names it, such as "Normal packs for 6 players, made on 19 December", and says so
+**Abandon draft** and **New draft set** delete the existing one. They're at the top, beside the title, so you don't have to scroll past the lists
+to reach them, and so is **Draft again**. The question names it, such as "Normal packs for 6 players, made on 19 December", and says so
 if the players' cards are deleted too.
 
 **Where you play** is a choice on the draft set screen: **On this device** or **In person**. It replaces today's choice with "Remote".
@@ -362,8 +363,8 @@ if the players' cards are deleted too.
 - **Normal packs:** the same choice is shown, but **On this device** is disabled with "Not available yet", so it's clear what may come later.
 - The print list is there for both.
 
-**Player names and who picks first** are above **Start draft**, only for **On this device**. Empty names become "Player 1" and
-"Player 2", and player 1 is selected to pick first. After **Abandon** or **Draft again** they're still filled in, so you can swap who
+**Player names and who picks first** are above **Start draft**, only for **On this device**. The names start as "Player 1" and
+"Player 2", which typing replaces, and an empty name counts as that too. Player 1 is selected to pick first. After **Start over** or **Draft again** they're still filled in, so you can swap who
 picks first.
 
 **The result is one of three:**
@@ -377,7 +378,9 @@ picks first.
 - **A collection that falls short gets packs too.** The app plans which cards are missing, then makes the packs as if you had
   them, and lists them to print. Python gives only the list, and you make the draft set again after printing. In 70 test draft
   sets from 7 collection and draft combinations that fell short, the packs needed exactly the cards on the planned list.
-- If the staple fallback is off and would need fewer prints, the app says so.
+- If the staple fallback is off and would need fewer prints, the app says so, with a button **Use the staple fallback**. It's a shortcut for
+  making a new draft set by hand: it asks before deleting this one, fills in the form with the same choices and seed and the staple fallback
+  ticked, and starts making it.
 - It's never a crash. A search that fails doesn't prove that packs are impossible, so the app doesn't say they are.
 - If the settings were changed, "No packs found" also names the rules the packs kept breaking, such as "too many cards of one
   faction", and offers to go back to the default settings. For that, the dealing step has to report which rules were still
@@ -417,7 +420,7 @@ the packs, and the number of cards changes as you tick them. One button makes th
 - **The finished screen has two views**, to switch between at the top. **By player**, which it starts with, shows each player's cards with
   their stats. **Pull list** shows both players' cards as one list, to go through the collection once. Each line says which of four piles
   its copies go to: `Hedge Fund 4× → Ana Corp 2×, Boris Corp 2×`. Otherwise it works like the pull list for drafting in person, see below.
-- **The draft set is kept on the device** until you delete it with **New draft set**, so it's still there after printing, and closing the
+- **The draft set is kept on the device** until you delete it with **Abandon draft** or **New draft set**, so it's still there after printing, and closing the
   app halfway through sorting loses nothing. It isn't part of backups.
 
 **How it's stored.** The draft set, the names and the picks are one record on the device, with a format version, an ID and the date the
@@ -457,20 +460,19 @@ Drafting uses the collection, built decks and the print queue, so Draft is no lo
 - **Draft works without setup**, as now, because drafts can be made with an empty collection by printing everything. The other three
   tabs still open setup until it's done or skipped.
 - **The printer button, the lock and the options menu are in the top bar on every page**, also while picking.
-- **On phones and tablets the top bar scrolls away with the page.** On wide screens it stays, because it holds the tabs.
-- **A failed save shows a popup**, because the top bar may be out of sight. It says why, has **Try again**, and stays until the
+- **The top bar stays in view when you scroll**, on every screen. On phones and tablets it scrolled away at first, but that felt unnatural.
+- **A failed save shows a popup**, because "Not saved" in the top bar is easy to miss. It says why, has **Try again**, and stays until the
   save works or you close it. There's never more than one. "Saving…" and "Saved" stay in the top bar.
 - **A failed save doesn't stop a draft.** Today the pick isn't made if saving fails. Instead, the pick counts, the next grid appears,
   and the same popup says "Your last picks aren't saved. Keep the app open." Every later pick saves the whole draft again, so the
   first save that works includes the picks that failed, and closes the popup. Closing the app before that loses them.
-  - Starting and abandoning a draft follow the same rule: they count on screen, and the popup says the change isn't saved.
+  - Starting a draft, starting over and deleting it follow the same rule: they count on screen, and the popup says the change isn't saved.
   - To notice changes from another tab, compare the stored draft with the last version this tab saved or loaded, not with the one
     on screen. If another tab did change it, that version still wins.
   - Don't reload the stored draft when the app comes back to the front while picks are unsaved.
 
 Checked in a mock-up at 360 px, what depends on the top bar's place:
-- **The print queue menu** is fixed 52 px from the top on phones, so it would stay there while the bar scrolls away. Place it
-  relative to the bar instead (tested).
+- **The print queue menu** was fixed 52 px from the top on phones. It's placed relative to the bar now, so it works wherever the bar is.
 - **The options menu** is 714 px tall, so its end can be behind the tabs. Limit its height and let it scroll.
 - Nothing else in the styles depends on it. Wide screens haven't been tried.
 

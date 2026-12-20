@@ -83,8 +83,8 @@ export function showPick(el, ctx, d, onPick) {
   // Only the cards of the player who is picking.
   const sofar = () => {
     const box = el.querySelector('.dr-sofar');
-    box.innerHTML = `<div class="seg" role="group" aria-label="Side">${['corp', 'runner'].map(s => `<button data-do="side" data-side="${s}" class="${s === side ? 'on' : ''}" aria-pressed="${s === side}">${SIDE_NAMES[s]}</button>`).join('')}</div>
-      ${poolHtml(ctx, d, turn.player, side, { list: typeList(ctx) })}`;
+    const sides = `<div class="seg" role="group" aria-label="Side">${['corp', 'runner'].map(s => `<button data-do="side" data-side="${s}" class="${s === side ? 'on' : ''}" aria-pressed="${s === side}">${SIDE_NAMES[s]}</button>`).join('')}</div>`;
+    box.innerHTML = poolHtml(ctx, d, turn.player, side, { list: typeList(ctx), extra: sides });
   };
   mark();
   sofar();
@@ -144,11 +144,11 @@ const smallerOnError = box => box.addEventListener('error', e => {
   e.target.classList.remove('broken');
 }, true);
 
-/** One player's cards and stats for a side. list(codes, cards, side) gives the HTML of the cards. */
+/** One player's cards and stats for a side. list(codes, cards, side) gives the HTML of the cards. extra: buttons beside the heading. */
 export function poolHtml(ctx, { state, cards, players }, p, side, { list, extra = '' }) {
   const { esc } = ctx, codes = poolOf(state, p).filter(c => cards[c].side === side), st = statsFor(codes, cards, side);
   return `<section class="dr-pool p${p}">
-    <h3>${esc(players[p].name)}: ${SIDE_NAMES[side]} <span class="muted">${plural(codes.length)}</span></h3>${extra}
+    <div class="dr-pool-head"><h3>${esc(players[p].name)}: ${SIDE_NAMES[side]} <span class="muted">${plural(codes.length)}</span></h3>${extra}</div>
     <div class="dr-stats">${st.roles.map(r => `<span class="${r.need && r.n >= r.need ? 'ok' : ''}"><b>${r.n}${r.need ? `<small>/${r.need}</small>` : ''}</b>${r.label}</span>`).join('')}</div>
     <p class="muted dr-types">${st.types.map(t => `${t.label} ${t.n}`).join(' · ')}</p>
     ${codes.length ? list(codes, cards, side) : '<p class="muted">No cards yet.</p>'}
