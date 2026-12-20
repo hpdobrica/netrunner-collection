@@ -19,9 +19,21 @@
 .dr-seed { display: block; margin: 16px 0; }
 .dr-seed input { margin-top: 6px; }
 
-/* The parts of the draft set screen, and the print list on the finished one. */
+.dr-print-open { display: block; width: 100%; margin: 16px 0; }
+/* The print list's dialog: the list of cards scrolls, so the Download button stays in view. */
+.modal-box.dr-print { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+.dr-print > * { flex: none; }
+.dr-print h2 { margin-right: 40px; }
+.dr-print .seg { align-self: flex-start; }
+.dr-print .dr-bar { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.dr-print .dr-names { flex: 0 1 auto; min-height: 96px; margin: 6px 0 0; overflow-y: auto; overscroll-behavior: contain; }
+.dr-print .dr-names:empty { min-height: 0; }
+.dr-print .pdf-opts { margin: 0 0 10px; }
+.dr-print .small { margin: 0 0 10px; font-size: 13px; }
+.dr-print #pdf-btn { width: 100%; }
+
+/* The parts of the draft set screen. */
 .dr-part { margin: 16px 0; padding: 12px; border-radius: var(--radius); background: var(--panel); }
-.dr-part .small { font-size: 13px; }
 .dr-ticks { display: grid; margin-top: 4px; }
 .dr-ticks .check { white-space: normal; }
 .dr-ticks .muted { margin-left: auto; font-variant-numeric: tabular-nums; }

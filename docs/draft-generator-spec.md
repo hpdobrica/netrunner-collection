@@ -392,7 +392,9 @@ picks first.
 - If only the planning for the staple fallback tip fails, the tip is left out. That planning never goes beyond 4 tries.
 - Making a draft set shows that it's working, and can be cancelled.
 
-**The print list** is shown with the packs, with checkboxes for what goes into the PDF. They only change what is printed, never
+**The print list** opens in a dialog, from a button on the draft set screen and at the top of the finished one. The button says how many cards
+there are to print, or how far the PDF is, because the PDF goes on when the dialog is closed. **Copy list** copies the cards as text, and the
+paper options are behind one line, such as "A4 · Lines · No bleed". The list has checkboxes for what goes into the PDF. They only change what is printed, never
 the packs, and the number of cards changes as you tick them. One button makes the PDF and puts the cards in the print queue.
 
 | Checkbox | Starts |
@@ -469,7 +471,7 @@ Checked in a mock-up at 360 px, what depends on the top bar's place:
 - Nothing else in the styles depends on it. Wide screens haven't been tried.
 
 **Printing from the Draft page:**
-- PDF progress and errors are shown next to the print list, with the same texts and buttons as on a deck's print page.
+- PDF progress and errors are shown in the print list's dialog, with the same texts and buttons as on a deck's print page.
 - Print jobs are named after the draft set, such as "Grid draft 2af3d47k", with the seed.
 - A locked collection doesn't stop you from making draft sets or PDFs. Only marking cards as printed needs it unlocked, as now.
 

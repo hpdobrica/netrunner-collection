@@ -188,7 +188,7 @@ They only use sample collections: this repository is public, so never put a real
     limits* starts ticked: the packs then use any card, whatever you own. *Use cards in built decks* is off at first, so your decks
     stay together. *Staple fallback* uses the next best economy cards if you don't have enough of the best ones. The same *seed*
     gives the same packs, as long as your collection, the card data and the app stay the same.
-  - The *print list* has checkboxes for what goes into the PDF: cards you don't own, cards in built decks, free cards and cards that
+  - The *print list* opens from a button, and can be copied as text. It has checkboxes for what goes into the PDF: cards you don't own, cards in built decks, free cards and cards that
     are already in the print queue. They never change the packs. The PDF goes into the print queue like any other.
   - In person, the *pull list* has every card once, by set and card number, with the packs its copies go into, such as C1 and C4.
     The contents of each pack are there too, to check it.

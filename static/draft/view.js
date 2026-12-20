@@ -6,7 +6,7 @@ import { showPick, poolHtml, setList, zoom } from './pick.js';
 import { createSaver } from './save.js';
 import { withFacts } from './generate.js';
 import { cancel, formScreen, remember, remembered, runJob } from './form.js';
-import { inPersonSection, printSection } from './print.js';
+import { inPersonSection, printDialog } from './print.js';
 import { build, copy, setHtml } from './page.js';
 
 const KEY = 'draft';
@@ -169,8 +169,9 @@ function setPage(r) {
     </section>
     <p class="dr-foot"><button class="danger" data-do="new">New draft set</button></p>
   </section>`);
-  const print = printSection(ctx, r, data, () => r.packs.flatMap(p => p.cards)), person = inPersonSection(ctx, r, data);
-  node.lastElementChild.before(print.node, person.node);
+  const print = printDialog(ctx, r, data, () => r.packs.flatMap(p => p.cards)), person = inPersonSection(ctx, r, data);
+  node.lastElementChild.before(print.button, person.node);
+  node.append(print.dialog);
 
   function update() {
     setHtml(node.querySelector('[data-part="tip"]'), tip?.id === r.id ? `<p class="banner">${tip.text}</p>` : '');
@@ -218,8 +219,9 @@ function donePage(r) {
     <div class="dr-cols">${'<div><div data-pool></div><div data-pool></div></div>'.repeat(2)}</div>
     <p class="dr-foot"><button data-do="again">Draft again</button> <button class="danger" data-do="new">New draft set</button></p>
   </section>`);
-  const print = printSection(ctx, r, data, whole => whole ? r.packs.flatMap(p => p.cards) : [0, 1].flatMap(p => poolOf(r.draft, p)), true);
-  node.lastElementChild.before(print.node);
+  const print = printDialog(ctx, r, data, whole => whole ? r.packs.flatMap(p => p.cards) : [0, 1].flatMap(p => poolOf(r.draft, p)), true);
+  node.querySelector('.dr-cols').before(print.button);
+  node.append(print.dialog);
 
   function update() {
     const { cards, bySet } = data(), list = setList({ ...ctx, bySet });
@@ -232,7 +234,7 @@ function donePage(r) {
 
   node.addEventListener('click', e => {
     const b = e.target.closest('[data-do]'), what = b?.dataset.do;
-    if (!b || print.node.contains(b)) return;
+    if (!b || print.dialog.contains(b)) return;
     if (what === 'zoom') zoom(ctx, data().cards, b.dataset.code);
     if (what === 'copy') copy(ctx, b.closest('.dr-pool').querySelector('h3').textContent, cardList(poolOf(r.draft, +b.dataset.p), data().cards, b.dataset.side));
     if (what === 'again' && confirm('Draft the same grids again? Both players\' cards are deleted, so copy the lists first.')) commit({ ...r, draft: null });

@@ -10,6 +10,7 @@ add it. If a word already has a meaning here, pick another one.
 | **Tabs** | Cards, Decks, Stats and Draft: at the bottom of small screens, in the top bar on wide ones | modes |
 | **Top bar** | The bar at the top of every page, with the print queue, the lock and the options menu | header |
 | **Options menu** | The ⋯ menu in the top bar | |
+| **Dialog** | A box over the page that you open and close yourself, such as a card's details or the print list | popup, modal |
 | **Popup** | A message over the page that stays until it's used, closed or solved, such as the one for a failed save | |
 
 ## Cards and products

@@ -1,5 +1,5 @@
 // The print list, and what you need to draft in person: the pull list and the contents of each pack.
-import { GROUPS, labelKey, labelled, packsText, printRows, pullList, pullNotes, pullText, toPrint } from './lists.js';
+import { GROUPS, labelKey, labelled, packsText, printRows, pullList, printText, pullNotes, pullText, toPrint } from './lists.js';
 import { build, copy, plural, setHtml } from './page.js';
 import { zoom } from './pick.js';
 
@@ -27,40 +27,77 @@ const nameButton = (ctx, cards, code) => `<button data-do="zoom" data-code="${co
 const copiesIn = list => list.reduce((n, x) => n + x.n, 0);
 
 /**
- * The print list. codes(whole): the cards it's for. choice: show the choice between the drafted cards and the whole draft set.
- * data: see view.js.
+ * The print list, in a dialog. codes(whole): the cards it's for. choice: show the choice between the drafted cards and the whole
+ * draft set. data: see view.js. -> { button, dialog, update }: the button that opens it, and the dialog, both to put on the page.
  */
-export function printSection(ctx, r, data, codes, choice = false) {
+export function printDialog(ctx, r, data, codes, choice = false) {
   const c = choicesFor(r);
-  const node = build(`<section class="dr-part"><h2>Print list</h2>
+  const button = build('<button type="button" class="dr-print-open" aria-haspopup="dialog"></button>');
+  const dialog = build(`<div class="modal" hidden><div class="modal-box narrow dr-print" role="dialog" aria-modal="true" aria-label="Print list">
+    <button class="close" data-do="close" aria-label="Close">×</button>
+    <h2>Print list</h2>
     ${choice ? seg('scope', 'Cards to print', [['drafted', 'Drafted cards'], ['whole', 'Whole draft set']]) : ''}
     <div class="dr-ticks">${GROUPS.map(g => `<label class="check"><input type="checkbox" name="${g}" ${c.ticked.has(g) ? 'checked' : ''}> ${LABELS[g]}
       <span class="muted" data-n="${g}"></span></label>`).join('')}</div>
-    <details class="dr-more"><summary></summary><ul class="dr-names"></ul></details>
+    <div class="dr-bar"><b role="status" data-part="total"></b><button data-do="copy">Copy list</button></div>
+    <ul class="dr-names" tabindex="0" aria-label="Cards to print"></ul>
+    <details class="dr-more"><summary></summary><div class="pdf-opts"></div></details>
+    <p class="muted small">Print at 100%, not "Fit to page".</p>
     <div data-part="pdf"></div>
-  </section>`);
+    <div data-part="status"></div>
+  </div></div>`);
+  const part = name => dialog.querySelector(`[data-part="${name}"]`);
+  const listNow = () => {
+    const { cards, copies } = data(), rows = printRows(codes(c.whole), copies);
+    return { cards, rows, list: toPrint(rows, c.ticked).sort(byName(cards)) };
+  };
 
   function update() {
-    const { cards, copies } = data(), rows = printRows(codes(c.whole), copies), list = toPrint(rows, c.ticked).sort(byName(cards));
-    for (const g of GROUPS) node.querySelector(`[data-n="${g}"]`).textContent = rows.reduce((n, x) => n + x[g], 0);
-    markSeg(node, 'scope', c.whole ? 'whole' : 'drafted');
-    node.querySelector('summary').textContent = list.length ? `${plural(copiesIn(list))} to print` : 'Nothing to print';
-    setHtml(node.querySelector('.dr-names'), list.map(x => `<li>${x.n}× ${nameButton(ctx, cards, x.code)}</li>`).join(''));
+    const { cards, rows, list } = listNow(), n = copiesIn(list);
+    for (const g of GROUPS) dialog.querySelector(`[data-n="${g}"]`).textContent = rows.reduce((k, x) => k + x[g], 0);
+    markSeg(dialog, 'scope', c.whole ? 'whole' : 'drafted');
+    part('total').textContent = n ? `${plural(n)} to print` : 'Nothing to print';
+    dialog.querySelector('[data-do="copy"]').disabled = !n;
+    setHtml(dialog.querySelector('.dr-names'), list.map(x => `<li>${x.n}× ${nameButton(ctx, cards, x.code)}</li>`).join(''));
     const pdf = ctx.printTools({ id: r.id, title: jobTitle(r), list: list.map(x => ({ code: cards[x.code].printing, n: x.n })) });
-    setHtml(node.querySelector('[data-part="pdf"]'), pdf.html);
-    for (const el of node.querySelectorAll('input, [data-do="scope"]')) el.disabled = pdf.busy;
+    dialog.querySelector('summary').textContent = pdf.chosen;
+    setHtml(dialog.querySelector('.pdf-opts'), pdf.options);
+    setHtml(part('pdf'), pdf.button);
+    setHtml(part('status'), pdf.status);
+    for (const el of dialog.querySelectorAll('input, [data-do="scope"]')) el.disabled = pdf.busy;
+    // The PDF goes on when the dialog is closed, so the button shows how it's going.
+    setHtml(button, pdf.busy ? `<span class="pdf-progress">${pdf.progress}</span>` : pdf.stuck ? 'Print list: the PDF isn\'t finished'
+      : `Print list (${n ? plural(n) : 'nothing to print'})`);
   }
 
-  node.addEventListener('change', e => {
+  // Escape closes only what's on top: an enlarged card, or the text to copy.
+  const onKey = e => { if (e.key === 'Escape' && !document.querySelector('dialog[open], #modal:not([hidden])')) close(); };
+  function close() {
+    dialog.hidden = true;
+    document.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('hashchange', close);
+    button.focus();
+  }
+  button.addEventListener('click', () => {
+    dialog.hidden = false;
+    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('hashchange', close);
+    dialog.querySelector('.close').focus();
+  });
+
+  dialog.addEventListener('change', e => {
     if (e.target.checked) c.ticked.add(e.target.name); else c.ticked.delete(e.target.name);
     update();
   });
-  node.addEventListener('click', e => {
+  dialog.addEventListener('click', e => {
+    if (e.target === dialog) return close(); // beside the box
     const b = e.target.closest('[data-do]'), what = b?.dataset.do;
+    if (what === 'close') close();
     if (what === 'scope') { c.whole = b.dataset.v === 'whole'; update(); }
     if (what === 'zoom') zoom(ctx, data().cards, b.dataset.code);
+    if (what === 'copy') { const { cards, list } = listNow(); copy(ctx, 'Print list', printText(list, cards)); }
   });
-  return { node, update };
+  return { button, dialog, update };
 }
 
 /** What the pack labels stand for, as lines. */

@@ -53,6 +53,9 @@ export const printRows = (codes, copies) => [...tally(codes)].map(([code, need])
 /** The cards that go into the PDF: [{ code, n }]. ticked: a Set of GROUPS. */
 export const toPrint = (rows, ticked) => rows.map(r => ({ code: r.code, n: GROUPS.reduce((n, g) => n + (ticked.has(g) ? r[g] : 0), 0) })).filter(r => r.n);
 
+/** The cards that go into the PDF as text: "3 Hedge Fund" lines. */
+export const printText = (list, cards) => list.map(x => `${x.n} ${cards[x.code].title}`).join('\n');
+
 /**
  * The pull list: every card of the packs once, in the order to go through the collection. bySet: codes -> groups of cards, from
  * the app. -> the same groups, with for each card also n, labels (the packs its copies go into) and its sources.

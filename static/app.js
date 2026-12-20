@@ -1398,17 +1398,20 @@ function pdfOptButtons(dis) {
     `<button class="${o[k] === v ? 'on' : ''}" data-act="pdf-opt" data-k="${k}" data-v="${v}" ${dis}>${l}</button>`).join('')}</span></span>`).join('');
 }
 
-// What goes under a draft set's print list: the PDF's options, button and progress. list: [{ code, n }].
+// For a draft set's print list: the HTML of the PDF's options, button and status, the options chosen as text, whether a PDF is being
+// made and how far it is, and whether it got stuck. list: [{ code, n }].
 function draftPrintTools({ id, title, list }) {
   const key = '*draft/' + id, known = list.filter(x => DB.byCode.has(x.code));
   const images = proxyImages(sortForPrint(known.map(x => ({ t: DB.titles.get(DB.byCode.get(x.code).key), n: x.n }))));
-  const busy = !!pdfBusy(PDF.job) && PDF.job.key === key;
+  const job = PDF.job?.key === key ? PDF.job : null, busy = !!pdfBusy(job), label = pdfButton(key, images.length, Math.ceil(images.length / 9));
+  const chosen = Object.entries(pdfOpts()).map(([k, v]) => {
+    const [name, values] = PDF_OPTS[k], value = values.find(([x]) => x === v)[1];
+    return k === 'bleed' ? `${value === 'None' ? 'No' : value} bleed` : value === 'None' ? `No ${name.toLowerCase()}` : value;
+  }).join(' · ');
   UI.draftPrint = { key, title, images };
-  return { busy, html: `<div class="pdf-opts">${pdfOptButtons(busy ? 'disabled' : '')}</div>
-    <p class="muted small">Print the PDF at 100% ("Actual size", not "Fit to page"), then cut along the marks. It goes into the print
-      queue (the printer button at the top). Once it's printed, mark it done there to add its cards to your collection.</p>
-    <div class="row"><button class="primary" id="pdf-btn" data-act="draft-pdf" ${images.length && !busy ? '' : 'disabled'}>${pdfButton(key, images.length, Math.ceil(images.length / 9))}</button></div>
-    <div id="pdf-status">${pdfStatus(key)}</div>` };
+  return { busy, chosen, progress: label, stuck: ['missing', 'error'].includes(job?.state), options: pdfOptButtons(busy ? 'disabled' : ''),
+    button: `<button class="primary" id="pdf-btn" data-act="draft-pdf" ${images.length && !busy ? '' : 'disabled'}>${label}</button>`,
+    status: `<div id="pdf-status">${pdfStatus(key)}</div>` };
 }
 
 function viewProxies(app) {
@@ -1541,10 +1544,9 @@ function viewPrintDecks(app) {
   </div>`;
 }
 
-// Shows progress in the button without redrawing the page (and the preview images with it).
+// Shows progress in the button (and a draft's button for the print list) without redrawing the page (and the preview images with it).
 function pdfProgress(job) {
-  const btn = $('#pdf-btn');
-  if (PDF.job === job && btn && pdfKey() === job.key) btn.textContent = pdfButton(job.key);
+  if (PDF.job === job && pdfKey() === job.key) for (const el of $$('#pdf-btn, .pdf-progress')) el.textContent = pdfButton(job.key);
 }
 
 let jspdfLoad = null;

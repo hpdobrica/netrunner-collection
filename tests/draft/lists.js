@@ -2,7 +2,7 @@
 // pack labels.
 import { DEFAULTS } from '../../static/draft/config.js';
 import { countMissing } from '../../static/draft/generate.js';
-import { labelled, labelKey, packsText, printRows, pullList, pullNotes, pullText, sourcesOf, toPrint } from '../../static/draft/lists.js';
+import { labelled, labelKey, packsText, printRows, printText, pullList, pullNotes, pullText, sourcesOf, toPrint } from '../../static/draft/lists.js';
 import { SAMPLES, cards, run, sample } from './data.js';
 
 const total = prints => prints.reduce((n, p) => n + p.n, 0);
@@ -58,6 +58,8 @@ export default function listTests(test, eq) {
       eq(total(toPrint(rows, new Set(groups))), n, groups.join());
     }
   });
+
+  test('the print list as text', () => eq(printText([{ code: 'x', n: 3 }, { code: 'y', n: 1 }], { x: { title: 'Hedge Fund' }, y: { title: 'IPO' } }), '3 Hedge Fund\n1 IPO'));
 
   const pack = (kind, round, seat, ...list) => ({ kind, round, seat, cards: list });
   const packs = [pack('corp', 1, 1, 'x', 'y'), pack('corp', 1, 2, 'x'), pack('corp', 2, 1, 'y'), pack('corp', 2, 2, 'x'), pack('agenda', 1, 1, 'a'),
