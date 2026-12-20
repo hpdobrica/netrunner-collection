@@ -1,6 +1,6 @@
 # Spec: Make draft packs in the app
 
-Status: steps 1 and 2 are built, the rest is planned. The phone measurement of step 2 moved to step 3 · 2026-12-20
+Status: steps 1 to 3 are built, except for the two tests on a phone and the playtest of step 3. The rest is planned · 2026-12-20
 
 ## Goal
 
@@ -56,6 +56,8 @@ In `static/draft/`:
 | `generate.js` | The generator. No page, storage or network access |
 | `random.js` | Repeatable random numbers from a seed (sfc32), see "Testing" |
 | `worker.js` | Runs the generator in the background, so the page doesn't freeze |
+
+The page's own files are listed in the README.
 
 - All of them go into `FILES` in `sw.js`, so making packs works offline. The security policy already allows workers from
   the app's own files.

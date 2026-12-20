@@ -101,13 +101,12 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 
 ## Tests
 
-The rules of the grid draft, and of saving it, have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
+The Draft page's rules, lists and saving have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
 serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
 The tests of the draft set generator are there too: the random numbers, the card file, a separate checker of all pack rules, and
 a comparison with the earlier Python generator. They get the card data from NetrunnerDB, so they need the internet, and take
 a few minutes. Add `?seeds=10` to the address to check more draft sets. `speed.html` measures how long making a draft set takes.
-The example set there is made from the generator's sample collection (`--collection "NSG+NISEI x1"`) and has no `owned`
-list: this repository is public.
+They only use sample collections: this repository is public, so never put a real one there.
 
 ## Using it
 
@@ -180,17 +179,29 @@ list: this repository is public.
 - **Stats**: the shape of the collection at a glance: totals, how complete each set is (one box as sold is 100%,
   counting only that set's printings), how much is tied up in built decks, breakdowns by
   faction and type, and a shopping list. Tap a bar to go to that set, deck or filtered list. Nothing new is stored.
-- **Grid draft** (the *Draft* tab; it works without setup): a 2-player draft on one device, from a `.json` set made
-  by the pack generator (`generate.py --grid --json`, a separate project). Players take turns picking a row or column of
-  each 3×3 grid. Corp grids come first, then the agendas, then Runner grids. First pick alternates. The agendas are 2 packs
-  of 15: each player takes 2 from the pack they hold, then the packs are swapped, until both are empty. Older files with
-  agenda grids also work. Every pick is saved in
-  this browser, apart from the collection and its backups. If saving fails you can keep drafting: the next save that works includes every pick.
-  At the end each player's Corp and Runner pools are listed by set and card number, and can be copied
-  as card lists. The code is in `static/draft/`: `rules.js` (the rules, no page or storage access), `set.js` (the file,
-  stats and lists), `pick.js` (the pick screen), `save.js` (the saving rules) and `view.js` (setup and results). The generator that will replace
-  the draft file isn't used yet: `generate.js`, `random.js`, `worker.js`, `config.js` (the default settings) and `cards.json`
-  (the card file), see the [plan](docs/draft-generator-spec.md).
+- **Draft** (it works without setup): makes balanced draft packs from your collection, with a list of the cards to print.
+  - *Grid draft* is for 2 players: they take turns picking a row or column of each 3×3 grid. Corp grids come first, then the
+    agendas, then Runner grids. First pick alternates. The agendas are 2 packs of 15: each player takes 2 from the pack they hold, then
+    the packs are swapped, until both are empty. Draft on one device, or in person with real cards.
+  - *Normal packs* are for 2 to 10 players, in person: 15-card packs, 3 Corp, 4 Runner and 1 agenda pack per player.
+  - The form says how many cards you'd have to print at least. If that's three quarters of the draft set or more, *Ignore collection
+    limits* starts ticked: the packs then use any card, whatever you own. *Use cards in built decks* is off at first, so your decks
+    stay together. *Staple fallback* uses the next best economy cards if you don't have enough of the best ones. The same *seed*
+    gives the same packs, as long as your collection, the card data and the app stay the same.
+  - The *print list* has checkboxes for what goes into the PDF: cards you don't own, cards in built decks, free cards and cards that
+    are already in the print queue. They never change the packs. The PDF goes into the print queue like any other.
+  - In person, the *pull list* has every card once, by set and card number, with the packs its copies go into, such as C1 and C4.
+    The contents of each pack are there too, to check it.
+  - At the end of a grid draft, each player's cards are listed by set and card number, and can be copied. You can print only the drafted
+    cards, or the whole draft set. *Draft again* plays the same grids once more.
+  - There's one draft set at a time. It's saved in this browser with every pick, apart from the collection and its backups, until
+    you choose *New draft set*. If saving fails you can keep drafting: the next save that works includes every pick.
+
+  The code is in `static/draft/`: `view.js` (the four screens), `form.js` (the form, and making a draft set), `pick.js` (picking),
+  `print.js` (the print list, pull list and pack contents), `save.js` (the saving rules), `rules.js` (the rules of a grid draft),
+  `pools.js` (the drafted cards), `lists.js` (what the print list and pull list hold), `page.js` (helpers), `generate.js` (the
+  generator, run by `worker.js`), `random.js`, `config.js` (the default settings) and `cards.json` (the card file). See the
+  [plan](docs/draft-generator-spec.md).
 - **Several tabs**: a change in one tab shows up in the others. A tab that somehow missed it reloads instead
   of overwriting the newer data.
 

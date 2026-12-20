@@ -1,8 +1,9 @@
-// Tests for static/draft/. The ones for rules.js, set.js and save.js are here, those for making draft sets in generator.js and
+// Tests for static/draft/. The ones for rules.js, pools.js and save.js are here, those for making draft sets in generator.js and
 // python.js, and those for the print list and pull list in lists.js. They run in a browser, so no Node is needed: see README, "Tests".
 import { createDraft, applyPick, currentTurn, isDone, firstOf, poolOf, lineSlots, packSlots, LINES } from '../../static/draft/rules.js';
-import { readSet, statsFor, cardList, byType } from '../../static/draft/set.js';
-import { createSaver } from '../../static/draft/save.js';
+import { statsFor, cardInfo, cardList, byType, stagesOf } from '../../static/draft/pools.js';
+import { createSaver, newRecord, readable, VERSION } from '../../static/draft/save.js';
+import { cards as facts, file, run, sample } from './data.js';
 import generatorTests from './generator.js';
 import listTests from './lists.js';
 import pythonTests from './python.js';
@@ -19,16 +20,6 @@ const passed = (n = 15) => ({ kind: 'agenda', type: 'passed', cards: ['a', 'b'].
 /** The first cards left in the pack the current player holds. */
 const next = s => { const t = currentTurn(s); return packSlots(s.stages[s.stage], t.pack).filter(i => s.owners[i] === null).slice(0, t.count); };
 const row = index => ({ line: 'row', index }), col = index => ({ line: 'col', index });
-
-const text = await (await fetch('grid-set.json')).text();
-// The same file as an earlier generator made it: 5 agenda grids of 9.
-const oldText = (() => {
-  const d = JSON.parse(text), titles = d.packs.filter(p => p.kind === 'agenda').flatMap(p => p.cards), at = d.packs.findIndex(p => p.kind === 'agenda');
-  const grids = [0, 1, 2, 3, 4].map(g => ({ kind: 'agenda', round: g + 1, seat: 1, cards: Array.from({ length: 9 }, (_, i) => titles[(g * 9 + i) % titles.length]) }));
-  const packs = d.packs.filter(p => p.kind !== 'agenda');
-  packs.splice(at, 0, ...grids);
-  return JSON.stringify({ ...d, packs });
-})();
 
 test('rows and columns cover the right slots', () => {
   eq(lineSlots(row(1)), [3, 4, 5]);
@@ -131,33 +122,27 @@ test('a draft saved as JSON at any turn of the passed packs carries on the same'
   const whole = finish(s);
   for (let i = 0; i < 16; i++) { eq(finish(JSON.parse(JSON.stringify(s))), whole, `turn ${i + 1}`); s = play(s, { slots: next(s) }); }
 });
-test('the example file reads as 15 Corp grids, the agenda packs and 21 Runner grids', () => {
-  const { stages, cards } = readSet(text);
+// A grid draft set from a sample collection, as the app makes it.
+const gridSet = seed => run('draftSet', { owned: sample('NSG+NISEI x2'), request: { type: 'grid', seed } });
+const info = cardInfo(file, facts);
+test('the card info has every card of the card file, also those the device doesn\'t know', () => {
+  eq(Object.keys(info).length, file.length);
+  const of = (known, code) => cardInfo(file, known)[code], breaker = file.find(c => c.slot === 'breaker'), agenda = facts.find(c => c.slot === 'agenda' && c.points);
+  eq([of([], breaker.code).side, of([], breaker.code).type, of([], breaker.code).title], ['runner', 'program', breaker.title]);
+  eq([of([], agenda.code).points, of(facts, agenda.code).points], [0, agenda.points]);
+  // Every card has the same side as in NetrunnerDB.
+  for (const c of facts) eq(info[c.code].side, c.side, c.title);
+});
+test('a grid draft set is played as 15 Corp grids, the agenda packs and 21 Runner grids', async () => {
+  const { packs } = await gridSet('1'), stages = stagesOf(packs);
   eq(stages.map(s => s.kind), [...Array(15).fill('corp'), 'agenda', ...Array(21).fill('runner')]);
   eq(stages.map(s => s.type), [...Array(15).fill('grid'), 'passed', ...Array(21).fill('grid')]);
-  eq(stages.reduce((n, s) => n + s.cards.length, 0), 36 * 9 + 30);
-  eq(stages.every(s => s.cards.every(c => cards[c])), true);
+  eq(stages.flatMap(s => s.cards), packs.flatMap(p => p.cards));
+  eq(stages[15].cards.slice(0, 15), packs.find(p => p.kind === 'agenda' && p.seat === 1).cards, 'player 1 starts with the pack for seat 1');
 });
-test('agenda packs are read by seat, not by their place in the file', () => {
-  const d = JSON.parse(text), packs = d.packs.filter(p => p.kind === 'agenda');
-  const turned = [...d.packs.filter(p => p.kind !== 'agenda'), ...[...packs].reverse()];
-  eq(packs.map(p => p.seat), [1, 2]);
-  eq(readSet(JSON.stringify({ ...d, packs: turned })), readSet(text));
-});
-test('an older file with agenda grids still reads', () => {
-  const { stages } = readSet(oldText);
-  eq(stages.map(s => s.kind), [...Array(15).fill('corp'), ...Array(5).fill('agenda'), ...Array(21).fill('runner')]);
-  eq(stages.every(s => s.type === 'grid'), true);
-});
-test('the owner\'s collection is not kept', () => {
-  const d = { ...JSON.parse(text), owned: { 'Secret Card': 3 }, collection: 'my-backup.json' };
-  const out = readSet(JSON.stringify(d));
-  eq(Object.keys(out), ['stages', 'cards']);
-  eq(/Secret|backup/.test(JSON.stringify(out)), false);
-});
-for (const [name, file, count] of [['the example file', text, 36 * 2 + 16], ['an older file with agenda grids', oldText, 41 * 2]]) test(`a full draft of ${name}`, () => {
-  const { stages, cards } = readSet(file);
+test('a full draft of generated draft sets', async () => {
   for (const seed of [1, 2, 3, 4, 5]) {
+    const stages = stagesOf((await gridSet(String(seed))).packs);
     let r = seed, s = createDraft({ stages, first: seed % 2 });
     const rnd = n => (r = r * 48271 % 2147483647) % n;
     let turns = 0;
@@ -170,129 +155,146 @@ for (const [name, file, count] of [['the example file', text, 36 * 2 + 16], ['an
       }
       turns++;
     }
-    eq(turns, count);
+    eq(turns, 36 * 2 + 16);
     for (const p of [0, 1]) {
-      const corp = poolOf(s, p, ['corp']).length, runner = poolOf(s, p, ['runner']).length;
-      const agendas = poolOf(s, p, ['agenda']).length;
-      eq(file === text ? agendas === 15 : agendas >= 12 && agendas <= 15, true, `${agendas} agendas`);
-      eq([corp >= 30 && corp <= 45, runner >= 42 && runner <= 63], [true, true], `${corp} corp, ${runner} runner`);
+      const corp = poolOf(s, p, ['corp']).length, runner = poolOf(s, p, ['runner']).length, agendas = poolOf(s, p, ['agenda']).length;
+      eq([agendas, corp >= 30 && corp <= 45, runner >= 42 && runner <= 63], [15, true, true], `${corp} corp, ${runner} runner`);
       for (const side of ['corp', 'runner']) {
-        const lines = cardList(poolOf(s, p), cards, side).split('\n').reduce((n, l) => n + parseInt(l, 10), 0);
+        const lines = cardList(poolOf(s, p), info, side).split('\n').reduce((n, l) => n + parseInt(l, 10), 0);
         eq(lines, side === 'corp' ? corp + agendas : runner);
-        eq(statsFor(poolOf(s, p), cards, side).types.reduce((n, x) => n + x.n, 0), lines);
+        eq(statsFor(poolOf(s, p), info, side).types.reduce((n, x) => n + x.n, 0), lines);
       }
     }
-    // No card is handed out more often than the file holds it.
+    // No card is handed out more often than the draft set holds it.
     const left = stages.flatMap(x => x.cards);
     for (const c of s.picks.flatMap(p => p.cards)) { const i = left.indexOf(c); eq(i >= 0, true, c); left.splice(i, 1); }
   }
 });
 test('stats count roles, agenda points and types', () => {
-  const c = (side, type, tags = [], points) => ({ title: type + tags, side, type, tags, points });
+  const c = (side, type, roles = [], points) => ({ title: type + roles, side, type, roles, points });
   const cards = { b: c('corp', 'ice', ['barrier', 'etr']), x: c('corp', 'ice', ['etr']), e: c('corp', 'asset', ['econ']), g: c('corp', 'agenda', [], 3), f: c('runner', 'program', ['fracter']) };
   const n = (side, label) => { const s = statsFor(['b', 'b', 'x', 'e', 'g', 'g', 'f'], cards, side); return [...s.roles, ...s.types].find(r => r.label === label)?.n; };
   eq(['Barriers', 'Sentries', 'Other ice', 'Economy', 'Agenda points', 'Ice', 'Agendas'].map(l => n('corp', l)), [2, 0, 1, 1, 6, 3, 2]);
   eq(['Fracters', 'Killers', 'Programs'].map(l => n('runner', l)), [1, 0, 1]);
   eq(byType(['b', 'b', 'f'], cards, 'corp')[0].cards[0].n, 2);
 });
-test('files that can\'t be drafted are refused with a reason', () => {
-  const d = JSON.parse(text), bad = o => () => readSet(JSON.stringify({ ...d, ...o }));
-  throws(() => readSet('hello'), /not a JSON/);
-  throws(() => readSet('[]'), /no packs/);
-  throws(bad({ grid: undefined }), /pack draft/);
-  const tooSmall = prints => () => readSet(JSON.stringify({ grid: true, result: 'prints', prints }));
-  throws(tooSmall({ 'Petty Cash': 3, 'Dirty Laundry': 1 }), /too small\. 4 more cards are needed/);
-  throws(tooSmall({ 'Petty Cash': 1 }), /1 more card is needed: print it/);
-  throws(tooSmall(undefined), /too small\.$/);
-  throws(bad({ cards: undefined }), /no card details/);
-  throws(bad({ cards: {} }), /missing or wrong/);
-  throws(bad({ packs: d.packs.filter(p => p.kind !== 'agenda') }), /agenda packs and Runner grids/);
-  const [one, two] = d.packs.filter(p => p.kind === 'agenda'), short = (p, n) => ({ ...p, cards: p.cards.slice(0, n) });
-  const agendas = (...a) => bad({ packs: [...d.packs.filter(p => p.kind !== 'agenda'), ...a] }), need = /needs 2 agenda packs of 15 cards, for seats 1 and 2\. It has /;
-  throws(agendas(one), need);
-  throws(agendas(one, two, { ...one, seat: 3 }), need);
-  throws(agendas(one, two, { kind: 'agenda', seat: 3 }), need);
-  throws(agendas(one, short(two, 14)), need);
-  throws(agendas(one, short(two, 9)), need);
-  throws(agendas(short(one, 9), short(two, 9)), need);
-  throws(agendas(one, { ...two, seat: 1 }), need);
-  throws(agendas(one, { ...two, seat: undefined }), need);
-  throws(bad({ packs: d.packs.map(p => p.kind === 'corp' ? { ...p, cards: p.cards.slice(1) } : p) }), /8 cards/);
-  throws(bad({ cards: { ...d.cards, [d.packs[0].cards[0]]: { ...d.cards[d.packs[0].cards[0]], code: '"><img>' } } }), /missing or wrong/);
-});
-
 // Saving. The storage is shared by the tabs; fail is the error its next uses give.
-const storage = () => { const s = { draft: null, fail: null, saves: 0 }; return s; };
+const storage = () => ({ record: null, fail: null, saves: 0 });
 const tab = s => createSaver({
-  load: async () => { if (s.fail) throw s.fail; return JSON.parse(JSON.stringify(s.draft)); },
-  save: async d => { if (s.fail) throw s.fail; s.draft = JSON.parse(JSON.stringify(d)); s.saves++; },
+  load: async () => { if (s.fail) throw s.fail; return structuredClone(s.record); },
+  swap: async (isSame, r) => {
+    if (s.fail) throw s.fail;
+    if (!isSame(s.record)) return false;
+    s.record = structuredClone(r);
+    s.saves++;
+    return true;
+  },
 });
-const newDraft = id => ({ id, state: createDraft({ stages: [grid(), grid(), grid()] }) });
-const pick = d => ({ ...d, state: play(d.state, currentTurn(d.state).lines[0]) });
-const picks = d => d?.state.picks.length;
+const newSet = () => newRecord({ packs: [], ignoredLimits: false }, { type: 'grid', seed: 'abc' }, false);
+const start = r => ({ ...r, draft: createDraft({ stages: [grid(), grid(), grid()] }) });
+const pick = r => ({ ...r, draft: play(r.draft, currentTurn(r.draft).lines[0]) });
+const named = (r, name) => ({ ...r, names: [name, ''] });
+const picks = r => r?.draft?.picks.length;
 const full = new Error('full');
+const opened = async s => { const t = tab(s); await t.open(); return t; };
 /** A tab with a saved draft of n picks. */
-const drafting = async (s, n = 1) => { const t = tab(s); await t.open(); await t.commit(newDraft('a')); for (let i = 0; i < n; i++) await t.commit(pick(t.draft)); return t; };
+const drafting = async (s, n = 1) => { const t = await opened(s); await t.commit(newSet()); await t.commit(start(t.record)); for (let i = 0; i < n; i++) await t.commit(pick(t.record)); return t; };
 
+test('a new record has the packs, what was asked for, empty names and no picks', () => {
+  const packs = [{ kind: 'corp', round: 1, seat: 1, cards: ['x'] }];
+  const { id, made, ...r } = newRecord({ packs, ignoredLimits: true }, { type: 'normal', players: 6, seed: 's', ignoreLimits: false }, true);
+  eq(r, { version: VERSION, rev: 0, type: 'normal', players: 6, seed: 's', useDecks: true, askedToIgnore: false, ignoredLimits: true, packs, names: ['', ''], first: 0, draft: null });
+  eq([/^\d+-\d+$/.test(id), Date.now() - Date.parse(made) < 1000, newSet().players], [true, true, 2]);
+});
 test('a pick that can\'t be saved counts, and the next save that works includes it', async () => {
   const s = storage(), t = await drafting(s);
   s.fail = full;
-  eq([await t.commit(pick(t.draft)), await t.commit(pick(t.draft))], ['failed', 'failed']);
-  eq([picks(t.draft), picks(s.draft), t.error === full], [3, 1, true]);
+  eq([await t.commit(pick(t.record)), await t.commit(pick(t.record))], ['failed', 'failed']);
+  eq([picks(t.record), picks(s.record), t.error === full], [3, 1, true]);
   s.fail = null;
-  eq([await t.commit(pick(t.draft)), picks(s.draft), t.error], ['saved', 4, null]);
+  eq([await t.commit(pick(t.record)), picks(s.record), t.error], ['saved', 4, null]);
 });
 test('Try again saves the picks that failed, and saves nothing if none did', async () => {
   const s = storage(), t = await drafting(s);
   s.fail = full;
-  await t.commit(pick(t.draft));
+  await t.commit(pick(t.record));
   eq(await t.retry(), 'failed');
   s.fail = null;
-  eq([await t.retry(), picks(s.draft), t.error], ['saved', 2, null]);
+  eq([await t.retry(), picks(s.record), t.error], ['saved', 2, null]);
   const { saves } = s;
   eq([await t.retry(), s.saves], ['saved', saves]);
 });
-test('starting and abandoning a draft count too when they can\'t be saved', async () => {
-  const s = storage(), t = await drafting(s);
+test('a new draft set, and abandoning or deleting one, count too when they can\'t be saved', async () => {
+  const s = storage(), t = await drafting(s), { id } = s.record;
   s.fail = full;
-  eq([await t.commit(null), t.draft, s.draft.id], ['failed', null, 'a']);
-  eq([await t.commit(newDraft('b')), t.draft.id, s.draft.id], ['failed', 'b', 'a']);
+  eq([await t.commit({ ...t.record, draft: null }), t.record.draft, picks(s.record)], ['failed', null, 1]);
+  eq([await t.commit(null), t.record, s.record.id], ['failed', null, id]);
+  eq([await t.commit(newSet()), t.record.id !== id, s.record.id], ['failed', true, id]);
   s.fail = null;
-  eq([await t.commit(pick(t.draft)), s.draft.id, picks(s.draft)], ['saved', 'b', 1]);
+  eq([await t.commit(start(t.record)), s.record.id === t.record.id, picks(s.record)], ['saved', true, 0]);
 });
-test('a draft changed in another tab wins, also over unsaved picks', async () => {
-  for (const change of [pick, () => null, () => newDraft('b')]) for (const retry of [true, false]) {
-    const s = storage(), one = await drafting(s), two = tab(s);
-    await two.open();
+test('a record changed in another tab wins, also over unsaved changes', async () => {
+  const changes = [pick, () => null, newSet, r => named(r, 'Ana'), r => ({ ...r, draft: null })];
+  for (const change of changes) for (const retry of [true, false]) {
+    const s = storage(), one = await drafting(s), two = await opened(s);
     s.fail = full;
-    await one.commit(pick(one.draft));
+    await one.commit(pick(one.record));
     s.fail = null;
-    await two.commit(change(two.draft));
-    eq(await (retry ? one.retry() : one.commit(pick(one.draft))), 'changed');
-    eq([one.draft, one.error], [s.draft, null]);
-    eq(s.draft, two.draft);
+    await two.commit(change(two.record));
+    eq(await (retry ? one.retry() : one.commit(pick(one.record))), 'changed');
+    eq([one.record, one.error], [s.record, null]);
+    eq(s.record, two.record);
   }
 });
-test('coming back to the app shows another tab\'s version, but not while picks are unsaved', async () => {
-  const s = storage(), one = await drafting(s), two = tab(s);
-  await two.open();
+test('two tabs that both make a draft set: the one saved first wins', async () => {
+  const s = storage(), one = await opened(s), two = await opened(s);
+  eq(await Promise.all([one.commit(newSet()), two.commit(newSet())]), ['saved', 'changed']);
+  eq([two.record, s.record], [one.record, one.record]);
+});
+test('a name typed quickly is saved as it is at the end', async () => {
+  const s = storage(), t = await opened(s);
+  await t.commit(newSet());
+  const typed = ['A', 'An', 'Ana'].map(name => t.commit(named(t.record, name)));
+  eq(t.record.names[0], 'Ana');
+  eq([await Promise.all(typed), s.record.names[0]], [['saved', 'saved', 'saved'], 'Ana']);
+});
+test('coming back to the app shows another tab\'s version, but not while something is unsaved', async () => {
+  const s = storage(), one = await drafting(s), two = await opened(s);
   eq(await two.refresh(), false);
-  await one.commit(pick(one.draft));
-  eq([await two.refresh(), picks(two.draft)], [true, 2]);
+  await one.commit(pick(one.record));
+  eq([await two.refresh(), picks(two.record)], [true, 2]);
   s.fail = full;
-  await two.commit(pick(two.draft));
+  await two.commit(pick(two.record));
   s.fail = null;
-  eq([await two.refresh(), picks(two.draft)], [false, 3]);
+  eq([await two.refresh(), picks(two.record)], [false, 3]);
 });
 test('a pick made while Try again finds another tab\'s version is dropped, not saved over it', async () => {
-  const s = storage(), one = await drafting(s), two = tab(s);
-  await two.open();
+  const s = storage(), one = await drafting(s), two = await opened(s);
   s.fail = full;
-  await one.commit(pick(one.draft));
+  await one.commit(pick(one.record));
   s.fail = null;
-  await two.commit(newDraft('b'));
-  eq(await Promise.all([one.retry(), one.commit(pick(one.draft))]), ['changed', 'changed']);
-  eq([s.draft.id, one.draft.id], ['b', 'b']);
+  const other = newSet();
+  await two.commit(other);
+  eq(await Promise.all([one.retry(), one.commit(pick(one.record))]), ['changed', 'changed']);
+  eq([s.record.id, one.record.id], [other.id, other.id]);
+});
+test('a record from a newer app version is left alone until a new draft set is made', async () => {
+  const s = storage(), newer = { version: VERSION + 1, something: 'else' };
+  s.record = structuredClone(newer);
+  const t = await opened(s);
+  eq([readable(newer), t.record, t.newer, await t.refresh(), s.record], ['newer', null, true, false, newer]);
+  eq([await t.commit(newSet()), t.newer, s.record.id === t.record.id], ['saved', false, true]);
+});
+test('a record that a newer app version saves meanwhile isn\'t overwritten', async () => {
+  const s = storage(), t = await opened(s);
+  s.record = { version: VERSION + 1 };
+  eq([await t.commit(newSet()), t.record, t.newer, s.record], ['changed', null, true, { version: VERSION + 1 }]);
+});
+test('a draft in the format before the release counts as none', async () => {
+  const s = storage();
+  s.record = { version: 1, id: 'a', state: {} };
+  const t = await opened(s);
+  eq([t.record, t.newer, await t.commit(newSet())], [null, false, 'saved']);
 });
 
 generatorTests(test, eq);

@@ -4,13 +4,13 @@
 
 // Change VERSION with every deploy. The new worker then caches the new files and waits; the app shows
 // "New version available" and switches only when the user taps Reload.
-const VERSION = '2026-12-20.3';
+const VERSION = '2026-12-20.4';
 const SHELL = 'shell-' + VERSION;
 // Card images, the oldest removed first. The 750 px ones (xlarge) are about four times the size, so they have their
 // own limit; a grid draft has about 280 different cards. Roughly 30 MB and 60 MB when full.
 const IMAGES = { name: 'images', max: 600 }, LARGE = { name: 'images-large', max: 300 };
 const FILES = ['./', 'app.js', 'app.css', 'manifest.webmanifest', 'changelog.json', 'draft/view.js', 'draft/pick.js',
-  'draft/rules.js', 'draft/save.js', 'draft/set.js', 'draft/draft.css', 'draft/config.js',
+  'draft/rules.js', 'draft/save.js', 'draft/pools.js', 'draft/form.js', 'draft/print.js', 'draft/page.js', 'draft/draft.css', 'draft/config.js',
   'draft/cards.json', 'draft/generate.js', 'draft/lists.js', 'draft/random.js', 'draft/worker.js', 'icons/icons.css', 'icons/netrunner.woff',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   // The PDF library for proxy sheets (about 400 kB). The app loads it only to make a PDF, but it is precached so

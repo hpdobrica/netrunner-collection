@@ -1,9 +1,11 @@
 // The pick screen: the face-up cards, whose turn it is, and what each player has so far. It only draws a state and
 // hands over the pick that was made; saving it, or sending it to another device, is up to the caller.
+import { tally } from './lists.js';
+import { plural } from './page.js';
 import { currentTurn, openSlots, packSlots, firstOf, poolOf, LINES } from './rules.js';
-import { statsFor, byType, TYPE_NAMES, POINTS_NEEDED } from './set.js';
+import { statsFor, byType, TYPE_NAMES, POINTS_NEEDED } from './pools.js';
 
-const KINDS = { corp: 'Corp grid', agenda: 'Agenda grid', runner: 'Runner grid' };
+const KINDS = { corp: 'Corp grid', runner: 'Runner grid' };
 export const SIDE_NAMES = { corp: 'Corp', runner: 'Runner' };
 const sameLine = (a, b) => !!a && !!b && a.line === b.line && a.index === b.index;
 const ARROWS = { row: '▶', col: '▼' };
@@ -142,8 +144,6 @@ const smallerOnError = box => box.addEventListener('error', e => {
   e.target.classList.remove('broken');
 }, true);
 
-const plural = n => `${n} card${n === 1 ? '' : 's'}`;
-
 /** One player's cards and stats for a side. list(codes, cards, side) gives the HTML of the cards. */
 export function poolHtml(ctx, { state, cards, players }, p, side, { list, extra = '' }) {
   const { esc } = ctx, codes = poolOf(state, p).filter(c => cards[c].side === side), st = statsFor(codes, cards, side);
@@ -160,10 +160,9 @@ const typeList = ({ esc }) => (codes, cards, side) => byType(codes, cards, side)
 
 /** The cards by set and in card number order, to fetch them from a collection. ctx.bySet comes from the app. */
 export const setList = ({ esc, bySet }) => (codes, cards) => {
-  const count = new Map();
-  for (const c of codes) count.set(c, (count.get(c) || 0) + 1);
+  const count = tally(codes);
   return bySet([...count.keys()]).map(g => `<h4>${g.icon}${esc(g.name)} <span class="muted">${plural(g.cards.reduce((n, c) => n + count.get(c.code), 0))}</span></h4>
-    <ul class="dr-set">${g.cards.map(c => `<li><span class="dr-no">${c.number}</span><button data-do="zoom" data-code="${c.code}">${esc(cards[c.code].title)}</button>
+    <ul class="dr-fetch">${g.cards.map(c => `<li><span class="dr-no">${c.number}</span><button data-do="zoom" data-code="${c.code}">${esc(cards[c.code].title)}</button>
       ${c.also.length ? `<small class="muted">or ${c.also.map(a => `${a.icon}${esc(a.name)} ${a.number}`).join(', ')}</small>` : ''}<b>${count.get(c.code)}×</b></li>`).join('')}</ul>`).join('');
 };
 

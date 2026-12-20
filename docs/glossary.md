@@ -51,6 +51,7 @@ pack.
 | **Print list** | The cards of a draft set to print, with checkboxes for what to include. Not the print queue, which holds cards already in a PDF | |
 | **Planned print list** | The cards that make packs possible when a collection falls short, worked out before the packs are made. The print list comes from the packs themselves | |
 | **Pull list** | The cards of a draft set, in the order to take them out of the collection | |
+| **Pack label** | The short name of a pack in a draft set: C1 for Corp, A1 for agendas, R1 for Runner | |
 | **Seed** | The text the random choices start from, such as `2af3d47k` | draft set number |
 | **Draft settings** | The rules for making a draft set. `config` in the code | |
 | **Card file** | `static/draft/cards.json`: our reviewed facts about each card, such as its roles and copy limit | |
@@ -69,6 +70,4 @@ pack.
 ## Not consistent yet
 
 - The set filter on *Cards* ("Any set") lists cycles, while *Add by set* and *Set completion* list sets.
-- `static/draft/set.js`, `readSet()` and `tests/draft/grid-set.json` are about draft sets. Step 3 of the
-  [draft generator plan](draft-generator-spec.md) removes or renames them.
 - The Python generator says "set" for a draft set and "tags" for roles.

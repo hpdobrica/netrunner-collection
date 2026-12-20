@@ -126,6 +126,11 @@ async function fetchNrdb() {
   return raw;
 }
 
+async function refreshCards() {
+  loadDB(await fetchNrdb());
+  render();
+}
+
 const offlineMsg = msg => navigator.onLine === false ? 'You are offline. ' + msg : msg;
 
 /* ---------- storage (IndexedDB) ---------- */
@@ -159,6 +164,16 @@ const idb = {
   },
   get(store, key) { return this.tx(store, 'readonly', (os, done) => { os.get(key).onsuccess = e => done(e.target.result); }); },
   put(store, key, v) { return this.tx(store, 'readwrite', os => os.put(v, key)); },
+  // Stores v only if ok(what is stored now), in one step, so two tabs can't overwrite each other. Returns whether it did.
+  swap(store, key, ok, v) {
+    return this.tx(store, 'readwrite', (os, done) => {
+      os.get(key).onsuccess = e => {
+        const same = ok(e.target.result);
+        if (same) os.put(v, key);
+        done(same);
+      };
+    });
+  },
 };
 
 // Other open tabs reload the collection after this one saves, instead of later overwriting it with older data.
@@ -607,7 +622,22 @@ function bySet(codes) {
   return groups;
 }
 
-// The 2-player draft (static/draft/) is loaded when first opened. It is kept in IndexedDB on its own, apart from the
+// Your copies of some cards, whatever the printing: code -> { free, queued, decks: [{ name, n }] }.
+function copiesOf(codes) {
+  const locks = computeLocks(), queued = queuedByTitle();
+  return new Map(codes.filter(c => DB.byCode.has(c)).map(code => {
+    const { key } = DB.byCode.get(code), decks = [];
+    let free = titleOwned(key);
+    for (const l of locks.get(key) || []) {
+      const n = Math.min(free, l.qty); // a built deck can list more copies than you own
+      if (n) decks.push({ name: deckName(l.deck), n });
+      free -= n;
+    }
+    return [code, { free, queued: queued.get(key) || 0, decks }];
+  }));
+}
+
+// The Draft page (static/draft/) is loaded when first opened. It is kept in IndexedDB on its own, apart from the
 // collection and its backups.
 async function viewDraft(app) {
   // Already open when the app redraws because its data changed: openDraft then decides what needs redrawing.
@@ -616,8 +646,9 @@ async function viewDraft(app) {
   try {
     const { openDraft } = await import('./draft/view.js');
     if (!el.isConnected) return;
-    await openDraft(el, { esc, imgUrl, imgLarge, bySet, toast, showText, load: k => idb.get('settings', k), save: (k, v) => idb.put('settings', k, v),
-      saveStatus: (...a) => saveStatus('draft', ...a) });
+    await openDraft(el, { esc, imgUrl, imgLarge, bySet, copiesOf, toast, showText, store, printTools: draftPrintTools,
+      printings: () => DB.byCode.values(), refreshCards, isEmpty: () => !Object.keys(S.owned).length, load: k => idb.get('settings', k),
+      swap: (k, ok, v) => idb.swap('settings', k, ok, v), saveStatus: (...a) => saveStatus('draft', ...a) });
   } catch (e) {
     el.innerHTML = `<p class="error">Could not open the draft: ${esc(e.message)}</p><p><button class="primary" data-act="retry">Try again</button></p>`;
   }
@@ -1285,18 +1316,19 @@ const XLARGE = 'https://card-images.netrunnerdb.com/v2/xlarge/';
 // and Nebula have a back; Méliès U prints three fronts and three backs. Keyed by printing code.
 const EXTRA_FACES = { 26066: ['-0'], 26120: ['-0'], 35023: ['-0'], 35057: ['-0'], 36036: ['', '', '-0', '-1', '-2'] };
 // The PDF being made or last made: { key, items, ids, opts, file, got: Map(id → image), state, … }.
-// key: the deck's id for one deck's sheet, MULTI for the sheet of several decks.
+// key: the deck's id for one deck's sheet, MULTI for the sheet of several decks, '*draft/' and its id for a draft set.
 const PDF = { job: null, url: '' };
 const MULTI = '*decks';
 // The proxy sheet on screen, if any: its PDF job key.
-const pdfKey = () => UI.view === 'proxies' ? UI.arg : UI.view === 'print' ? MULTI : null;
+const pdfKey = () => UI.view === 'proxies' ? UI.arg : UI.view === 'print' ? MULTI : UI.view === 'draft' ? UI.draftPrint?.key : null;
 
 function proxyList(deck, mode) {
   const { rows } = planDeck(deck);
-  return rows.map(r => ({ t: r.t, n: mode === 'all' ? r.qty : mode === 'notfree' ? r.print + r.borrowN : r.print }))
-    .filter(x => x.n > 0)
-    .sort((a, b) => TYPES.indexOf(a.t.type) - TYPES.indexOf(b.t.type) || a.t.title.localeCompare(b.t.title));
+  return sortForPrint(rows.map(r => ({ t: r.t, n: mode === 'all' ? r.qty : mode === 'notfree' ? r.print + r.borrowN : r.print }))
+    .filter(x => x.n > 0));
 }
+// By type and then name.
+const sortForPrint = list => list.sort((a, b) => TYPES.indexOf(a.t.type) - TYPES.indexOf(b.t.type) || a.t.title.localeCompare(b.t.title));
 
 // A card's Null Signal Games printings, newest first; none if only Fantasy Flight Games published it.
 const nsgPrintings = t => t.printings.filter(p => p.pack.publisher === 'nsg').reverse();
@@ -1359,16 +1391,34 @@ function pdfStatus(key) {
   return '';
 }
 
+// The buttons for paper, cut marks and bleed.
+function pdfOptButtons(dis) {
+  const o = pdfOpts();
+  return Object.entries(PDF_OPTS).map(([k, [name, values]]) => `<span class="pdf-opt"><span class="muted">${name}</span><span class="seg small">${values.map(([v, l]) =>
+    `<button class="${o[k] === v ? 'on' : ''}" data-act="pdf-opt" data-k="${k}" data-v="${v}" ${dis}>${l}</button>`).join('')}</span></span>`).join('');
+}
+
+// What goes under a draft set's print list: the PDF's options, button and progress. list: [{ code, n }].
+function draftPrintTools({ id, title, list }) {
+  const key = '*draft/' + id, known = list.filter(x => DB.byCode.has(x.code));
+  const images = proxyImages(sortForPrint(known.map(x => ({ t: DB.titles.get(DB.byCode.get(x.code).key), n: x.n }))));
+  const busy = !!pdfBusy(PDF.job) && PDF.job.key === key;
+  UI.draftPrint = { key, title, images };
+  return { busy, html: `<div class="pdf-opts">${pdfOptButtons(busy ? 'disabled' : '')}</div>
+    <p class="muted small">Print the PDF at 100% ("Actual size", not "Fit to page"), then cut along the marks. It goes into the print
+      queue (the printer button at the top). Once it's printed, mark it done there to add its cards to your collection.</p>
+    <div class="row"><button class="primary" id="pdf-btn" data-act="draft-pdf" ${images.length && !busy ? '' : 'disabled'}>${pdfButton(key, images.length, Math.ceil(images.length / 9))}</button></div>
+    <div id="pdf-status">${pdfStatus(key)}</div>` };
+}
+
 function viewProxies(app) {
   const deck = S.decks.find(d => d.id === UI.arg);
   if (!deck) { app.innerHTML = '<p class="empty">Deck not found. <a href="#decks">Back to decks</a></p>'; return; }
   const mode = proxyMode(deck), list = proxyList(deck, mode);
   const ffg = list.filter(x => !nsgPrinting(x.t)), ffgCopies = ffg.reduce((a, x) => a + x.n, 0);
   const images = proxyImages(list), n = list.reduce((a, x) => a + (nsgPrinting(x.t) ? x.n : 0), 0);
-  const pages = Math.ceil(images.length / 9), o = pdfOpts();
+  const pages = Math.ceil(images.length / 9);
   const busy = pdfBusy(PDF.job) && PDF.job.key === deck.id, dis = busy ? 'disabled' : '';
-  const seg = k => `<span class="seg small">${PDF_OPTS[k][1].map(([v, l]) =>
-    `<button class="${o[k] === v ? 'on' : ''}" data-act="pdf-opt" data-k="${k}" data-v="${v}" ${dis}>${l}</button>`).join('')}</span>`;
   const faces = images.length - n;
   // The PDF's cards in its order, a heading where each page starts; then, greyed out, the ones that can't be printed.
   const preview = images.map((x, i) => (i && i % 9 === 0 ? `<div class="proxy-break">Page ${i / 9 + 1}</div>` : '') +
@@ -1384,7 +1434,7 @@ function viewProxies(app) {
         Print it at 100% ("Actual size", not "Fit to page"), then cut along the marks. Only Null Signal Games cards are printed.</p>
       <p class="muted">${QUEUE_NOTE}</p>
       <div class="row"><span class="seg">${PROXY_MODES.map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="proxy-mode" data-v="${v}" ${dis}>${l}</button>`).join('')}</span></div>
-      <div class="pdf-opts">${Object.keys(PDF_OPTS).map(k => `<span class="pdf-opt"><span class="muted">${PDF_OPTS[k][0]}</span>${seg(k)}</span>`).join('')}</div>
+      <div class="pdf-opts">${pdfOptButtons(dis)}</div>
       <p class="muted small">Bleed leaves a gap between cards (narrow 3 mm, wide 6 mm); the cards shrink a little to make room.</p>
       <div class="row">
         <button class="primary" id="pdf-btn" data-act="proxy-pdf" ${n && !busy ? '' : 'disabled'}>${pdfButton(deck.id, n, pages)}</button>
@@ -1425,10 +1475,8 @@ function printSheet() {
 }
 
 function viewPrintDecks(app) {
-  const P = UI.print, { mode, decks, parts, images, slots, n, pages } = printSheet(), o = pdfOpts();
+  const P = UI.print, { mode, decks, parts, images, slots, n, pages } = printSheet();
   const busy = pdfBusy(PDF.job) && PDF.job.key === MULTI, dis = busy ? 'disabled' : '';
-  const seg = k => `<span class="seg small">${PDF_OPTS[k][1].map(([v, l]) =>
-    `<button class="${o[k] === v ? 'on' : ''}" data-act="pdf-opt" data-k="${k}" data-v="${v}" ${dis}>${l}</button>`).join('')}</span>`;
   const faces = images.length - n;
   const ffg = parts.flatMap(p => p.ffg.map(x => ({ ...x, deck: p.deck })));
   // Copies per deck in the current mode, for the picker.
@@ -1475,7 +1523,7 @@ function viewPrintDecks(app) {
           <button class="small" data-act="print-all" data-v="all" ${dis}>All</button><button class="small" data-act="print-all" data-v="none" ${dis}>None</button></div>
         ${picker || '<p class="empty">No decks yet.</p>'}
       </div>
-      <div class="pdf-opts">${Object.keys(PDF_OPTS).map(k => `<span class="pdf-opt"><span class="muted">${PDF_OPTS[k][0]}</span>${seg(k)}</span>`).join('')}
+      <div class="pdf-opts">${pdfOptButtons(dis)}
         <span class="pdf-opt"><span class="muted">Each deck</span><span class="seg small">${[['0', 'Runs on'], ['1', 'New page']].map(([v, l]) =>
           `<button class="${P.split === (v === '1') ? 'on' : ''}" data-act="print-split" data-v="${v}" ${dis}>${l}</button>`).join('')}</span></span></div>
       <p class="muted small">Bleed leaves a gap between cards (narrow 3 mm, wide 6 mm); the cards shrink a little to make room.
@@ -2541,6 +2589,10 @@ const act = {
     startPdf(MULTI, images, decks.length === 1 ? deckName(decks[0]) : decks.map(deckName).join(', '),
       decks.length === 1 ? `${safeFileName(decks[0].name) || 'Deck'} cards.pdf` : `Cards for ${decks.length} decks.pdf`, decks.map(d => d.id));
   },
+  'draft-pdf': () => {
+    const { key, title, images } = UI.draftPrint;
+    startPdf(key, images, title, `${safeFileName(title)} cards.pdf`, []);
+  },
   'pdf-retry': () => { if (PDF.job?.state === 'missing') loadImages(PDF.job); },
   'pdf-without': () => {
     const job = PDF.job;
@@ -2555,8 +2607,7 @@ const act = {
     $('.menu').open = false;
     toast('Fetching card data from NetrunnerDB…');
     try {
-      loadDB(await fetchNrdb());
-      render();
+      await refreshCards();
       toast(`Card data updated: ${DB.byCode.size} printings.`);
     } catch (e) { alert(e.message); }
   },
@@ -3004,7 +3055,7 @@ window.addEventListener('appinstalled', () => checkStorage());
     checkStorage().catch(() => {});
     loadNews().catch(e => console.warn('Changelog not loaded:', e));
     if (cached && navigator.onLine !== false && !(Date.now() - Date.parse(raw.fetched) < NRDB_MAX_AGE)) {
-      fetchNrdb().then(r => { loadDB(r); render(); toast('Card data updated from NetrunnerDB.'); })
+      refreshCards().then(() => toast('Card data updated from NetrunnerDB.'))
         .catch(e => console.warn('Background card data refresh failed:', e));
     }
   } catch (e) {
