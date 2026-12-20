@@ -139,11 +139,12 @@ const idb = {
       r.onsuccess = () => {
         // Let a newer version of the app upgrade the database instead of blocking it.
         r.result.onversionchange = () => { r.result.close(); this.conn = null; };
+        r.result.onclose = () => { this.conn = null; }; // the browser closed it; the next use opens it again
         resolve(r.result);
       };
       r.onerror = () => reject(r.error);
       r.onblocked = () => reject(new Error('Close the app\'s other tabs and reload.'));
-    });
+    }).catch(e => { this.conn = null; throw e; }); // so that Try again can work
   },
   async tx(store, mode, fn) {
     const db = await this.open();
@@ -152,7 +153,7 @@ const idb = {
       let out;
       fn(t.objectStore(store), v => { out = v; });
       t.oncomplete = () => resolve(out);
-      t.onerror = t.onabort = () => reject(t.error || new Error('Storage aborted'));
+      t.onerror = t.onabort = e => reject(e.target.error || new Error('Storage aborted'));
     });
   },
   get(store, key) { return this.tx(store, 'readonly', (os, done) => { os.get(key).onsuccess = e => done(e.target.result); }); },
@@ -230,7 +231,7 @@ const isoDate = v => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Da
 function save(counts = true) {
   dirty = true;
   if (counts) counted = true;
-  setSaveStatus('Saving…');
+  saveStatus('collection', 'Saving…');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 400);
 }
@@ -259,16 +260,17 @@ async function writeState() {
     });
     if (!ok) {
       await reloadState();
+      saveStatus('collection', '');
       toast('The collection was changed in another tab, so this tab has reloaded it. Your last change here was not saved.');
       return;
     }
     base = now;
     channel?.postMessage({ type: 'state' });
-    setSaveStatus('Saved');
+    saveStatus('collection', 'Saved');
     backupNote();
   } catch (e) {
     dirty = true;
-    setSaveStatus('Not saved: ' + e.message, true);
+    saveStatus('collection', 'Not saved', 'Your last changes aren\'t saved.', e);
   }
 }
 
@@ -280,11 +282,23 @@ async function reloadState() {
   route();
 }
 
-function setSaveStatus(text, error) {
-  const el = $('#save-status');
-  el.textContent = text;
-  el.classList.toggle('error', !!error);
+// What couldn't be saved: the popup's text for the draft and the collection, until a save of it works.
+const unsaved = { draft: '', collection: '' };
+
+// part: 'collection' or 'draft'. state: 'Saving…', 'Saved', 'Not saved' (with a text for the popup and the error) or ''.
+// The state is in the top bar, which may have scrolled away, so a failed save also opens a popup. There is only one, the
+// draft's text first. It stays until the saves work or it's closed.
+function saveStatus(part, state, text, error) {
+  const el = $('#save-status'), box = $('#save-error');
+  if (state !== 'Saving…') unsaved[part] = error ? `${text} Keep the app open. (${error.message || error.name})` : '';
+  const left = unsaved.draft || unsaved.collection;
+  el.textContent = left && state !== 'Saving…' ? 'Not saved' : state;
+  el.classList.toggle('error', el.textContent === 'Not saved');
+  if (left) $('#save-error-text').textContent = left;
+  if (!left || error) box.hidden = !left;
 }
+
+const retryDraft = async () => { if (unsaved.draft) await (await import('./draft/view.js')).retrySave(); };
 
 // Phones kill hidden tabs without warning, so save as soon as the page is hidden. When it comes back,
 // pick up anything another tab saved meanwhile (a frozen tab can miss the broadcast).
@@ -295,7 +309,10 @@ document.addEventListener('visibilitychange', async () => {
   const stored = await idb.get('state', 'collection');
   if (!dirty && stored && stored.meta?.updated !== base) reloadState();
 });
-window.addEventListener('beforeunload', e => { if (dirty) { flush(); e.preventDefault(); } });
+window.addEventListener('beforeunload', e => {
+  if (dirty) flush();
+  if (dirty || unsaved.draft) e.preventDefault();
+});
 channel?.addEventListener('message', async e => {
   if (!S) return;
   // With a change still waiting to be saved, save it now: the save sees the other tab's version, reloads it and
@@ -533,7 +550,7 @@ function route() {
   // Setup is for the first run only; afterwards products are added on Add by set. Until it is finished or
   // skipped, every page leads to it, so a first visit through a link to another page still starts there.
   if (UI.view === 'welcome' && S.onboarded) { location.replace('#sets'); return; }
-  // A draft doesn't use the collection, so it needs no setup.
+  // Draft works without setup: a draft can be made with an empty collection, by printing everything.
   if (UI.view !== 'welcome' && UI.view !== 'draft' && !S.onboarded) { location.replace('#welcome'); return; }
   render();
 }
@@ -557,14 +574,12 @@ function render() {
   $('#menu-publisher').innerHTML = publisherSeg();
   renderPrintMenu();
   backupNote();
-  // Pages opened from another one light up its tab: a deck and Find under Decks, Add by set under Cards.
-  const parent = { deck: 'decks', find: 'decks', proxies: 'decks', print: 'decks', sets: 'collection' }[UI.view] || UI.view;
-  for (const a of $$('[data-nav]')) a.classList.toggle('on', a.dataset.nav === parent);
-  // Collection or Draft. The collection's tabs, print queue and lock are hidden while drafting (app.css).
-  const mode = document.body.dataset.mode = UI.view === 'draft' ? 'draft' : 'collection';
-  for (const a of $$('.modes a')) {
-    a.classList.toggle('on', a.dataset.mode === mode);
-    a.setAttribute('aria-current', a.dataset.mode === mode);
+  // Pages opened from another one light up its tab: a deck and Find under Decks, Add by set and setup under Cards.
+  const parent = { deck: 'decks', find: 'decks', proxies: 'decks', print: 'decks', sets: 'collection', welcome: 'collection' }[UI.view] || UI.view;
+  for (const a of $$('.tabs a')) {
+    const on = a.dataset.tab === parent;
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   const app = $('#app');
   FIND.scored = null; // the collection or decks may have changed
@@ -600,7 +615,8 @@ async function viewDraft(app) {
   try {
     const { openDraft } = await import('./draft/view.js');
     if (!el.isConnected) return;
-    await openDraft(el, { esc, imgUrl, imgLarge, bySet, toast, showText, load: k => idb.get('settings', k), save: (k, v) => idb.put('settings', k, v) });
+    await openDraft(el, { esc, imgUrl, imgLarge, bySet, toast, showText, load: k => idb.get('settings', k), save: (k, v) => idb.put('settings', k, v),
+      saveStatus: (...a) => saveStatus('draft', ...a) });
   } catch (e) {
     el.innerHTML = `<p class="error">Could not open the draft: ${esc(e.message)}</p><p><button class="primary" data-act="retry">Try again</button></p>`;
   }
@@ -2316,6 +2332,8 @@ const act = {
   'modal-close-nav': () => { UI.modal = null; renderModal(); },
   // On "Could not start", whether it failed before or after the collection loaded.
   'retry': () => location.reload(),
+  'save-retry': () => { if (dirty) flush(); retryDraft(); },
+  'save-dismiss': () => { $('#save-error').hidden = true; },
   'modal-show': el => { UI.modalCode = el.dataset.code; renderModal(); },
   'sort': el => {
     const f = UI.filters, v = el.dataset.v;
@@ -2563,7 +2581,7 @@ const act = {
   'news-dismiss': () => { $('#news').hidden = true; },
   'update-reload': async () => {
     // Save first: the reload must not lose a change still waiting for its debounced save.
-    await flush();
+    await Promise.all([flush(), retryDraft()]);
     const w = PWA.waiting;
     if (!w || w.state === 'activated') return location.reload(); // another tab already switched
     PWA.reloading = true;
@@ -2933,7 +2951,7 @@ async function registerWorker() {
     // Without a controller this is the first install, not an update.
     if (!w || !navigator.serviceWorker.controller) return;
     PWA.waiting = w;
-    $('#news').hidden = true; // the two toasts share a spot; Reload brings this one back with more in it
+    $('#news').hidden = true; // one of the two at a time; Reload brings this one back with more in it
     $('#update').hidden = false;
   };
   offer(reg.waiting);
@@ -2980,7 +2998,6 @@ window.addEventListener('appinstalled', () => checkStorage());
     if (UI.filters.show === 'short') { UI.filters.show = 'all'; saveFilters(); }
     S = migrate(await idb.get('state', 'collection'));
     base = S.meta.updated ?? null;
-    setSaveStatus('');
     route();
     registerWorker().catch(e => console.warn('Service worker not registered:', e));
     checkStorage().catch(() => {});

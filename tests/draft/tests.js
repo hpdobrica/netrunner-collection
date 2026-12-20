@@ -1,6 +1,7 @@
-// Tests for static/draft/rules.js and set.js. They run in a browser, so no Node is needed: see README, "Tests".
+// Tests for static/draft/rules.js, set.js and save.js. They run in a browser, so no Node is needed: see README, "Tests".
 import { createDraft, applyPick, currentTurn, isDone, firstOf, poolOf, lineSlots, packSlots, LINES } from '../../static/draft/rules.js';
 import { readSet, statsFor, cardList, byType } from '../../static/draft/set.js';
+import { createSaver } from '../../static/draft/save.js';
 
 const tests = [], test = (name, fn) => tests.push([name, fn]);
 const eq = (a, b, what = '') => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error(`${what}\n  got      ${x}\n  expected ${y}`); };
@@ -216,10 +217,84 @@ test('files that can\'t be drafted are refused with a reason', () => {
   throws(bad({ cards: { ...d.cards, [d.packs[0].cards[0]]: { ...d.cards[d.packs[0].cards[0]], code: '"><img>' } } }), /missing or wrong/);
 });
 
+// Saving. The storage is shared by the tabs; fail is the error its next uses give.
+const storage = () => { const s = { draft: null, fail: null, saves: 0 }; return s; };
+const tab = s => createSaver({
+  load: async () => { if (s.fail) throw s.fail; return JSON.parse(JSON.stringify(s.draft)); },
+  save: async d => { if (s.fail) throw s.fail; s.draft = JSON.parse(JSON.stringify(d)); s.saves++; },
+});
+const newDraft = id => ({ id, state: createDraft({ stages: [grid(), grid(), grid()] }) });
+const pick = d => ({ ...d, state: play(d.state, currentTurn(d.state).lines[0]) });
+const picks = d => d?.state.picks.length;
+const full = new Error('full');
+/** A tab with a saved draft of n picks. */
+const drafting = async (s, n = 1) => { const t = tab(s); await t.open(); await t.commit(newDraft('a')); for (let i = 0; i < n; i++) await t.commit(pick(t.draft)); return t; };
+
+test('a pick that can\'t be saved counts, and the next save that works includes it', async () => {
+  const s = storage(), t = await drafting(s);
+  s.fail = full;
+  eq([await t.commit(pick(t.draft)), await t.commit(pick(t.draft))], ['failed', 'failed']);
+  eq([picks(t.draft), picks(s.draft), t.error === full], [3, 1, true]);
+  s.fail = null;
+  eq([await t.commit(pick(t.draft)), picks(s.draft), t.error], ['saved', 4, null]);
+});
+test('Try again saves the picks that failed, and saves nothing if none did', async () => {
+  const s = storage(), t = await drafting(s);
+  s.fail = full;
+  await t.commit(pick(t.draft));
+  eq(await t.retry(), 'failed');
+  s.fail = null;
+  eq([await t.retry(), picks(s.draft), t.error], ['saved', 2, null]);
+  const { saves } = s;
+  eq([await t.retry(), s.saves], ['saved', saves]);
+});
+test('starting and abandoning a draft count too when they can\'t be saved', async () => {
+  const s = storage(), t = await drafting(s);
+  s.fail = full;
+  eq([await t.commit(null), t.draft, s.draft.id], ['failed', null, 'a']);
+  eq([await t.commit(newDraft('b')), t.draft.id, s.draft.id], ['failed', 'b', 'a']);
+  s.fail = null;
+  eq([await t.commit(pick(t.draft)), s.draft.id, picks(s.draft)], ['saved', 'b', 1]);
+});
+test('a draft changed in another tab wins, also over unsaved picks', async () => {
+  for (const change of [pick, () => null, () => newDraft('b')]) for (const retry of [true, false]) {
+    const s = storage(), one = await drafting(s), two = tab(s);
+    await two.open();
+    s.fail = full;
+    await one.commit(pick(one.draft));
+    s.fail = null;
+    await two.commit(change(two.draft));
+    eq(await (retry ? one.retry() : one.commit(pick(one.draft))), 'changed');
+    eq([one.draft, one.error], [s.draft, null]);
+    eq(s.draft, two.draft);
+  }
+});
+test('coming back to the app shows another tab\'s version, but not while picks are unsaved', async () => {
+  const s = storage(), one = await drafting(s), two = tab(s);
+  await two.open();
+  eq(await two.refresh(), false);
+  await one.commit(pick(one.draft));
+  eq([await two.refresh(), picks(two.draft)], [true, 2]);
+  s.fail = full;
+  await two.commit(pick(two.draft));
+  s.fail = null;
+  eq([await two.refresh(), picks(two.draft)], [false, 3]);
+});
+test('a pick made while Try again finds another tab\'s version is dropped, not saved over it', async () => {
+  const s = storage(), one = await drafting(s), two = tab(s);
+  await two.open();
+  s.fail = full;
+  await one.commit(pick(one.draft));
+  s.fail = null;
+  await two.commit(newDraft('b'));
+  eq(await Promise.all([one.retry(), one.commit(pick(one.draft))]), ['changed', 'changed']);
+  eq([s.draft.id, one.draft.id], ['b', 'b']);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   const li = document.createElement('li');
-  try { fn(); li.textContent = '✓ ' + name; } catch (e) { failed++; li.className = 'fail'; li.textContent = `✗ ${name}: ${e.message}`; }
+  try { await fn(); li.textContent = '✓ ' + name; } catch (e) { failed++; li.className = 'fail'; li.textContent = `✗ ${name}: ${e.message}`; }
   document.getElementById('out').append(li);
 }
 document.getElementById('sum').textContent = failed ? `${failed} of ${tests.length} failed` : `All ${tests.length} tests passed`;

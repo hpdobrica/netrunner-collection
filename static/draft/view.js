@@ -2,70 +2,75 @@
 import { createDraft, applyPick, isDone, poolOf } from './rules.js';
 import { readSet, cardList } from './set.js';
 import { showPick, poolHtml, setList, zoom } from './pick.js';
+import { createSaver } from './save.js';
 
 const KEY = 'draft', VERSION = 1;
-let D = null;        // the saved draft: { version, id, mode, players, cards, state }
-let loaded = false;
 let unreadable = false; // a draft is saved, but in another version's format
 let setup = { file: '', set: null, error: '', names: ['', ''], first: 0 };
 let host = null;     // { el, ctx } of the page as last opened
 
-/** Opens the page in el. ctx: { esc, imgUrl, imgLarge, bySet, toast, showText, load, save } from the app. */
+// A draft in another version's format counts as no draft, so it can't block a new one.
+const saver = createSaver({
+  async load() {
+    const saved = await host.ctx.load(KEY), ok = saved?.version === VERSION;
+    unreadable = !!saved && !ok;
+    return ok ? saved : null;
+  },
+  async save(draft) {
+    await host.ctx.save(KEY, draft);
+    unreadable = false;
+  },
+});
+
+/** Opens the page in el. ctx: { esc, imgUrl, imgLarge, bySet, toast, showText, load, save, saveStatus } from the app. */
 export async function openDraft(el, ctx) {
   host = { el, ctx };
   // The app redraws its page when its data changes in the background. That must not undo a selection or typing.
   // The results do change: they show the sets you own the cards from.
   if (el.querySelector('.dr-pick, .dr-setup')) return;
-  if (!loaded) await load();
+  await saver.open();
   if (host.el === el) draw();
 }
 
-// A draft in another version's format counts as no draft, here and in commit(), so it can't block a new one.
-const readable = saved => saved?.version === VERSION ? saved : null;
-
-async function load() {
-  const saved = await host.ctx.load(KEY);
-  D = readable(saved);
-  unreadable = !!saved && !D;
-  loaded = true;
-}
-
-const same = (a, b) => (a?.id ?? null) === (b?.id ?? null) && (a?.state.picks.length ?? 0) === (b?.state.picks.length ?? 0);
-
 // Another tab may have moved the draft on while this one was in the background.
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !loaded || !host?.el.isConnected) return;
-  const before = D;
-  await load().catch(() => {});
-  if (D !== before && !same(D, before)) draw(); else D = before;
+  if (document.visibilityState !== 'visible' || !host) return;
+  if (await saver.refresh().catch(() => false)) redraw();
 });
 
-// Saves before showing the result, so what is on screen is what a reload brings back. Refuses to overwrite a draft
-// that another tab has changed, and shows that one instead.
-async function commit(next) {
+const redraw = () => { if (host.el.isConnected) draw(); };
+
+const PICKS = 'Your last picks aren\'t saved.', CHANGE = 'Your last change to the draft isn\'t saved.';
+let unsavedText = '';
+
+// The change counts even if it can't be saved: the app then shows a popup with Try again (retrySave).
+async function commit(next, text = CHANGE) {
+  unsavedText = text;
+  await report(saver.commit(next));
+  redraw();
+}
+
+/** Saves a draft that couldn't be saved before. */
+export async function retrySave() {
+  if (await report(saver.retry()) === 'changed') redraw();
+}
+
+async function report(saving) {
   const { ctx } = host;
-  try {
-    const stored = readable(await ctx.load(KEY));
-    if (!same(stored, D)) {
-      await load();
-      ctx.toast('The draft was changed in another tab. Showing that version.');
-    } else {
-      await ctx.save(KEY, next);
-      D = next;
-      unreadable = false;
-    }
-  } catch (e) {
-    ctx.toast(`Not saved, so the pick was not made: ${e.message}`);
-  }
-  if (host.el.isConnected) draw();
+  ctx.saveStatus('Saving…');
+  const result = await saving;
+  if (result === 'failed') ctx.saveStatus('Not saved', unsavedText, saver.error);
+  else ctx.saveStatus(result === 'saved' ? 'Saved' : '');
+  if (result === 'changed') ctx.toast('The draft was changed in another tab. Showing that version.');
+  return result;
 }
 
 function draw() {
-  const { el, ctx } = host;
+  const { el, ctx } = host, D = saver.draft;
   if (!D) return drawSetup(el, ctx);
-  if (isDone(D.state)) return drawResult(el, ctx);
+  if (isDone(D.state)) return drawResult(el, ctx, D);
   showPick(el, ctx, D, async pick => {
-    await commit({ ...D, state: applyPick(D.state, pick) });
+    await commit({ ...D, state: applyPick(D.state, pick) }, PICKS);
     if (host.el.isConnected) window.scrollTo(0, 0);
   });
   el.insertAdjacentHTML('beforeend', '<p class="dr-foot"><button class="danger" data-do="end">Abandon this draft</button></p>');
@@ -111,11 +116,11 @@ function drawSetup(el, ctx) {
     const players = s.names.map((name, p) => ({ name: name.trim() || `Player ${p + 1}` }));
     const next = { version: VERSION, id: crypto.getRandomValues(new Uint32Array(2)).join('-'), mode: 'local', players, cards: s.set.cards,
       state: createDraft({ stages: s.set.stages, first: s.first }) };
-    commit(next).then(() => { if (D) setup = { ...setup, file: '', set: null }; window.scrollTo(0, 0); });
+    commit(next).then(() => { if (saver.draft) setup = { ...setup, file: '', set: null }; window.scrollTo(0, 0); });
   });
 }
 
-function drawResult(el, ctx) {
+function drawResult(el, ctx, D) {
   const pool = (p, side) => poolHtml(ctx, D, p, side, { list: setList(ctx), extra: `<button data-do="copy" data-p="${p}" data-side="${side}">Copy list</button>` });
   el.innerHTML = `<section class="dr-result">
     <h1>Draft finished</h1>

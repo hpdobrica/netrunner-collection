@@ -3,6 +3,15 @@
 One word per thing, in the app's text, the code, the docs and commit messages. Before naming something new, check here, and
 add it. If a word already has a meaning here, pick another one.
 
+## The app
+
+| Term | Means | Not |
+|---|---|---|
+| **Tabs** | Cards, Decks, Stats and Draft: at the bottom of small screens, in the top bar on wide ones | modes |
+| **Top bar** | The bar at the top of every page, with the print queue, the lock and the options menu | header |
+| **Options menu** | The ⋯ menu in the top bar | |
+| **Popup** | A message over the page that stays until it's used, closed or solved, such as the one for a failed save | |
+
 ## Cards and products
 
 | Term | Means | Not |

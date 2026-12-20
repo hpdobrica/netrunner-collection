@@ -1,6 +1,6 @@
 # Spec: Make draft packs in the app
 
-Status: planned, nothing implemented · 2026-12-19
+Status: step 1 is built, the rest is planned · 2026-12-20
 
 ## Goal
 
@@ -454,6 +454,7 @@ Drafting uses the collection, built decks and the print queue, so Draft is no lo
 - **A failed save doesn't stop a draft.** Today the pick isn't made if saving fails. Instead, the pick counts, the next grid appears,
   and the same popup says "Your last picks aren't saved. Keep the app open." Every later pick saves the whole draft again, so the
   first save that works includes the picks that failed, and closes the popup. Closing the app before that loses them.
+  - Starting and abandoning a draft follow the same rule: they count on screen, and the popup says the change isn't saved.
   - To notice changes from another tab, compare the stored draft with the last version this tab saved or loaded, not with the one
     on screen. If another tab did change it, that version still wins.
   - Don't reload the stored draft when the app comes back to the front while picks are unsaved.

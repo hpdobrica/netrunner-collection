@@ -101,13 +101,18 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 
 ## Tests
 
-The rules of the grid draft have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
+The rules of the grid draft, and of saving it, have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
 serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
 The example set there is made from the generator's sample collection (`--collection "NSG+NISEI x1"`) and has no `owned`
 list: this repository is public.
 
 ## Using it
 
+- **Getting around**: Cards, Decks, Stats and Draft are tabs, at the bottom of the screen on phones and tablets and in
+  the top bar on wide screens. The top bar also has the print queue (printer button), the lock (padlock) and the options menu (⋯), on
+  every page. On phones and tablets it scrolls away with the page.
+- **Saving** is automatic. If it fails, a popup says why and offers *Try again*. Keep the app open until a save works:
+  what isn't saved is lost when you close it.
 - **Publisher**: the ⋯ menu (and setup) switches between all products, Null Signal only or FFG only.
   FFG is everything up to Reign and Reverie, Magnum Opus and NAPD Multiplayer. Null Signal is System Core 2019
   onward, and new cycles count as Null Signal automatically. Cards only the hidden publisher printed are hidden too.
@@ -172,14 +177,15 @@ list: this repository is public.
 - **Stats**: the shape of the collection at a glance: totals, how complete each set is (one box as sold is 100%,
   counting only that set's printings), how much is tied up in built decks, breakdowns by
   faction and type, and a shopping list. Tap a bar to go to that set, deck or filtered list. Nothing new is stored.
-- **Grid draft** (*Draft* in the bar at the bottom, or in the header on wide screens; it works without setup): a 2-player draft on one device, from a `.json` set made
+- **Grid draft** (the *Draft* tab; it works without setup): a 2-player draft on one device, from a `.json` set made
   by the pack generator (`generate.py --grid --json`, a separate project). Players take turns picking a row or column of
   each 3×3 grid. Corp grids come first, then the agendas, then Runner grids. First pick alternates. The agendas are 2 packs
   of 15: each player takes 2 from the pack they hold, then the packs are swapped, until both are empty. Older files with
   agenda grids also work. Every pick is saved in
-  this browser, apart from the collection and its backups. At the end each player's Corp and Runner pools are listed by set and card number, and can be copied
+  this browser, apart from the collection and its backups. If saving fails you can keep drafting: the next save that works includes every pick.
+  At the end each player's Corp and Runner pools are listed by set and card number, and can be copied
   as card lists. The code is in `static/draft/`: `rules.js` (the rules, no page or storage access), `set.js` (the file,
-  stats and lists), `pick.js` (the pick screen) and `view.js` (setup, saving and results).
+  stats and lists), `pick.js` (the pick screen), `save.js` (the saving rules) and `view.js` (setup and results).
 - **Several tabs**: a change in one tab shows up in the others. A tab that somehow missed it reloads instead
   of overwriting the newer data.
 
