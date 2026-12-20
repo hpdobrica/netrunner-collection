@@ -1,6 +1,6 @@
 # Spec: Make draft packs in the app
 
-Status: steps 1 to 3 are built, except for the two tests on a phone and the playtest of step 3. The rest is planned · 2026-12-20
+Status: steps 1 to 3 are built and tested on a phone. Next is the playtest, then the release. Steps 4 and 5 are planned · 2026-12-20
 
 ## Goal
 
@@ -671,10 +671,9 @@ the generator's saved grid draft set, which was also made from a backup.
    - Delete `tests/draft/grid-set.json`. The tests then play a full draft with a draft set that the generator makes from a sample
      collection.
 
-   **Try the largest PDF on a phone**, about 1,200 cards or 134 pages, see "Risks".
+   **Try the largest PDF on a phone**, about 1,200 cards or 134 pages. Done, see "Risks".
 
-   **Measure how long making a draft set takes on a phone**, with `tests/draft/speed.html`: a grid draft set, 6 and 10 players, and
-   System Gateway only at 2 players, which falls short, also as a grid draft with the staple fallback. Moved here from step 2.
+   **Measure how long making a draft set takes on a phone**, with `tests/draft/speed.html`. Done, see "Risks". Moved here from step 2.
 
    **Then playtest**, because nothing has been playtested yet, **and release**.
 4. **Copy limits and staple order**, with the loader and its tests, the Draft settings page, storing the settings, the settings count, the checks on Save and their warnings, **Check now**,
@@ -705,16 +704,16 @@ entry, including that the Collection tab is now called Cards and that the tabs a
 
 ## Risks
 
-- **Speed on a phone is unknown.** On the PC, Python took 0.04–0.5 seconds for draft sets that worked, and 4 to 28 seconds for
-  those that needed prints: 4 for NSG+NISEI ×1 at 6 players, 20 for System Gateway only at 2, 28 for an empty collection at 10. Settings that can't work took 40 seconds or more. If the measurement in step 3 shows it's too slow, reduce the search
-  for prints first.
+- **Speed on a phone is no problem.** Measured on 2026-12-20 on an Android phone with Chrome: 0.01–0.06 seconds for a grid draft, 6 players
+  and 10 players, and 0.5–1 second for System Gateway only, where prints are planned. That's about as fast as on the PC. Slower
+  phones weren't tried.
 - **Rounding down makes some rules weaker in grids.** "At least 1 barrier" becomes 0.6 and then 0 in a 9-card grid, so about 1
   in 10 Corp grids lacks an ICE type. The draft set as a whole still has enough. It's kept for now, so the packs can be compared
   with Python's, and gets a comment in `generate.js` where the numbers are scaled. Look at it again after playtesting. Rounding to
   the nearest number worked for all 60 grid draft sets tried: every Corp grid had all three ICE types and at least 2 economy
   cards, and the console rule above wasn't needed. Changing it also means dropping the comparison with Python. But the grids were more alike, and whether small collections need more prints
   wasn't tested.
-- **Very large PDFs may be too much for a phone.** All card images stay in memory until the PDF is finished, and about 1,200 cards
-  make 134 pages. Not tested. Tried in step 3, before the release. Only if it fails, the PDF is split into parts, such as "Part 1
-  of 4", each made and saved before the next one starts. The test decides how big a part is.
+- **Very large PDFs work on a phone.** All card images stay in memory until the PDF is finished. Tried on the same phone with the largest
+  draft set, 1,200 cards for 10 players: the PDF has 134 pages and opens fine. So it isn't split into parts. If that ever fails on another
+  phone, the idea was parts such as "Part 1 of 4", each made and saved before the next one starts.
 - **Vantage Point** needs its 62 cards reviewed before it can be in packs. Planned for once the feature works well.
