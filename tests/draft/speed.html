@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft set speed</title>
+<style>
+  body { font: 16px/1.5 system-ui; margin: 16px; max-width: 640px; }
+  button { font: inherit; font-weight: 600; padding: 12px 20px; }
+  td, th { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid #ccc; vertical-align: top; }
+  table { border-collapse: collapse; margin: 16px 0; }
+</style>
+<h1>Draft set speed</h1>
+<p>Makes draft sets from sample collections and measures how long each takes. Keep this page open and the screen on.</p>
+<button id="start" disabled>Loading…</button>
+<p id="status" role="status"></p>
+<table><thead><tr><th>Draft set</th><th>Seconds</th><th>Result</th></tr></thead><tbody id="out"></tbody></table>
+<p id="device"></p>
+<script type="module" src="speed.js"></script>
+</html>

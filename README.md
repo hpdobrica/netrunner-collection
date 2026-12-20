@@ -99,21 +99,35 @@ Until then the new set shows without a symbol. Bump `VERSION` in `sw.js` too.
 
 The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 
+## Tests
+
+The Draft page's rules, lists and saving have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
+serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
+The tests of the draft set generator are there too: the random numbers, the card file, a separate checker of all pack rules, and
+a comparison with the earlier Python generator. They get the card data from NetrunnerDB, so they need the internet, and take
+a few minutes. Add `?seeds=10` to the address to check more draft sets. `speed.html` measures how long making a draft set takes.
+They only use sample collections: this repository is public, so never put a real one there.
+
 ## Using it
 
+- **Getting around**: Cards, Decks, Stats and Draft are tabs, at the bottom of the screen on phones and tablets and in
+  the top bar on wide screens. The top bar also has the print queue (printer button), the lock (padlock) and the options menu (⋯), on
+  every page, and stays in view when you scroll.
+- **Saving** is automatic. If it fails, a popup says why and offers *Try again*. Keep the app open until a save works:
+  what isn't saved is lost when you close it.
 - **Publisher**: the ⋯ menu (and setup) switches between all products, Null Signal only or FFG only.
   FFG is everything up to Reign and Reverie, Magnum Opus and NAPD Multiplayer. Null Signal is System Core 2019
   onward, and new cycles count as Null Signal automatically. Cards only the hidden publisher printed are hidden too.
   Copies you own of a reprint count no matter which printing they are.
 - **Setup**: tick the products you own complete (×1, ×2…) and the ones you only have part of. You can also
-  paste starter/printed deck lists. Then the cards of the partial products open in the Collection list, to set
+  paste starter/printed deck lists. Then the cards of the partial products open in the Cards list, to set
   one by one. Setup is shown on the first run only; later, add products on *Add by set*.
-- **Add by set** (*Add cards: By set* on Collection): whole products only. Each shows the complete boxes you own
+- **Add by set** (*Add cards: By set* on Cards): whole products only. Each shows the complete boxes you own
   and how far you are into the next one (*1 box + 204/205 of another*). **+** adds a box's worth of every card;
   **−** removes one, if you own a complete box; **Clear** sets every card to 0. Removing asks first if a built deck
-  would be left short or alt-art copies would go. A product's name opens its cards in the Collection list, and
+  would be left short or alt-art copies would go. A product's name opens its cards in the Cards list, and
   *N missing* only the cards short of the next box.
-- **Collection**: a list with a row per printing (no images, so it's quick on a phone). The first column is the
+- **Cards**: a list with a row per printing (no images, so it's quick on a phone). The first column is the
   set symbol and card number, so you know which box a card is filed in. Sorted by name, a card's printings sit
   together; *N printings* lists the others. Click a column heading to sort, again to reverse; *Set* sorts the way
   cards sit in a binder. Owned and Alt art are per printing. In decks and Free are per card (decks don't record
@@ -122,7 +136,7 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
   To type counts, click a row, then `↑`/`↓` move, `0`–`9` set the count, `+`/`−` adjust, `A` / `Shift+A` alt art.
 - **Card details** (click a card's name anywhere): image, text, copies per printing and decks. `←`/`→` or the
   ‹ › buttons either side of it go to the previous / next card of the page it was opened from, in the order shown
-  (the whole filtered Collection list, not just the rows loaded so far).
+  (the whole filtered Cards list, not just the rows loaded so far).
 - **Lock** (padlock at the top): stops count changes, so a stray tap can't edit your collection or a saved deck's
   cards (a deck's +/−, adding cards and Delete are hidden). New decks can still be saved, and decks built,
   deconstructed, renamed and printed.
@@ -165,6 +179,30 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 - **Stats**: the shape of the collection at a glance: totals, how complete each set is (one box as sold is 100%,
   counting only that set's printings), how much is tied up in built decks, breakdowns by
   faction and type, and a shopping list. Tap a bar to go to that set, deck or filtered list. Nothing new is stored.
+- **Draft** (it works without setup): makes balanced draft packs from your collection, with a list of the cards to print.
+  - *Grid draft* is for 2 players: they take turns picking a row or column of each 3×3 grid. Corp grids come first, then the
+    agendas, then Runner grids. First pick alternates. The agendas are 2 packs of 15: each player takes 2 from the pack they hold, then
+    the packs are swapped, until both are empty. Draft on one device, or in person with real cards.
+  - *Normal packs* are for 2 to 10 players, in person: 15-card packs, 3 Corp, 4 Runner and 1 agenda pack per player.
+  - The form says how many cards you'd have to print at least. If that's three quarters of the draft set or more, *Ignore collection
+    limits* starts ticked: the packs then use any card, whatever you own. *Use cards in built decks* is off at first, so your decks
+    stay together. *Staple fallback* uses the next best economy cards if you don't have enough of the best ones. The same *seed*
+    gives the same packs, as long as your collection, the card data and the app stay the same.
+  - The *print list* opens from a button, and can be copied as text. It has checkboxes for what goes into the PDF: cards you don't own, cards in built decks, free cards and cards that
+    are already in the print queue. They never change the packs. The PDF goes into the print queue like any other.
+  - In person, the *pull list* has every card once, by set and card number, with the packs its copies go into, such as C1 and C4.
+    The contents of each pack are there too, to check it.
+  - At the end of a grid draft, each player's cards are listed by set and card number, and can be copied. Its *Pull list*
+    view has both players' cards in one list, with whose Corp or Runner pile each copy goes to. You can print only the drafted
+    cards, or the whole draft set. *Draft again* plays the same grids once more.
+  - There's one draft set at a time. It's saved in this browser with every pick, apart from the collection and its backups, until
+    you choose *Abandon draft*, or *New draft set* when it's finished. If saving fails you can keep drafting: the next save that works includes every pick.
+
+  The code is in `static/draft/`: `view.js` (the four screens), `form.js` (the form, and making a draft set), `pick.js` (picking),
+  `print.js` (the print list, pull list and pack contents), `save.js` (the saving rules), `rules.js` (the rules of a grid draft),
+  `pools.js` (the drafted cards), `lists.js` (what the print list and pull list hold), `page.js` (helpers), `generate.js` (the
+  generator, run by `worker.js`), `random.js`, `config.js` (the default settings) and `cards.json` (the card file). See the
+  [plan](docs/draft-generator-spec.md).
 - **Several tabs**: a change in one tab shows up in the others. A tab that somehow missed it reloads instead
   of overwriting the newer data.
 

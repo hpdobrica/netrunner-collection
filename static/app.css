@@ -13,6 +13,9 @@
   --built: #5b8def;
   --radius: 8px;
   --tap: 36px;
+  --bar: 0px; /* height of the tabs at the bottom, on small screens */
+  /* The tallest a menu of the top bar can be without its end going behind the tabs or off the screen. */
+  --menu-max: calc(100vh - 60px - var(--bar) - env(safe-area-inset-bottom));
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
@@ -55,15 +58,17 @@ textarea { width: 100%; padding: 8px 10px; resize: vertical; }
 label.check { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); white-space: nowrap; }
 .check input { width: 18px; height: 18px; }
 
-/* header */
+/* top bar and tabs. This is the layout for wide screens, with the tabs in the top bar. It stays in view on every
+   screen. Small ones: see "tablets and phones". */
 .top {
   position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px;
   padding: 0 16px; height: 52px; background: var(--panel); border-bottom: 1px solid var(--line);
 }
-.brand { font-weight: 700; color: var(--text); text-decoration: none; white-space: nowrap; }
-.top nav { display: flex; gap: 4px; }
-.top nav a { padding: 8px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; white-space: nowrap; }
-.top nav a.on { color: var(--text); background: var(--panel2); }
+.brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: var(--text); text-decoration: none; white-space: nowrap; }
+.tabs { display: flex; gap: 4px; }
+.tabs a { padding: 8px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.tabs a.on { color: var(--text); background: var(--panel2); font-weight: 600; }
+.tabs svg { display: none; }
 .save-status { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .save-status.error { color: var(--bad); }
 .lock-btn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap); padding: 0; color: var(--muted); }
@@ -76,7 +81,7 @@ body.locked .lock-btn { color: var(--accent-ink); background: var(--accent); bor
 .pq[open] summary, .pq summary:hover { color: var(--text); background: var(--panel2); }
 .pq-dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--bad);
   box-shadow: 0 0 0 2px var(--panel); }
-.pq .pq-body { width: 320px; max-height: 70vh; overflow-y: auto; }
+.pq .pq-body { width: 320px; max-height: min(70vh, var(--menu-max)); }
 .pq-job { padding: 8px 10px; border-top: 1px solid var(--line); }
 .pq-job summary { display: block; width: auto; height: auto; color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
 .pq-job summary:hover { background: none; }
@@ -90,7 +95,9 @@ body.locked .lock-btn { color: var(--accent-ink); background: var(--accent); bor
 .pq-body .pq-acts button.primary, .pq-body .pq-acts button.primary:hover:not(:disabled) {
   background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 @media (max-width: 640px) {
-  .pq .pq-body { position: fixed; left: 8px; right: 8px; top: 52px; width: auto; }
+  /* As wide as the screen, so placed from the top bar instead of the button. */
+  .pq { position: static; }
+  .pq .pq-body { left: 8px; right: 8px; top: 100%; width: auto; }
 }
 .pq-body > button { border-top: 1px solid var(--line); border-radius: 0; }
 .menu { position: relative; }
@@ -98,6 +105,7 @@ body.locked .lock-btn { color: var(--accent-ink); background: var(--accent); bor
 .menu summary::-webkit-details-marker { display: none; }
 .menu-body {
   position: absolute; right: 0; top: 40px; width: 280px; padding: 6px; display: grid; gap: 4px;
+  max-height: var(--menu-max); overflow-y: auto; overscroll-behavior: contain;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 30px #0006;
 }
 .menu-body button { text-align: left; background: none; border: none; }
@@ -323,17 +331,19 @@ a.sx-row:hover { background: var(--panel2); }
 .sym { font-weight: 700; }
 ul.plain { padding-left: 18px; margin: 0; }
 
-.toast {
-  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60;
-  background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 8px; max-width: calc(100% - 32px);
+.toasts {
+  position: fixed; left: 16px; right: 16px; bottom: calc(20px + var(--bar) + env(safe-area-inset-bottom)); z-index: 60;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
 }
+.toast { max-width: 100%; padding: 10px 16px; border-radius: 8px; background: var(--text); color: var(--bg); pointer-events: auto; }
 .toast[hidden] { display: none; }
-/* Stays until used, above the ordinary toast. */
-.toast.update:not([hidden]) { display: flex; align-items: center; gap: 12px; white-space: nowrap; bottom: calc(76px + env(safe-area-inset-bottom)); padding: 6px 6px 6px 16px; }
-/* What's new: the headline may be long, so it wraps; the buttons don't. */
-.toast.news:not([hidden]) { white-space: normal; width: max-content; gap: 8px; }
-.toast.news button { white-space: nowrap; }
-.news-x { border: 0; background: none; color: inherit; padding: 4px 8px; }
+/* Stays until used. */
+.toast.update:not([hidden]) { display: flex; align-items: center; gap: 12px; white-space: nowrap; padding: 6px 6px 6px 16px; }
+/* Its text may be long, so it wraps; the buttons don't. */
+.toast.wrap:not([hidden]) { white-space: normal; max-width: min(100%, 560px); gap: 8px; }
+.toast.wrap span { min-width: 0; overflow-wrap: anywhere; }
+.toast.wrap button { flex: none; white-space: nowrap; }
+.toast-x { border: 0; background: none; color: inherit; padding: 4px 8px; }
 .news-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 .menu summary .news-dot { position: relative; top: -8px; margin-left: 0; }
 .news-dot[hidden] { display: none; }
@@ -345,15 +355,23 @@ ul.plain { padding-left: 18px; margin: 0; }
 .storage-ok { color: var(--ok); }
 .install-hint { color: var(--muted); border-left: 3px solid var(--accent); padding-left: 10px; }
 
+@supports (height: 100dvh) { :root { --menu-max: calc(100dvh - 60px - var(--bar) - env(safe-area-inset-bottom)); } }
+
 /* tablets and phones */
 @media (max-width: 860px) {
+  :root { --bar: 54px; }
+  body { padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom)); }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; gap: 0; height: calc(var(--bar) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+    background: var(--panel); border-top: 1px solid var(--line); }
+  .tabs a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border-radius: 0; font-size: 12px; line-height: 1.2; }
+  .tabs a.on { color: var(--accent); background: none; }
+  .tabs svg { display: block; }
   .deck-id.big { width: 120px; }
 }
 @media (max-width: 640px) {
   main { padding: 12px; }
   .top { gap: 8px; padding: 0 8px; }
-  .brand { display: none; }
-  .top nav a { padding: 8px 10px; }
+  .brand { padding-left: 4px; }
   .save-status { font-size: 11px; }
   h1 { font-size: 19px; }
   .toolbar select, .toolbar .dd { flex: 1 1 45%; min-width: 0; }
@@ -375,7 +393,6 @@ ul.plain { padding-left: 18px; margin: 0; }
   .w-pack { gap: 4px; padding: 2px 4px; }
   .w-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .w-some { font-size: 12px; }
-  .top nav { gap: 0; }
   .sx-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sx-sec { padding: 12px; }
   /* Bars: name and numbers on one line, the track under them. */
@@ -383,9 +400,6 @@ ul.plain { padding-left: 18px; margin: 0; }
   .sx-row { row-gap: 3px; padding: 4px; }
   .sx-track { grid-column: 1 / -1; grid-row: 2; }
   .sx-donut { width: 110px; height: 110px; }
-}
-@media (max-width: 400px) {
-  .top nav a { padding: 8px 7px; }
 }
 
 /* ---------- find decks ---------- */

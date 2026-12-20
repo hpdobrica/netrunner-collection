@@ -1,6 +1,19 @@
 {
-  "checked": "2026-11-17.3",
+  "checked": "2026-12-20.8",
   "entries": [
+    {
+      "date": "2026-12-20",
+      "new": [
+        { "v": "2026-12-20.8", "text": "**Draft.** Make balanced draft packs from your collection on the new Draft tab: a grid draft for 2 players, or normal packs for 2 to 10." },
+        { "v": "2026-12-20.8", "text": "**Grid draft on one device.** Take turns picking rows and columns of cards. At the end, each player's cards are listed, ready to build decks from." },
+        { "v": "2026-12-20.8", "text": "**Pull and print a draft.** The pull list says which pile each card from your collection goes to, and the print list makes a PDF of the cards you're missing." }
+      ],
+      "improved": [
+        { "v": "2026-12-20.8", "text": "**New tabs.** Collection is now called Cards. On phones and tablets, the tabs are at the bottom of the screen." },
+        { "v": "2026-12-20.8", "text": "**Failed saves.** If a change can't be saved, a popup says why and lets you try again." }
+      ],
+      "fixed": []
+    },
     {
       "date": "2026-11-17",
       "new": [],

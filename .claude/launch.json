@@ -6,6 +6,12 @@
       "runtimeExecutable": "go",
       "runtimeArgs": ["run", ".", "-dev", "-no-open"],
       "port": 8765
+    },
+    {
+      "name": "tests",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8766", "--bind", "127.0.0.1"],
+      "port": 8766
     }
   ]
 }

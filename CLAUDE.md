@@ -10,3 +10,7 @@ A static PWA in `static/`, deployed by GitHub Pages on every push to `main` (see
 - **Show the user the changelog line, or the "none" reason, before every such commit, and wait for their OK.**
 - `go run ./tools/changelog` must pass; the Pages workflow runs it on every commit in the push and won't deploy
   otherwise.
+
+## Names
+
+Use the terms in `docs/glossary.md` in the app's text, code and docs. Add a new term there before using it.

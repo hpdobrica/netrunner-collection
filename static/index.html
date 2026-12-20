@@ -15,15 +15,18 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="draft/draft.css">
 <link rel="stylesheet" href="icons/icons.css">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="#collection">Netrunner Collection</a>
-  <nav>
-    <a href="#collection" data-nav="collection">Collection</a>
-    <a href="#decks" data-nav="decks">Decks</a>
-    <a href="#stats" data-nav="stats">Stats</a>
+  <!-- The tabs are here once: app.css puts them in this bar on wide screens and at the bottom on small ones. -->
+  <nav class="tabs" aria-label="App">
+    <a href="#collection" data-tab="collection"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 7V4h12v13h-3M4 7h13v13H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Cards</a>
+    <a href="#decks" data-tab="decks"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Decks</a>
+    <a href="#stats" data-tab="stats"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V4M17 16V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Stats</a>
+    <a href="#draft" data-tab="draft"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Draft</a>
   </nav>
   <span id="save-status" class="save-status"></span>
   <details class="pq" id="pq">
@@ -55,9 +58,13 @@
 </header>
 <main id="app"><p class="loading">Loading card data from NetrunnerDB…</p></main>
 <div id="modal" class="modal" hidden></div>
-<div id="toast" class="toast" hidden></div>
-<div id="update" class="toast update" hidden>New version available <button class="primary" data-act="update-reload">Reload</button></div>
-<div id="news" class="toast update news" hidden><span id="news-text"></span><button class="primary" data-act="news">See what's new</button><button class="news-x" data-act="news-dismiss" aria-label="Dismiss">✕</button></div>
+<!-- Popups, one above the other. The short message is on top, so the ones that stay don't move when it comes and goes. -->
+<div class="toasts">
+  <div id="toast" class="toast" hidden></div>
+  <div id="save-error" class="toast update wrap" role="alert" hidden><span id="save-error-text"></span><button class="primary" data-act="save-retry">Try again</button><button class="toast-x" data-act="save-dismiss" aria-label="Close">✕</button></div>
+  <div id="update" class="toast update" hidden>New version available <button class="primary" data-act="update-reload">Reload</button></div>
+  <div id="news" class="toast update wrap" hidden><span id="news-text"></span><button class="primary" data-act="news">See what's new</button><button class="toast-x" data-act="news-dismiss" aria-label="Dismiss">✕</button></div>
+</div>
 <input type="file" id="restore-file" accept=".json,application/json" hidden>
 <script src="app.js"></script>
 </body>

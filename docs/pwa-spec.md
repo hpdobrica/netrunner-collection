@@ -127,7 +127,7 @@ The format is unchanged from today, with one new `meta` block:
     - the set wizard (Add by set), used mostly during setup and when adding a new product
     - deck identity thumbnails
   - Images come from NetrunnerDB's image server. The service worker caches them as they're viewed (cache-first),
-    capped at about 600 images (around 50 MB), oldest removed first.
+    capped at about 600 images (around 30 MB), plus 300 large ones (around 60 MB), oldest removed first.
   - Offline, images that were never seen show the existing title placeholder.
 - **Set icons:**
   - NetrunnerDB's `netrunner.woff` and the cycle-to-symbol map (`icons.css`) are generated once by a small script

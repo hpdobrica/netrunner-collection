@@ -71,7 +71,8 @@ function loadDB(raw) {
     if (!pack || !okCode(c.code) || typeof c.title !== 'string') continue;
     // Side, faction and type are short lowercase codes; they show as names, or as they are if unknown.
     if (![c.side_code, c.faction_code, c.type_code].every(v => typeof v === 'string' && /^[a-z-]{1,40}$/.test(v))) continue;
-    const card = nums({ ...c, pack, key: norm(c.stripped_title || c.title) }, ['position', 'quantity', 'deck_limit', 'faction_cost']);
+    const card = nums({ ...c, pack, key: norm(c.stripped_title || c.title) }, ['position', 'quantity', 'deck_limit', 'faction_cost',
+      'agenda_points', 'advancement_cost']);
     DB.byCode.set(c.code, card);
     pack.cards.push(card);
     let t = DB.titles.get(card.key);
@@ -101,6 +102,9 @@ function loadDB(raw) {
 
 const imgUrl = (code, size = 'medium') => DB.tpl.replace('{code}', code).replace('/large/', `/${size}/`);
 
+// NetrunnerDB's 750 × 1050 px image. Most older cards have none.
+const imgLarge = code => imgUrl(code, 'xlarge').replace(/\.jpg$/, '.webp');
+
 const NRDB_API = 'https://netrunnerdb.com/api/2.0/public/';
 const NRDB_MAX_AGE = 7 * 24 * 3600e3;
 
@@ -122,6 +126,11 @@ async function fetchNrdb() {
   return raw;
 }
 
+async function refreshCards() {
+  loadDB(await fetchNrdb());
+  render();
+}
+
 const offlineMsg = msg => navigator.onLine === false ? 'You are offline. ' + msg : msg;
 
 /* ---------- storage (IndexedDB) ---------- */
@@ -136,11 +145,12 @@ const idb = {
       r.onsuccess = () => {
         // Let a newer version of the app upgrade the database instead of blocking it.
         r.result.onversionchange = () => { r.result.close(); this.conn = null; };
+        r.result.onclose = () => { this.conn = null; }; // the browser closed it; the next use opens it again
         resolve(r.result);
       };
       r.onerror = () => reject(r.error);
       r.onblocked = () => reject(new Error('Close the app\'s other tabs and reload.'));
-    });
+    }).catch(e => { this.conn = null; throw e; }); // so that Try again can work
   },
   async tx(store, mode, fn) {
     const db = await this.open();
@@ -149,11 +159,21 @@ const idb = {
       let out;
       fn(t.objectStore(store), v => { out = v; });
       t.oncomplete = () => resolve(out);
-      t.onerror = t.onabort = () => reject(t.error || new Error('Storage aborted'));
+      t.onerror = t.onabort = e => reject(e.target.error || new Error('Storage aborted'));
     });
   },
   get(store, key) { return this.tx(store, 'readonly', (os, done) => { os.get(key).onsuccess = e => done(e.target.result); }); },
   put(store, key, v) { return this.tx(store, 'readwrite', os => os.put(v, key)); },
+  // Stores v only if ok(what is stored now), in one step, so two tabs can't overwrite each other. Returns whether it did.
+  swap(store, key, ok, v) {
+    return this.tx(store, 'readwrite', (os, done) => {
+      os.get(key).onsuccess = e => {
+        const same = ok(e.target.result);
+        if (same) os.put(v, key);
+        done(same);
+      };
+    });
+  },
 };
 
 // Other open tabs reload the collection after this one saves, instead of later overwriting it with older data.
@@ -227,7 +247,7 @@ const isoDate = v => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Da
 function save(counts = true) {
   dirty = true;
   if (counts) counted = true;
-  setSaveStatus('Saving…');
+  saveStatus('collection', 'Saving…');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 400);
 }
@@ -256,16 +276,17 @@ async function writeState() {
     });
     if (!ok) {
       await reloadState();
+      saveStatus('collection', '');
       toast('The collection was changed in another tab, so this tab has reloaded it. Your last change here was not saved.');
       return;
     }
     base = now;
     channel?.postMessage({ type: 'state' });
-    setSaveStatus('Saved');
+    saveStatus('collection', 'Saved');
     backupNote();
   } catch (e) {
     dirty = true;
-    setSaveStatus('Not saved: ' + e.message, true);
+    saveStatus('collection', 'Not saved', 'Your last changes aren\'t saved.', e);
   }
 }
 
@@ -277,11 +298,23 @@ async function reloadState() {
   route();
 }
 
-function setSaveStatus(text, error) {
-  const el = $('#save-status');
-  el.textContent = text;
-  el.classList.toggle('error', !!error);
+// What couldn't be saved: the popup's text for the draft and the collection, until a save of it works.
+const unsaved = { draft: '', collection: '' };
+
+// part: 'collection' or 'draft'. state: 'Saving…', 'Saved', 'Not saved' (with a text for the popup and the error) or ''.
+// The state in the top bar is easy to miss, so a failed save also opens a popup. There is only one, the
+// draft's text first. It stays until the saves work or it's closed.
+function saveStatus(part, state, text, error) {
+  const el = $('#save-status'), box = $('#save-error');
+  if (state !== 'Saving…') unsaved[part] = error ? `${text} Keep the app open. (${error.message || error.name})` : '';
+  const left = unsaved.draft || unsaved.collection;
+  el.textContent = left && state !== 'Saving…' ? 'Not saved' : state;
+  el.classList.toggle('error', el.textContent === 'Not saved');
+  if (left) $('#save-error-text').textContent = left;
+  if (!left || error) box.hidden = !left;
 }
+
+const retryDraft = async () => { if (unsaved.draft) await (await import('./draft/view.js')).retrySave(); };
 
 // Phones kill hidden tabs without warning, so save as soon as the page is hidden. When it comes back,
 // pick up anything another tab saved meanwhile (a frozen tab can miss the broadcast).
@@ -292,7 +325,10 @@ document.addEventListener('visibilitychange', async () => {
   const stored = await idb.get('state', 'collection');
   if (!dirty && stored && stored.meta?.updated !== base) reloadState();
 });
-window.addEventListener('beforeunload', e => { if (dirty) { flush(); e.preventDefault(); } });
+window.addEventListener('beforeunload', e => {
+  if (dirty) flush();
+  if (dirty || unsaved.draft) e.preventDefault();
+});
 channel?.addEventListener('message', async e => {
   if (!S) return;
   // With a change still waiting to be saved, save it now: the save sees the other tab's version, reloads it and
@@ -530,7 +566,8 @@ function route() {
   // Setup is for the first run only; afterwards products are added on Add by set. Until it is finished or
   // skipped, every page leads to it, so a first visit through a link to another page still starts there.
   if (UI.view === 'welcome' && S.onboarded) { location.replace('#sets'); return; }
-  if (UI.view !== 'welcome' && !S.onboarded) { location.replace('#welcome'); return; }
+  // Draft works without setup: a draft can be made with an empty collection, by printing everything.
+  if (UI.view !== 'welcome' && UI.view !== 'draft' && !S.onboarded) { location.replace('#welcome'); return; }
   render();
 }
 
@@ -553,14 +590,68 @@ function render() {
   $('#menu-publisher').innerHTML = publisherSeg();
   renderPrintMenu();
   backupNote();
-  // Pages opened from another one light up its tab: a deck and Find under Decks, Add by set under Collection.
-  const parent = { deck: 'decks', find: 'decks', proxies: 'decks', print: 'decks', sets: 'collection' }[UI.view] || UI.view;
-  for (const a of $$('[data-nav]')) a.classList.toggle('on', a.dataset.nav === parent);
+  // Pages opened from another one light up its tab: a deck and Find under Decks, Add by set and setup under Cards.
+  const parent = { deck: 'decks', find: 'decks', proxies: 'decks', print: 'decks', sets: 'collection', welcome: 'collection' }[UI.view] || UI.view;
+  for (const a of $$('.tabs a')) {
+    const on = a.dataset.tab === parent;
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
   const app = $('#app');
   FIND.scored = null; // the collection or decks may have changed
-  const views = { welcome: viewWelcome, collection: viewCollection, sets: viewSets, decks: viewDecks, deck: viewDeck, stats: viewStats, find: viewFind, proxies: viewProxies, print: viewPrintDecks };
+  const views = { welcome: viewWelcome, collection: viewCollection, sets: viewSets, decks: viewDecks, deck: viewDeck, stats: viewStats, find: viewFind, proxies: viewProxies, print: viewPrintDecks, draft: viewDraft };
   (views[UI.view] || viewCollection)(app);
   renderModal();
+}
+
+// Where to fetch some printings from, in binder order: [{ icon, name, cards: [{ code, number, also }] }]. Like By set
+// on a deck's page, a card is under the printing you own (also: your other ones), or as given if you own none.
+function bySet(codes) {
+  const where = p => ({ icon: setIcon(p.pack.cycle_code), name: p.pack.name, number: p.position ?? '' });
+  const found = codes.filter(c => DB.byCode.has(c)).map(code => {
+    const c = DB.byCode.get(code), [p, ...more] = deckPrintings({ t: { printings: DB.titles.get(c.key).printings, newest: c } });
+    return { code, p, also: more.map(where) };
+  }).sort((a, b) => setCmp(setKey(a.p), setKey(b.p)));
+  const groups = [];
+  for (const { code, p, also } of found) {
+    if (groups.at(-1)?.pack !== p.pack) groups.push({ ...where(p), pack: p.pack, cards: [] });
+    groups.at(-1).cards.push({ code, number: where(p).number, also });
+  }
+  const unknown = codes.filter(c => !DB.byCode.has(c));
+  if (unknown.length) groups.push({ icon: setIcon(''), name: 'Set not known', cards: unknown.map(code => ({ code, number: '', also: [] })) });
+  return groups;
+}
+
+// Your copies of some cards, whatever the printing: code -> { free, queued, decks: [{ name, n }] }.
+function copiesOf(codes) {
+  const locks = computeLocks(), queued = queuedByTitle();
+  return new Map(codes.filter(c => DB.byCode.has(c)).map(code => {
+    const { key } = DB.byCode.get(code), decks = [];
+    let free = titleOwned(key);
+    for (const l of locks.get(key) || []) {
+      const n = Math.min(free, l.qty); // a built deck can list more copies than you own
+      if (n) decks.push({ name: deckName(l.deck), n });
+      free -= n;
+    }
+    return [code, { free, queued: queued.get(key) || 0, decks }];
+  }));
+}
+
+// The Draft page (static/draft/) is loaded when first opened. It is kept in IndexedDB on its own, apart from the
+// collection and its backups.
+async function viewDraft(app) {
+  // Already open when the app redraws because its data changed: openDraft then decides what needs redrawing.
+  if (!$('#draft')) app.innerHTML = '<div id="draft"><p class="loading">Loading…</p></div>';
+  const el = $('#draft');
+  try {
+    const { openDraft } = await import('./draft/view.js');
+    if (!el.isConnected) return;
+    await openDraft(el, { esc, imgUrl, imgLarge, bySet, copiesOf, toast, showText, store, printTools: draftPrintTools,
+      printings: () => DB.byCode.values(), refreshCards, isEmpty: () => !Object.keys(S.owned).length, load: k => idb.get('settings', k),
+      swap: (k, ok, v) => idb.swap('settings', k, ok, v), saveStatus: (...a) => saveStatus('draft', ...a) });
+  } catch (e) {
+    el.innerHTML = `<p class="error">Could not open the draft: ${esc(e.message)}</p><p><button class="primary" data-act="retry">Try again</button></p>`;
+  }
 }
 
 /* ---------- shared fragments ---------- */
@@ -653,7 +744,7 @@ function welcomeSummary() {
   const lists = W.decks.trim() ? ' Cards from the pasted lists are added too.' : '';
   if (!complete.length && !partial.length) return lists ? lists.trim() : 'Pick at least one product above, or skip.';
   return (`${complete.length ? `${plural(cards, 'card')} from ${plural(complete.length, 'complete product')} will be added.` : ''}${lists}` +
-    (partial.length ? ` ${complete.length || lists ? 'After that, the' : 'The'} cards of ${plural(partial.length, 'partial product')} open in the Collection list to set one by one.` : '')).trim();
+    (partial.length ? ` ${complete.length || lists ? 'After that, the' : 'The'} cards of ${plural(partial.length, 'partial product')} open in the Cards list to set one by one.` : '')).trim();
 }
 
 async function finishWelcome() {
@@ -938,10 +1029,10 @@ function viewSets(app) {
   const packs = visiblePacks().filter(p => !(UI.setsHideRotated && p.cycle?.rotated) && (!PACK_STATES[f] || packState(p) === f));
   app.innerHTML = `
   <div class="products">
-    <a href="#collection" class="back">← Collection</a>
+    <a href="#collection" class="back">← Cards</a>
     <h1>Add by set</h1>
     <p class="muted">Add or remove whole boxes of a product. To change single cards, tap a product's name: its cards open in the
-      Collection list.</p>
+      Cards list.</p>
     ${lockNote}
     <div class="toolbar">
       <span class="seg small">${[['all', 'All'], ['none', 'Not owned'], ['some', 'Incomplete'], ['complete', 'Complete']]
@@ -963,7 +1054,7 @@ function productRow(p) {
   const missing = have ? ` · <a href="javascript:" data-act="pack-missing" data-v="${p.code}">${need - have} missing</a>` : '';
   return `<div class="prod-row ${PACK_STATES[packState(p)][1]}" data-pack="${p.code}">
     <span class="sdot"></span>
-    <span class="prod-name"><a href="javascript:" data-act="pack-cards" data-v="${p.code}" title="Show its cards in the Collection list">${esc(p.name)}</a>
+    <span class="prod-name"><a href="javascript:" data-act="pack-cards" data-v="${p.code}" title="Show its cards in the Cards list">${esc(p.name)}</a>
       <small>${plural(p.cards.length, 'card')} · ${releaseYear(p)}</small></span>
     <span class="prod-state">${state}${missing}</span>
     <span class="stepper"><button data-act="pack-box" data-v="${p.code}" data-d="-1" aria-label="Remove a box" title="Remove one box's worth of every card">−</button><span class="n">${boxes}</span><button data-act="pack-box" data-v="${p.code}" data-d="1" aria-label="Add a box" title="Add one box's worth of every card">+</button></span>
@@ -1225,18 +1316,19 @@ const XLARGE = 'https://card-images.netrunnerdb.com/v2/xlarge/';
 // and Nebula have a back; Méliès U prints three fronts and three backs. Keyed by printing code.
 const EXTRA_FACES = { 26066: ['-0'], 26120: ['-0'], 35023: ['-0'], 35057: ['-0'], 36036: ['', '', '-0', '-1', '-2'] };
 // The PDF being made or last made: { key, items, ids, opts, file, got: Map(id → image), state, … }.
-// key: the deck's id for one deck's sheet, MULTI for the sheet of several decks.
+// key: the deck's id for one deck's sheet, MULTI for the sheet of several decks, '*draft/' and its id for a draft set.
 const PDF = { job: null, url: '' };
 const MULTI = '*decks';
 // The proxy sheet on screen, if any: its PDF job key.
-const pdfKey = () => UI.view === 'proxies' ? UI.arg : UI.view === 'print' ? MULTI : null;
+const pdfKey = () => UI.view === 'proxies' ? UI.arg : UI.view === 'print' ? MULTI : UI.view === 'draft' ? UI.draftPrint?.key : null;
 
 function proxyList(deck, mode) {
   const { rows } = planDeck(deck);
-  return rows.map(r => ({ t: r.t, n: mode === 'all' ? r.qty : mode === 'notfree' ? r.print + r.borrowN : r.print }))
-    .filter(x => x.n > 0)
-    .sort((a, b) => TYPES.indexOf(a.t.type) - TYPES.indexOf(b.t.type) || a.t.title.localeCompare(b.t.title));
+  return sortForPrint(rows.map(r => ({ t: r.t, n: mode === 'all' ? r.qty : mode === 'notfree' ? r.print + r.borrowN : r.print }))
+    .filter(x => x.n > 0));
 }
+// By type and then name.
+const sortForPrint = list => list.sort((a, b) => TYPES.indexOf(a.t.type) - TYPES.indexOf(b.t.type) || a.t.title.localeCompare(b.t.title));
 
 // A card's Null Signal Games printings, newest first; none if only Fantasy Flight Games published it.
 const nsgPrintings = t => t.printings.filter(p => p.pack.publisher === 'nsg').reverse();
@@ -1299,16 +1391,37 @@ function pdfStatus(key) {
   return '';
 }
 
+// The buttons for paper, cut marks and bleed.
+function pdfOptButtons(dis) {
+  const o = pdfOpts();
+  return Object.entries(PDF_OPTS).map(([k, [name, values]]) => `<span class="pdf-opt"><span class="muted">${name}</span><span class="seg small">${values.map(([v, l]) =>
+    `<button class="${o[k] === v ? 'on' : ''}" data-act="pdf-opt" data-k="${k}" data-v="${v}" ${dis}>${l}</button>`).join('')}</span></span>`).join('');
+}
+
+// For a draft set's print list: the HTML of the PDF's options, button and status, the options chosen as text, whether a PDF is being
+// made and how far it is, and whether it got stuck. list: [{ code, n }].
+function draftPrintTools({ id, title, list }) {
+  const key = '*draft/' + id, known = list.filter(x => DB.byCode.has(x.code));
+  const images = proxyImages(sortForPrint(known.map(x => ({ t: DB.titles.get(DB.byCode.get(x.code).key), n: x.n }))));
+  const job = PDF.job?.key === key ? PDF.job : null, busy = !!pdfBusy(job), label = pdfButton(key, images.length, Math.ceil(images.length / 9));
+  const chosen = Object.entries(pdfOpts()).map(([k, v]) => {
+    const [name, values] = PDF_OPTS[k], value = values.find(([x]) => x === v)[1];
+    return k === 'bleed' ? `${value === 'None' ? 'No' : value} bleed` : value === 'None' ? `No ${name.toLowerCase()}` : value;
+  }).join(' · ');
+  UI.draftPrint = { key, title, images };
+  return { busy, chosen, progress: label, stuck: ['missing', 'error'].includes(job?.state), options: pdfOptButtons(busy ? 'disabled' : ''),
+    button: `<button class="primary" id="pdf-btn" data-act="draft-pdf" ${images.length && !busy ? '' : 'disabled'}>${label}</button>`,
+    status: `<div id="pdf-status">${pdfStatus(key)}</div>` };
+}
+
 function viewProxies(app) {
   const deck = S.decks.find(d => d.id === UI.arg);
   if (!deck) { app.innerHTML = '<p class="empty">Deck not found. <a href="#decks">Back to decks</a></p>'; return; }
   const mode = proxyMode(deck), list = proxyList(deck, mode);
   const ffg = list.filter(x => !nsgPrinting(x.t)), ffgCopies = ffg.reduce((a, x) => a + x.n, 0);
   const images = proxyImages(list), n = list.reduce((a, x) => a + (nsgPrinting(x.t) ? x.n : 0), 0);
-  const pages = Math.ceil(images.length / 9), o = pdfOpts();
+  const pages = Math.ceil(images.length / 9);
   const busy = pdfBusy(PDF.job) && PDF.job.key === deck.id, dis = busy ? 'disabled' : '';
-  const seg = k => `<span class="seg small">${PDF_OPTS[k][1].map(([v, l]) =>
-    `<button class="${o[k] === v ? 'on' : ''}" data-act="pdf-opt" data-k="${k}" data-v="${v}" ${dis}>${l}</button>`).join('')}</span>`;
   const faces = images.length - n;
   // The PDF's cards in its order, a heading where each page starts; then, greyed out, the ones that can't be printed.
   const preview = images.map((x, i) => (i && i % 9 === 0 ? `<div class="proxy-break">Page ${i / 9 + 1}</div>` : '') +
@@ -1324,7 +1437,7 @@ function viewProxies(app) {
         Print it at 100% ("Actual size", not "Fit to page"), then cut along the marks. Only Null Signal Games cards are printed.</p>
       <p class="muted">${QUEUE_NOTE}</p>
       <div class="row"><span class="seg">${PROXY_MODES.map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="proxy-mode" data-v="${v}" ${dis}>${l}</button>`).join('')}</span></div>
-      <div class="pdf-opts">${Object.keys(PDF_OPTS).map(k => `<span class="pdf-opt"><span class="muted">${PDF_OPTS[k][0]}</span>${seg(k)}</span>`).join('')}</div>
+      <div class="pdf-opts">${pdfOptButtons(dis)}</div>
       <p class="muted small">Bleed leaves a gap between cards (narrow 3 mm, wide 6 mm); the cards shrink a little to make room.</p>
       <div class="row">
         <button class="primary" id="pdf-btn" data-act="proxy-pdf" ${n && !busy ? '' : 'disabled'}>${pdfButton(deck.id, n, pages)}</button>
@@ -1365,10 +1478,8 @@ function printSheet() {
 }
 
 function viewPrintDecks(app) {
-  const P = UI.print, { mode, decks, parts, images, slots, n, pages } = printSheet(), o = pdfOpts();
+  const P = UI.print, { mode, decks, parts, images, slots, n, pages } = printSheet();
   const busy = pdfBusy(PDF.job) && PDF.job.key === MULTI, dis = busy ? 'disabled' : '';
-  const seg = k => `<span class="seg small">${PDF_OPTS[k][1].map(([v, l]) =>
-    `<button class="${o[k] === v ? 'on' : ''}" data-act="pdf-opt" data-k="${k}" data-v="${v}" ${dis}>${l}</button>`).join('')}</span>`;
   const faces = images.length - n;
   const ffg = parts.flatMap(p => p.ffg.map(x => ({ ...x, deck: p.deck })));
   // Copies per deck in the current mode, for the picker.
@@ -1415,7 +1526,7 @@ function viewPrintDecks(app) {
           <button class="small" data-act="print-all" data-v="all" ${dis}>All</button><button class="small" data-act="print-all" data-v="none" ${dis}>None</button></div>
         ${picker || '<p class="empty">No decks yet.</p>'}
       </div>
-      <div class="pdf-opts">${Object.keys(PDF_OPTS).map(k => `<span class="pdf-opt"><span class="muted">${PDF_OPTS[k][0]}</span>${seg(k)}</span>`).join('')}
+      <div class="pdf-opts">${pdfOptButtons(dis)}
         <span class="pdf-opt"><span class="muted">Each deck</span><span class="seg small">${[['0', 'Runs on'], ['1', 'New page']].map(([v, l]) =>
           `<button class="${P.split === (v === '1') ? 'on' : ''}" data-act="print-split" data-v="${v}" ${dis}>${l}</button>`).join('')}</span></span></div>
       <p class="muted small">Bleed leaves a gap between cards (narrow 3 mm, wide 6 mm); the cards shrink a little to make room.
@@ -1433,10 +1544,9 @@ function viewPrintDecks(app) {
   </div>`;
 }
 
-// Shows progress in the button without redrawing the page (and the preview images with it).
+// Shows progress in the button (and a draft's button for the print list) without redrawing the page (and the preview images with it).
 function pdfProgress(job) {
-  const btn = $('#pdf-btn');
-  if (PDF.job === job && btn && pdfKey() === job.key) btn.textContent = pdfButton(job.key);
+  if (PDF.job === job && pdfKey() === job.key) for (const el of $$('#pdf-btn, .pdf-progress')) el.textContent = pdfButton(job.key);
 }
 
 let jspdfLoad = null;
@@ -2273,6 +2383,8 @@ const act = {
   'modal-close-nav': () => { UI.modal = null; renderModal(); },
   // On "Could not start", whether it failed before or after the collection loaded.
   'retry': () => location.reload(),
+  'save-retry': () => { if (dirty) flush(); retryDraft(); },
+  'save-dismiss': () => { $('#save-error').hidden = true; },
   'modal-show': el => { UI.modalCode = el.dataset.code; renderModal(); },
   'sort': el => {
     const f = UI.filters, v = el.dataset.v;
@@ -2479,6 +2591,10 @@ const act = {
     startPdf(MULTI, images, decks.length === 1 ? deckName(decks[0]) : decks.map(deckName).join(', '),
       decks.length === 1 ? `${safeFileName(decks[0].name) || 'Deck'} cards.pdf` : `Cards for ${decks.length} decks.pdf`, decks.map(d => d.id));
   },
+  'draft-pdf': () => {
+    const { key, title, images } = UI.draftPrint;
+    startPdf(key, images, title, `${safeFileName(title)} cards.pdf`, []);
+  },
   'pdf-retry': () => { if (PDF.job?.state === 'missing') loadImages(PDF.job); },
   'pdf-without': () => {
     const job = PDF.job;
@@ -2493,8 +2609,7 @@ const act = {
     $('.menu').open = false;
     toast('Fetching card data from NetrunnerDB…');
     try {
-      loadDB(await fetchNrdb());
-      render();
+      await refreshCards();
       toast(`Card data updated: ${DB.byCode.size} printings.`);
     } catch (e) { alert(e.message); }
   },
@@ -2520,7 +2635,7 @@ const act = {
   'news-dismiss': () => { $('#news').hidden = true; },
   'update-reload': async () => {
     // Save first: the reload must not lose a change still waiting for its debounced save.
-    await flush();
+    await Promise.all([flush(), retryDraft()]);
     const w = PWA.waiting;
     if (!w || w.state === 'activated') return location.reload(); // another tab already switched
     PWA.reloading = true;
@@ -2890,7 +3005,7 @@ async function registerWorker() {
     // Without a controller this is the first install, not an update.
     if (!w || !navigator.serviceWorker.controller) return;
     PWA.waiting = w;
-    $('#news').hidden = true; // the two toasts share a spot; Reload brings this one back with more in it
+    $('#news').hidden = true; // one of the two at a time; Reload brings this one back with more in it
     $('#update').hidden = false;
   };
   offer(reg.waiting);
@@ -2937,13 +3052,12 @@ window.addEventListener('appinstalled', () => checkStorage());
     if (UI.filters.show === 'short') { UI.filters.show = 'all'; saveFilters(); }
     S = migrate(await idb.get('state', 'collection'));
     base = S.meta.updated ?? null;
-    setSaveStatus('');
     route();
     registerWorker().catch(e => console.warn('Service worker not registered:', e));
     checkStorage().catch(() => {});
     loadNews().catch(e => console.warn('Changelog not loaded:', e));
     if (cached && navigator.onLine !== false && !(Date.now() - Date.parse(raw.fetched) < NRDB_MAX_AGE)) {
-      fetchNrdb().then(r => { loadDB(r); render(); toast('Card data updated from NetrunnerDB.'); })
+      refreshCards().then(() => toast('Card data updated from NetrunnerDB.'))
         .catch(e => console.warn('Background card data refresh failed:', e));
     }
   } catch (e) {

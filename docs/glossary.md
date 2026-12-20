@@ -1,0 +1,74 @@
+# Glossary
+
+One word per thing, in the app's text, the code, the docs and commit messages. Before naming something new, check here, and
+add it. If a word already has a meaning here, pick another one.
+
+## The app
+
+| Term | Means | Not |
+|---|---|---|
+| **Tabs** | Cards, Decks, Stats and Draft: at the bottom of small screens, in the top bar on wide ones | modes |
+| **Top bar** | The bar at the top of every page, with the print queue, the lock and the options menu | header |
+| **Options menu** | The ⋯ menu in the top bar | |
+| **Dialog** | A box over the page that you open and close yourself, such as a card's details or the print list | popup, modal |
+| **Popup** | A message over the page that stays until it's used, closed or solved, such as the one for a failed save | |
+
+## Cards and products
+
+| Term | Means | Not |
+|---|---|---|
+| **Card** | A title, whatever its printings: Hedge Fund | |
+| **Printing** | One card in one set, with its own code and number | version |
+| **Set** | Cards released together as one product, such as System Gateway. On its own, the word always means this, never a draft set | |
+| **Product** | A set as something you buy and own boxes of, on *Add by set* and in setup | |
+| **Cycle** | Sets that belong together and share a symbol, such as Borealis | |
+| **Publisher** | Null Signal (which includes NISEI) or FFG | |
+
+In the code, `pack` (`DB.packs`, `pack_code`) is NetrunnerDB's word for a set. In `static/draft/`, a pack is always a draft
+pack.
+
+## Collection
+
+| Term | Means | Not |
+|---|---|---|
+| **Collection** | Everything you own | |
+| **Cards** | The page that lists your collection | Collection list |
+| **Owned** | Copies you have, including those in built decks | |
+| **Built deck** | A deck marked as built: its cards are physically in it | |
+| **Free** | Owned copies that aren't in a built deck | available |
+| **Print queue** | Cards in a PDF but not yet marked printed. Not owned yet | |
+
+## Draft
+
+| Term | Means | Not |
+|---|---|---|
+| **Draft** | Players picking cards, from the first pick to the last | |
+| **Draft set** | All the packs or grids made for one draft. Always both words | set, cube |
+| **Pack** | Cards that are opened together and passed around | booster |
+| **Grid** | 9 cards laid out 3×3, to pick rows and columns from | |
+| **Normal packs**, **grid draft** | The two draft types | |
+| **Round**, **seat** | Which pack a player opens, and which player opens it | |
+| **Pool** | The cards one player has picked | |
+| **Print list** | The cards of a draft set to print, with checkboxes for what to include. Not the print queue, which holds cards already in a PDF | |
+| **Planned print list** | The cards that make packs possible when a collection falls short, worked out before the packs are made. The print list comes from the packs themselves | |
+| **Pull list** | The cards of a draft set, or the ones both players drafted, in the order to take them out of the collection | |
+| **Pack label** | The short name of a pack in a draft set: C1 for Corp, A1 for agendas, R1 for Runner | |
+| **Seed** | The text the random choices start from, such as `2af3d47k` | draft set number |
+| **Draft settings** | The rules for making a draft set. `config` in the code | |
+| **Card file** | `static/draft/cards.json`: our reviewed facts about each card, such as its roles and copy limit | |
+| **Slot** | A place in a pack for one type of card | |
+| **Flex slot** | A slot that takes any of several card types | |
+| **Role** | What a card does in a deck, such as economy or killer | tag |
+| **Staple** | A basic economy card that every draft set has a fixed number of | |
+| **Staple fallback** | The option to use staples further down the list when you don't have enough of the top ones | |
+| **Power card** | A very strong card. At most one per pack | bomb |
+| **Playable card** | Any other reviewed card | |
+| **Heavy agenda** | An agenda that needs 5 or more advancements | |
+| **Ignore collection limits** | The option to make packs from any card with a limit above 0, whatever you own | ideal packs |
+| **Quick check**, **longer check** | The two checks that run when you save draft settings | trial run |
+| **Copy limit** | How many copies of a card a draft set may hold at a 6-player table | |
+
+## Not consistent yet
+
+- The set filter on *Cards* ("Any set") lists cycles, while *Add by set* and *Set completion* list sets.
+- The Python generator says "set" for a draft set and "tags" for roles.
