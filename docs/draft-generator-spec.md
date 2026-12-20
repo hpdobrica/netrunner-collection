@@ -400,10 +400,11 @@ the packs, and the number of cards changes as you tick them. One button makes th
 | Free cards too, to print everything | Off |
 | Already in the print queue | Off |
 
-- Each copy the draft set needs is in one group. Free copies are used first, then copies in built decks. Copies that are missing
-  after that are in the print queue or not owned.
+- Each copy the draft set needs is in one group. Free copies are used first, then copies in the print queue, then copies in built
+  decks. The rest is not owned. The Decks page uses the same order: otherwise a reprint that's already in the queue would be listed
+  again as "In built decks".
 - The print list and the pull list follow the collection as it is now. For a copy that has to come from a built deck, the pull
-  list names the deck. Once reprinted copies are marked printed, they're free, so the deck stays whole.
+  list names the deck, and a copy that's in the print queue is marked as such. Once reprinted copies are marked printed, they're free, so the deck stays whole.
 - A grid draft can start before anything is printed, because the picking happens on the device.
 - **After a grid draft, the finished screen has the print list too**, so you can print what you drafted and play with real cards.
   There you choose between only the cards both players drafted, which it starts with, and the whole draft set. The checkboxes are

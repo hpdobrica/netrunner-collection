@@ -43,6 +43,7 @@ const outside = (n, lo, hi) => n < lo ? lo - n : n > hi ? n - hi : 0;
 /**
  * Adds NetrunnerDB's facts to the cards of the card file. file: cards.json. printings: NetrunnerDB's cards.
  * -> { cards, unknown }: the cards for makeDraftSet, in the same order, and the ones NetrunnerDB's data doesn't have.
+ * printing: the code to look a card up by in that data. It only differs from code if the card was found by its title.
  */
 export function withFacts(file, printings) {
   const byCode = new Map(), byTitle = new Map(), cards = [], unknown = [];
@@ -50,7 +51,7 @@ export function withFacts(file, printings) {
   for (const c of file) {
     const p = byCode.get(c.code) || byTitle.get(c.title);
     if (!p) { unknown.push(c); continue; }
-    cards.push({ ...c, side: p.side_code, faction: p.faction_code, points: p.agenda_points ?? 0,
+    cards.push({ ...c, printing: p.code, side: p.side_code, faction: p.faction_code, points: p.agenda_points ?? 0,
       advancements: p.advancement_cost ?? X_ADVANCEMENTS });
   }
   return { cards, unknown };
@@ -101,6 +102,33 @@ export function makeDraftSet(input) {
 export function fallbackPrints(input) {
   const prints = planPrints(tableFor(input, true), input.owned, PLAN_TRIES);
   return prints && sum(prints.values());
+}
+
+/**
+ * How many cards you'd have to print at least, without making packs: { missing, total }. input: as for makeDraftSet, without a
+ * seed and randomFrom. It leaves out the rules that depend on the exact mix, such as faction balance.
+ */
+export function countMissing(input) {
+  const t = tableFor(input, input.request.fallback), staplesShort = missingStaples(t, input.owned), have = add(input.owned, staplesShort);
+  let missing = sum(staplesShort.values()), total = 0;
+  for (const part of t.parts) {
+    total += part.size * part.count;
+    const { fixed, loose } = supply(t, part, have, part.kind === 'agenda' ? new Map() : staplesFor(t, part.side, have), false);
+    const copies = [...fixed, ...loose], left = new Map([...part.slots].map(([sl, k]) => [sl, k - copies.filter(c => c.type === sl).length]));
+    // What a type has too much of can fill the flex slots.
+    const spare = sum(part.flexTypes.map(sl => Math.max(0, -left.get(sl))));
+    const types = sum([...left].map(([sl, k]) => Math.max(0, sl === 'flex' ? k - spare : k)));
+
+    const roles = [...part.limits].filter(([tag]) => !['points', 'heavy', 'power', ...part.slots.keys()].includes(tag))
+      .map(([role, [lo]]) => ({ role, short: lo - copies.filter(c => c.tags.includes(role)).length })).filter(r => r.short > 0);
+    // Shortages of two roles only add up if no card has both, such as a barrier and an economy card.
+    const together = (a, b) => t.cards.some(c => c.limit && c.side === part.side && c.roles.includes(a) && c.roles.includes(b));
+    const most = (from, used) => Math.max(0, ...from.map((r, i) => used.some(u => together(u, r.role)) ? 0
+      : r.short + most(from.slice(i + 1), [...used, r.role])));
+    // One card can fill both a type and a role.
+    missing += Math.max(types, most(roles, []));
+  }
+  return { missing, total };
 }
 
 const printList = ({ cards }, prints) => cards.filter(c => prints.get(c.code) > 0).map(c => ({ code: c.code, n: prints.get(c.code) }));

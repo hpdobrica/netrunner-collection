@@ -1,9 +1,10 @@
 // Tests for static/draft/. The ones for rules.js, set.js and save.js are here, those for making draft sets in generator.js and
-// python.js. They run in a browser, so no Node is needed: see README, "Tests".
+// python.js, and those for the print list and pull list in lists.js. They run in a browser, so no Node is needed: see README, "Tests".
 import { createDraft, applyPick, currentTurn, isDone, firstOf, poolOf, lineSlots, packSlots, LINES } from '../../static/draft/rules.js';
 import { readSet, statsFor, cardList, byType } from '../../static/draft/set.js';
 import { createSaver } from '../../static/draft/save.js';
 import generatorTests from './generator.js';
+import listTests from './lists.js';
 import pythonTests from './python.js';
 
 const tests = [], test = (name, fn) => tests.push([name, fn]);
@@ -295,6 +296,7 @@ test('a pick made while Try again finds another tab\'s version is dropped, not s
 });
 
 generatorTests(test, eq);
+listTests(test, eq);
 await pythonTests(test);
 
 let failed = 0;
