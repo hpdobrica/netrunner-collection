@@ -1,6 +1,6 @@
 # Spec: Make draft packs in the app
 
-Status: steps 1 to 3 are built and tested on a phone. Next is the playtest, then the release. Steps 4 and 5 are planned · 2026-12-20
+Status: steps 1 to 3 are done, for the release of 2026-12-20. Steps 4 and 5 are planned · 2026-12-20
 
 ## Goal
 
