@@ -244,7 +244,7 @@ last draft set; saving several is a later improvement. Now in the plan under "Ma
 
 **Fix.** Skip the card, with a warning.
 
-**Status:** done. The app refreshes the card data after an app update. A card that's still unknown is left out, with a note and a
+**Status:** done, and **changed by item 31**: the refresh only happens when a card is missing. The app refreshes the card data after an app update. A card that's still unknown is left out, with a note and a
 **Refresh card data** button, instead of the error `CONFIG_PLAN.md` had. A development test checks the card file against
 NetrunnerDB. Now in the plan under "The card file" and "Testing".
 
@@ -314,7 +314,7 @@ After the 19 items, the whole plan was read once more. Settled then:
 
 ## Second review
 
-**In progress: items 26–38 are open.**
+**All items are settled.**
 
 A second full review on 2026-12-20 found 19 more points. "Before step" is the step of the plan that needs the answer.
 
@@ -326,19 +326,19 @@ A second full review on 2026-12-20 found 19 more points. "Before step" is the st
 | 23 | How a draft set is stored, and what a second tab does | 3 | done |
 | 24 | Random numbers need an exact recipe | 2 | done |
 | 25 | Planning prints: wrong System Gateway example, and whether **Look for a shorter list** is needed | 3 | done |
-| 26 | JavaScript reorders objects that have card codes as keys | 2 | open |
-| 27 | The comparison tests need fixed card data and owned copies | 2 | open |
-| 28 | Step 2 renames `readSet()`, which step 3 removes | 2 | open |
-| 29 | Features missing from the list of step 3 | 3 | open |
-| 30 | Where **Add your cards** leads | 3 | open |
-| 31 | Refresh card data only when the card file has an unknown card | 3 | open |
-| 32 | When the form and the draft set screen redraw, without losing typed text | 3 | open |
-| 33 | Which choices are remembered | 3 | open |
-| 34 | The check on Save can't report each draft type separately, because it stops at the first failure | 4 | open |
-| 35 | Five cards have an `anrsealed` count of 0, so they should start at 1 | 4 | open |
-| 36 | Print tie-breaks also use the copy limit, not only `stimhack` | 2 | open |
-| 37 | Old editor ideas dropped without saying so | 5 | open |
-| 38 | Very large PDFs may fail on a phone (not tested) | 3 | open |
+| 26 | JavaScript reorders objects that have card codes as keys | 2 | done |
+| 27 | The comparison tests need fixed card data and owned copies | 2 | done |
+| 28 | Step 2 renames `readSet()`, which step 3 removes | 2 | done |
+| 29 | Features missing from the list of step 3 | 3 | done |
+| 30 | Where **Add your cards** leads | 3 | done |
+| 31 | Refresh card data only when the card file has an unknown card | 3 | done |
+| 32 | When the form and the draft set screen redraw, without losing typed text | 3 | done |
+| 33 | Which choices are remembered | 3 | done |
+| 34 | The check on Save can't report each draft type separately, because it stops at the first failure | 4 | done |
+| 35 | Five cards have an `anrsealed` count of 0, so they should start at 1 | 4 | done |
+| 36 | Print tie-breaks also use the copy limit, not only `stimhack` | 2 | done |
+| 37 | Old editor ideas dropped without saying so | 5 | done |
+| 38 | Very large PDFs may fail on a phone (not tested) | 3 | done |
 
 **20. Print list after the draft.** Done. The finished screen has it too, for only the drafted cards or the whole draft set. Now in
 the plan under "Making a draft set".
@@ -365,46 +365,39 @@ Done. Planning continues by itself until a try works, up to 16, so the button is
 last resort. The staple fallback tip is left out if only its own planning fails. How long 16 tries take wasn't measured. Now in the
 plan under "Making a draft set" and "Testing".
 
-### Open items
+**26. Card order in JavaScript.** Done. `Map` or lists wherever order matters, and the same order as Python until the comparison is
+dropped. After that, only the fixed order of the card file stays. Now in the plan under "Testing".
 
-The fixes below are suggestions, not decisions.
+**27. Fixed data for the comparison tests.** Done. The card file and the owned copies are saved with the expected packs. The card facts
+from NetrunnerDB aren't, because the comparison is only needed for a short time. Now in the plan under "Testing".
 
-**26. Card order in JavaScript.** Objects with card codes as keys are ordered by number, not in the order they were filled, which
-would change the packs. *Suggested:* use `Map` or lists wherever order matters. Where Python sorts titles, use the card file's order.
-Slot names are still sorted by name before dealing.
+**28. Rename in step 2.** Done. Step 2 renames nothing. Step 3 deletes `readSet()` and the example file, and renames the rest of
+`set.js` to `pools.js`. This replaces the renames from item 19. Now in the plan under "Steps".
 
-**27. Fixed data for the comparison tests.** The expected packs depend on card facts and owned copies, which change over time.
-*Suggested:* put both in the test file, from the sample collections only.
+**29. Features missing from step 3.** Done. All added, and step 3 is a list now. Now in the plan under "Steps".
 
-**28. Rename in step 2.** Step 2 renames `readSet()` to `readDraftSet()`, and step 3 removes loading draft files. The tests need
-another way to get their cards then, and the stats in `set.js` stay. *Suggested:* decide what is renamed, kept and removed.
+**30. Add your cards.** Done. The button links to setup, and the app already sends that on to *Add by set* once setup is done or
+skipped. Now in the plan under "Making a draft set".
 
-**29. Missing from step 3's list:** the long list when planning fails, progress and cancelling, the note about left-out cards, the
-staple fallback tip, and **Add your cards**. *Suggested:* add them.
+**31. Refreshing card data.** Done. Only when the card file has a card the device doesn't know, checked when Draft opens. This replaces
+the refresh after every app update from item 15. Now in the plan under "The card file".
 
-**30. Where Add your cards leads.** Once setup is done, `#welcome` redirects to the collection, so the button can't always open setup.
-Marking prints as printed also counts as having done setup, so setup is never offered after that. *Suggested:* open setup before
-it's done, and adding by set after.
+**32. Redrawing.** Done. Only the parts that changed are drawn again, so typed text stays. Now in the plan under "Making a draft set".
 
-**31. Refreshing card data.** The plan refreshes after every app update, but the page doesn't know the app's `VERSION`. *Suggested:*
-refresh only when the card file has a card the device doesn't know.
+**33. Remembered choices.** Done. The draft type, players, *Use cards in built decks* and where you play. Player names only stay with
+their draft set. Now in the plan under "Making a draft set".
 
-**32. Redrawing.** The form and the draft set screen depend on the collection, the print queue and the PDF progress. *Suggested:* say
-when they redraw, without losing typed text.
+**34. Check on Save per draft type.** Done. Checkboxes choose which draft types and numbers of players are checked, and grids and
+normal packs are checked separately. Now in the plan under "Checking settings".
 
-**33. Remembered choices.** Only the draft type, the players and where you play are said to be remembered. *Suggested:* decide for
-the others, and which value applies to *Use cards in built decks* while it's hidden.
+**35. Cards with an `anrsealed` count of 0.** Done, by dropping the rule that a card starts at its `anrsealed` count. The plus button
+always adds 1. The count stays in the card file for our own review, and the app doesn't show it. Now in the plan under "Copy limits".
 
-**34. Check on Save per draft type.** The check stops at the first size that fails, so it can't say "works for normal packs, not for
-grids", as the plan promises. *Suggested:* check each type separately, and skip a type that counting already ruled out.
+**36. Which cards to print.** Done. The plan has Python's formula, which also prefers cards with a higher limit. From step 4 it uses
+the user's own limits. Now in the plan under "Making a draft set".
 
-**35. Cards with an `anrsealed` count of 0:** Storgotic Resonator, Direct Access, Jeitinho, The Nihilist and Whistleblower. Turned on,
-they would start at 0. *Suggested:* start at 1 if the count is 0 or missing.
+**37. Old editor ideas.** Done. **Check now** is added to step 4. "Works at some sizes" is covered by item 34. The pack builder,
+sliders, live odds, dragging to reorder, and opening the settings to everyone are listed under "Possible later improvements".
 
-**36. Ties when choosing prints.** The plan says `stimhack` breaks them, but Python also uses the copy limit. *Suggested:* correct the
-plan.
-
-**37. Dropped without saying so:** the editor ideas (pack builder, sliders, live odds, dragging to reorder), opening the settings to
-everyone later, "Check now", and "works at some sizes". *Suggested:* decide for each, and list them.
-
-**38. Very large PDFs.** 1,200 cards are about 134 pages, which may be too much for a phone. Not tested. *Suggested:* try it in step 3.
+**38. Very large PDFs.** Done. The largest one is tried on a phone in step 3, before the release. It's split into parts only if that
+fails. Now in the plan under "Steps" and "Risks".

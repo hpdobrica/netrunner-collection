@@ -58,6 +58,6 @@ pack.
 ## Not consistent yet
 
 - The set filter on *Cards* ("Any set") lists cycles, while *Add by set* and *Set completion* list sets.
-- `static/draft/set.js`, `readSet()` and `tests/draft/grid-set.json` are about draft sets. They are renamed in step 2 of the
-  [draft generator plan](draft-generator-spec.md).
+- `static/draft/set.js`, `readSet()` and `tests/draft/grid-set.json` are about draft sets. Step 3 of the
+  [draft generator plan](draft-generator-spec.md) removes or renames them.
 - The Python generator says "set" for a draft set and "tags" for roles.
