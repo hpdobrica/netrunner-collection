@@ -4,6 +4,8 @@ import { whatsShort, whyImpossible } from '../../static/draft/count.js';
 import { SLOTS } from '../../static/draft/pools.js';
 import { configFrom, mixOf, mixProblems, sameMix, withLimit, withMix, withoutLimits, withSlots, withStarter } from '../../static/draft/settings.js';
 import { check, checkerCards } from './check.js';
+import { formScreen } from '../../static/draft/form.js';
+import { starterDialog } from '../../static/draft/starter.js';
 import { cards, file, packOf, printings, run, sample, withPack } from './data.js';
 
 const enoughCards = input => !whatsShort(input).length;
@@ -32,6 +34,47 @@ export default function settingsTests(test, eq) {
     // Only changes are stored.
     eq([withStarter(undefined, [casts]), withStarter({ version: 1, starter_pack: [casts] }, [...DEFAULTS.starter_pack].reverse()), withStarter({ version: 1, x: 1, starter_pack: [casts] }, DEFAULTS.starter_pack)],
       [{ version: 1, starter_pack: [casts] }, null, { version: 1, x: 1 }]);
+  });
+  test('starter pack editor: − and + never move the focus to the search, which opens the keyboard on a phone', () => {
+    const one = cards.find(c => c.deckLimit === 1 && !c.ffg);
+    let list = [...DEFAULTS.starter_pack, { code: one.code, title: one.title, copies: 1 }], taps = 0;
+    const byCode = Object.fromEntries(cards.map(c => [c.code, { type: 'x' }]));
+    const { dialog, open } = starterDialog({ esc: s => s, searchKey: s => s.toLowerCase() }, () => ({ facts: cards, cards: byCode }), { starter: () => list, change: l => { list = l; } });
+    document.body.append(dialog);
+    try {
+      open(null);
+      for (const { code } of DEFAULTS.starter_pack) for (const what of ['more', 'fewer', 'fewer', 'more', 'more']) {
+        const b = dialog.querySelector(`[data-do="sp-${what}"][data-code="${code}"]`);
+        if (b.disabled) continue;
+        b.focus(); b.click(); taps++;
+        const at = document.activeElement;
+        eq([at.tagName, at.dataset.code], ['BUTTON', code], `${what}, ${list.find(s => s.code === code).copies} copies`);
+      }
+      dialog.querySelector(`[data-do="sp-remove"][data-code="${one.code}"]`).click();
+      eq(document.activeElement.className, 'close', 'after removing a card');
+    } finally { dialog.remove(); }
+    return `${taps} taps`;
+  });
+  test('the form: Customize your draft is closed at first, and says what was changed', () => {
+    let choices = {};
+    const ctx = { esc: s => s, searchKey: s => s, isEmpty: () => true, draftConfig: () => null, saveDraftConfig() {}, store: { get: () => choices, set: (_, v) => { choices = v; } } };
+    const byCode = Object.fromEntries(cards.map(c => [c.code, { title: c.title, type: 'x' }]));
+    const { node, update } = formScreen(ctx, () => ({ cards: byCode, facts: cards, unknown: [], copies: [] }), { newer: false, onMade() {}, changed() {} });
+    document.body.append(node); // a checkbox tells about clicks only on the page
+    try {
+      update();
+      const box = node.querySelector('details'), text = () => node.querySelector('[data-part="changed"]').textContent;
+      eq([box.open, text()], [false, 'Starter packs, card choices and more.']);
+      // Everything but the draft type and players is inside, and the button isn't.
+      eq([...node.querySelectorAll('input[name]')].filter(i => !box.contains(i)).map(i => i.name), ['type', 'type']);
+      eq(box.contains(node.querySelector('[data-do="make"]')), false);
+      node.querySelector('[name="singleton"]').click();
+      node.querySelector('[name="slots"]').click();
+      eq(text(), 'You changed: Slots, Singleton.');
+      node.querySelector('[name="singleton"]').click();
+      node.querySelector('[name="slots"]').click();
+      eq(text(), 'Starter packs, card choices and more.');
+    } finally { node.remove(); }
   });
   test('full sets that leave too few cards for the packs are noticed by counting', () => {
     const econ = cards.filter(c => c.side === 'corp' && c.slot !== 'agenda' && c.limit && c.roles.includes('econ')), most = {};
@@ -88,7 +131,7 @@ export default function settingsTests(test, eq) {
     eq(why(c => !(c.side === 'corp' && c.roles.includes('econ'))), reason('Corp economy cards'));
     eq(why(c => c.faction !== 'nbn' || c.slot === 'agenda'), reason('NBN cards'));
     eq(why(c => c.faction !== 'nbn' || c.slot === 'agenda', { type: 'grid', slots: false }), '', 'without slots, factions don\'t matter');
-    eq(why(() => true, { type: 'normal', players: 4, singleton: true }).startsWith('One copy of each card only works for up to 3 players'), true);
+    eq(why(() => true, { type: 'normal', players: 4, singleton: true }).startsWith('Singleton only works for up to 3 players'), true);
   });
   test('stored copy limits: only what can be used counts, and only changes are stored', () => {
     const read = changed_limits => { const { config, problems } = configFrom({ version: 1, copies: { changed_limits } }, cards); return [config.copies.changed_limits.map(c => [c.title, c.limit]), problems.length]; };

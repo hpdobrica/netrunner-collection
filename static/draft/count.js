@@ -104,6 +104,6 @@ export function whyImpossible({ config, cards, request }) {
   if (!request.singleton) return `There aren't enough ${what} for this draft set.`;
   let most = request.type === 'normal' ? request.players - 1 : 0;
   while (most >= MIN_PLAYERS && !enough({ players: most })) most--;
-  return most >= MIN_PLAYERS ? `One copy of each card only works for up to ${most} players: there aren't enough different cards for ${request.players}.`
-    : 'There aren\'t enough different cards for a draft set with one copy of each.';
+  return most >= MIN_PLAYERS ? `Singleton only works for up to ${most} players: there aren't enough different cards for ${request.players}.`
+    : 'There aren\'t enough different cards for a singleton draft set.';
 }

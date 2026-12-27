@@ -1,5 +1,6 @@
 // The form for a new draft set, and making it in the background. What you typed and chose stays until a draft set is made.
 import { MAX, MIN, remember, remembered } from './choices.js';
+import { DEFAULTS } from './config.js';
 import { countMissing, usable, whyImpossible } from './count.js';
 import { fullSets, starterPack } from './generate.js';
 import { starterText } from './lists.js';
@@ -7,7 +8,7 @@ import { newRecord } from './save.js';
 import { build, GEAR, plural, setHtml } from './page.js';
 import { configFrom, withStarter } from './settings.js';
 import { slotsWarning } from './slots.js';
-import { starterDialog } from './starter.js';
+import { samePack, starterDialog } from './starter.js';
 
 const SEED_LENGTH = 40;
 const MOSTLY_MISSING = 0.75; // from this share of the draft set, Use cards I don't own starts ticked
@@ -39,7 +40,7 @@ function runJob(job, input) {
   return { result, cancel };
 }
 
-// What is on the form. ignore: Use cards I don't own, or null as long as the app chooses it.
+// What is on the form. ignore: Use cards I don't own, or null as long as the app chooses it. open: whether Customize your draft is.
 let form = null;
 let making = null; // the running job, while a draft set is being made
 let failed = '';   // why the last one wasn't made: 'none' (no packs found), or an error
@@ -55,7 +56,7 @@ export function cancel() {
  * stored. onMade(record): a draft set was made. changed(): draw the changes. -> { node, update }
  */
 export function formScreen(ctx, data, { newer, onMade, changed }) {
-  form ||= { ...remembered(ctx), seed: '', ignore: null };
+  form ||= { ...remembered(ctx), seed: '', ignore: null, open: false };
   const f = form, { esc } = ctx;
   const option = (name, title, text) => `<label class="dr-choice" data-part="${name}"><input type="checkbox" name="${name}" ${f[name] ? 'checked' : ''}>
     <span><b>${title}</b><small>${text}</small></span></label>`;
@@ -80,19 +81,20 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
       <p class="dr-missing" role="status" data-part="missing"></p>
       <p data-part="empty">Your collection is empty. <a href="#welcome">Add your cards</a></p>
       <div data-part="unknown"></div>
-      <h2>Options</h2>
-      ${withGear(option('starter', 'Starter packs', '<span data-part="starter-text"></span>'), 'edit-starter', 'Edit the starter pack')}
       <div data-part="config"></div>
+      <details class="dr-options" ${f.open ? 'open' : ''}><summary><span><b>Customize your draft</b><small data-part="changed"></small></span></summary>
+      ${withGear(option('starter', 'Starter packs', '<span data-part="starter-text"></span>'), 'edit-starter', 'Edit the starter pack')}
       ${withGear(option('slots', 'Slots', 'Every pack has a fixed mix of card types, with enough ICE, breakers and economy. If this is off, Corp and Runner packs are random cards. Agenda packs stay the same. <span data-part="slots-text"></span>'),
         'edit-slots', 'Edit the slots')}
       ${withGear(option('limits', 'Selected cards only', 'Uses the cards that suit a draft best: some are left out, and others have fewer copies. You can change them with the gear. If this is off, any available card can be in the packs, with every copy you own. <span data-part="limits-text"></span>'),
         'edit-limits', 'Edit the selected cards')}
-      ${option('singleton', 'One copy of each card', 'Also called singleton. No card is in the packs more than once.')}
+      ${option('singleton', 'Singleton', 'The packs have at most 1 copy of each card. With <i>Selected cards only</i> on, only the selected cards are used. With it off, any available card can be.')}
       <div data-part="warning" role="status"></div>
       ${option('ignore', 'Use cards I don\'t own', 'Use any card, whatever you own. You get more variety, and a list of what to print. If this is off, you only print what your collection is short of.')}
       ${option('useDecks', 'Use cards in built decks', 'If this is off, only free cards are used, so your built decks stay together.')}
       <label class="dr-seed"><b>Seed</b><small>The same seed gives the same packs, as long as your collection and the app stay the same.</small>
         <input type="text" name="seed" maxlength="${SEED_LENGTH}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Random" value="${esc(f.seed)}"></label>
+      </details>
     </fieldset>
     <div data-part="make"></div>
   </form>`);
@@ -107,7 +109,15 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     return text ? `Every player starts with ${esc(text)}, and drafts the rest.` : 'The starter pack is empty. Add cards to it with the gear.';
   }
 
-  /** What One copy of each card doesn't change. */
+  /** What isn't as it was at first, so that it's noticed while Customize your draft is closed. */
+  function changedText(config) {
+    const changed = [(!f.starter || !samePack(config.starter_pack, DEFAULTS.starter_pack)) && 'Starter packs', (!f.slots || config.changed_slots.length) && 'Slots',
+      (!f.limits || config.copies.changed_limits.length) && 'Selected cards only', f.singleton && 'Singleton', f.ignore !== null && 'Use cards I don\'t own',
+      f.useDecks && !part('useDecks').hidden && 'Use cards in built decks', f.seed.trim() && 'Seed'].filter(Boolean);
+    return changed.length ? `You changed: ${changed.join(', ')}.` : 'Starter packs, card choices and more.';
+  }
+
+  /** What Singleton doesn't change. */
   function warningHtml(config) {
     const more = config.starter_pack.filter(s => s.copies > 1);
     if (!f.singleton || !f.starter || !more.length) return '';
@@ -176,6 +186,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
       <span class="row"><button type="button" data-act="refresh-db">Refresh card data</button></span></p>` : '');
     node.elements.ignore.checked = now.ignore;
     part('useDecks').hidden = now.ignore;
+    part('changed').textContent = changedText(config);
     node.querySelector('fieldset').disabled = !!making;
     setHtml(part('make'), makeHtml(blocked));
   }
@@ -216,10 +227,11 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     'edit-limits': () => { location.hash = '#draft/limits'; },
   };
   node.addEventListener('click', e => { const b = e.target.closest('[data-do]'); acts[b?.dataset.do]?.(b); });
+  node.querySelector('.dr-options').addEventListener('toggle', e => { f.open = e.target.open; });
   node.addEventListener('submit', e => e.preventDefault());
   node.addEventListener('input', e => {
     const { name, value, checked } = e.target;
-    if (name === 'seed') { f.seed = value; return; }
+    if (name === 'seed') { f.seed = value; part('changed').textContent = changedText(settings().config); return; }
     f[name] = name === 'type' ? value : checked;
     if (['type', 'useDecks', 'starter', 'slots', 'singleton', 'limits'].includes(name)) remember(ctx, { [name]: f[name] });
     failed = '';

@@ -53,23 +53,28 @@ export function starterDialog(ctx, data, { starter, change }) {
     dialog.querySelector('[data-do="reset"]').disabled = samePack(list, DEFAULTS.starter_pack);
   }
 
-  /** Saves, draws, and puts the focus back, as the button that had it was drawn again. */
-  function set(list, focus) {
+  /**
+   * Saves, draws, and puts the focus on the first of these that can have it, as the button that had it was drawn again. Never on the
+   * search as a last resort: that opens the keyboard on a phone.
+   */
+  function set(list, ...focus) {
     change(list);
     update();
-    const again = focus && dialog.querySelector(focus);
-    (again && !again.disabled ? again : search).focus({ preventScroll: true });
+    focus.map(f => dialog.querySelector(f)).find(el => el && !el.disabled).focus({ preventScroll: true });
   }
   function add(code) {
     const c = data().facts.find(x => x.code === code);
     search.value = '';
-    set([...starter(), { code, title: c.title, copies: 1 }]);
+    set([...starter(), { code, title: c.title, copies: 1 }], 'input'); // to add another one
     part('cards').lastElementChild.scrollIntoView({ block: 'nearest' });
   }
-  const step = (code, by) => starter().map(s => s.code === code ? { ...s, copies: s.copies + by } : s);
+  function step(code, by) {
+    const button = what => `[data-do="${what}"][data-code="${code}"]`, both = [button('sp-fewer'), button('sp-more')];
+    set(starter().map(s => s.code === code ? { ...s, copies: s.copies + by } : s), ...(by > 0 ? both.reverse() : both), '.close');
+  }
   const acts = {
-    'sp-fewer': code => set(step(code, -1), `[data-do="sp-fewer"][data-code="${code}"]`),
-    'sp-more': code => set(step(code, 1), `[data-do="sp-more"][data-code="${code}"]`),
+    'sp-fewer': code => step(code, -1),
+    'sp-more': code => step(code, 1),
     'sp-remove': code => set(starter().filter(s => s.code !== code), '.close'),
     'sp-add': add,
     'sp-zoom': code => zoom(ctx, data().cards, code),

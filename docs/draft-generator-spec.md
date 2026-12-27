@@ -239,8 +239,8 @@ Every card has a copy limit: the most copies of it the packs of one draft set ca
 | 1 to 4 (`highest_limit`) | The card can be in packs, at most that often. Tables of 7 or more players scale it up |
 | 0 | The card is never in packs |
 
-- **On the form, the copy limits are called *Selected cards only*,** and singleton *One copy of each card*. Renamed on 2026-12-27, so the two read well
-  together: the first decides which cards can be used, the second how many of each. The text below still says copy limits and singleton.
+- **On the form, the copy limits are called *Selected cards only*.** Renamed on 2026-12-27. It decides which cards can be used, and *Singleton*, right below it,
+  makes that 1 of each. Its text on the form says so for both cases. The text below still says copy limits.
 - **Copy limits can be turned off** on the form. Then every card can be in the packs, also those with limit 0, but no FFG cards. Decided on
   2026-12-27: it's for drafting with the cards you have, so every copy you own can be used, not only a full set. A card you own fewer of
   can be printed up to a full set, and that's also the most with *Use cards I don't own*. Your changed limits stay stored.
@@ -299,6 +299,14 @@ popular Standard decks (NetrunnerDB, March to December 2026), Sure Gamble in 88%
   asked for a limit of at least 1.
 - It's stored in `draftConfig`, see "Storing the settings". `configFrom()` in `config.js` checks it on every use: a card it can't use is left out and
   named on the form, and counts above the deck limit are lowered to it. Changes count at once and only for new draft sets.
+
+### Customize your draft
+
+Decided on 2026-12-27: many options look like you have to understand them first, and nobody has to change any. So the form shows the draft type, the
+players, what you'd have to print and **Make draft set**. Everything else, with the seed, is in *Customize your draft*, which is closed at first.
+- It stays open while you use the pages behind the gears, and is closed again after a draft set is made or the app is reloaded.
+- As the choices are remembered, the closed part names what was changed. Otherwise it says what's inside, as an invitation: not that you
+  don't have to change anything, which sounds like a warning, and without "singleton", which new players may not know.
 
 ### Slots and singleton
 
@@ -400,12 +408,12 @@ The settings never mention players or the draft type. Those are part of each req
 | Use cards in built decks | Off the first time, then your last choice. Off means: packs only use cards that are free, so decks marked as built on the Decks page stay together. Python counts them by default. Not shown with *Use cards I don't own*, where the packs don't depend on the collection and it counts as off |
 | Starter packs | On the first time, then your last choice |
 | Slots | On the first time, then your last choice |
-| One copy of each card | Off the first time, then your last choice |
+| Singleton | Off the first time, then your last choice |
 | Selected cards only | On the first time, then your last choice |
 | Use cards I don't own | Off, but on if you'd have to print at least three quarters of the draft set, see below |
 | Seed | Random each time, shown with the draft set. You can type your own |
 
-**What's remembered**, on the device only and not in backups: the draft type, the players, *Use cards in built decks*, *Starter packs*, *Selected cards only*, *Slots*, *One copy of each card* and where you
+**What's remembered**, on the device only and not in backups: the draft type, the players, *Use cards in built decks*, *Starter packs*, *Selected cards only*, *Slots*, *Singleton* and where you
 play. A new draft set starts fresh with everything else: "Player 1" and "Player 2" as names, player 1 picking first, and the print list's checkboxes
 at their starting values. While *Use cards in built decks* is hidden, your last choice is kept for when it's shown again.
 
