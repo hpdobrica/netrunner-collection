@@ -1,5 +1,5 @@
 // The print list, and what you need to draft in person: the pull list and the contents of each pack.
-import { GROUPS, labelKey, labelled, packsText, pileText, printRows, pullList, printText, pullNotes, pullText, toPrint } from './lists.js';
+import { GROUPS, labelKey, labelled, packName, packsText, pileText, printRows, pullList, printText, pullNotes, pullText, starterPiles, tally, toPrint } from './lists.js';
 import { build, copy, plural, setHtml } from './page.js';
 import { zoom } from './pick.js';
 
@@ -102,13 +102,14 @@ export function printDialog(ctx, r, data, codes, choice = false) {
 
 /** What the pack labels stand for, as lines. */
 function keyLines(r) {
+  const starter = r.starter?.length ? [`<b>S1–S${r.players}</b> starter packs, one for each player`] : [];
   if (r.type === 'grid') {
     const n = kind => r.packs.filter(p => p.kind === kind).length;
-    return [`<b>C1–C${n('corp')}</b> Corp grids, in the order they're played`, '<b>A1</b>, <b>A2</b> agenda packs of player 1 and player 2',
+    return [...starter, `<b>C1–C${n('corp')}</b> Corp grids, in the order they're played`, '<b>A1</b>, <b>A2</b> agenda packs of player 1 and player 2',
       `<b>R1–R${n('runner')}</b> Runner grids, in the order they're played`];
   }
   const what = { corp: k => `Corp packs, round ${k.round}`, agenda: () => 'agenda packs', runner: k => `Runner packs, round ${k.round}` };
-  return labelKey(r.packs).map(k => `<b>${k.from}–${k.to}</b> ${what[k.kind](k)}, seats 1 to ${k.seats}`);
+  return [...starter, ...labelKey(r.packs).map(k => `<b>${k.from}–${k.to}</b> ${what[k.kind](k)}, seats 1 to ${k.seats}`)];
 }
 
 /**
@@ -152,7 +153,7 @@ export function pullSection(ctx, r, data, { piles, intro, key = [], changed = ()
 
 /** The pull list and the contents of each pack, to draft in person. */
 export function inPersonSection(ctx, r, data) {
-  const pull = pullSection(ctx, r, data, { piles: labelled(r.packs), key: keyLines(r), changed: () => contents(),
+  const pull = pullSection(ctx, r, data, { piles: [...starterPiles(r, data().cards), ...labelled(r.packs)], key: keyLines(r), changed: () => contents(),
     intro: 'Go through your collection once, and put each card straight on the piles of its packs.' });
   const node = build(`<div><section class="dr-part"><h2>Pack contents</h2>
     <div class="dr-bar"><span class="muted">To check a finished pack.</span><button data-do="copy-packs">Copy all</button></div>
@@ -161,8 +162,8 @@ export function inPersonSection(ctx, r, data) {
   const section = node.firstElementChild;
   node.prepend(pull.node);
 
-  const packHtml = (cards, p) => `<details class="dr-more"><summary><b>${p.label}</b>${r.type === 'grid' ? '' : ` <span class="muted">round ${p.round}, seat ${p.seat}</span>`}</summary>
-    <ul class="dr-names">${p.cards.map(code => ({ code })).sort(byName(cards)).map(x => `<li>${nameButton(ctx, cards, x.code)}</li>`).join('')}</ul></details>`;
+  const packHtml = (cards, p) => `<details class="dr-more"><summary><b>${packName(p)}</b>${p.kind === 'starter' ? ' <span class="muted">starter pack</span>' : r.type === 'grid' ? '' : ` <span class="muted">round ${p.round}, seat ${p.seat}</span>`}</summary>
+    <ul class="dr-names">${[...tally(p.cards)].map(([code, n]) => ({ code, n })).sort(byName(cards)).map(x => `<li>${x.n > 1 ? `${x.n}× ` : ''}${nameButton(ctx, cards, x.code)}</li>`).join('')}</ul></details>`;
   function contents() {
     const { cards } = data();
     setHtml(section.querySelector('[data-part="packs"]'), pull.shown().map(p => packHtml(cards, p)).join(''));

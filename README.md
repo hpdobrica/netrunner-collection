@@ -103,8 +103,8 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 
 The Draft page's rules, lists and saving have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
 serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
-The tests of the draft set generator are there too: the random numbers, the card file, a separate checker of all pack rules, and
-a comparison with the earlier Python generator. They get the card data from NetrunnerDB, so they need the internet, and take
+The tests of the draft set generator are there too: the random numbers, the card file, and a separate checker of all pack rules.
+They get the card data from NetrunnerDB, so they need the internet, and take
 a few minutes. Add `?seeds=10` to the address to check more draft sets. `speed.html` measures how long making a draft set takes.
 They only use sample collections: this repository is public, so never put a real one there.
 
@@ -186,7 +186,7 @@ They only use sample collections: this repository is public, so never put a real
   - *Normal packs* are for 2 to 10 players, in person: 15-card packs, 3 Corp, 4 Runner and 1 agenda pack per player.
   - The form says how many cards you'd have to print at least. If that's three quarters of the draft set or more, *Ignore collection
     limits* starts ticked: the packs then use any card, whatever you own. *Use cards in built decks* is off at first, so your decks
-    stay together. *Staple fallback* uses the next best economy cards if you don't have enough of the best ones. The same *seed*
+    stay together. With *Starter packs*, on at first, every player starts with 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble. The same *seed*
     gives the same packs, as long as your collection, the card data and the app stay the same.
   - The *print list* opens from a button, and can be copied as text. It has checkboxes for what goes into the PDF: cards you don't own, cards in built decks, free cards and cards that
     are already in the print queue. They never change the packs. The PDF goes into the print queue like any other.

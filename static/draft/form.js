@@ -1,6 +1,7 @@
 // The form for a new draft set, and making it in the background. What you typed and chose stays until a draft set is made.
 import { DEFAULTS } from './config.js';
-import { countMissing } from './generate.js';
+import { countMissing, starterPack } from './generate.js';
+import { starterText } from './lists.js';
 import { newRecord } from './save.js';
 import { build, plural, setHtml } from './page.js';
 
@@ -8,13 +9,14 @@ const MIN = 2, MAX = 10, SEED_LENGTH = 40;
 const MOSTLY_MISSING = 0.75; // from this share of the draft set, Ignore collection limits starts ticked
 const CHOICES = 'draftChoices';
 
-/** The choices remembered on this device: { type, players, useDecks, place: 'device' | 'person' }. */
+/** The choices remembered on this device: { type, players, useDecks, starter, place: 'device' | 'person' }. */
 export function remembered(ctx) {
   const c = ctx.store.get(CHOICES, {}) || {};
   return {
     type: c.type === 'normal' ? 'normal' : 'grid',
     players: Number.isInteger(c.players) && c.players >= MIN && c.players <= MAX ? c.players : MIN,
     useDecks: c.useDecks === true,
+    starter: c.starter !== false,
     place: c.place === 'person' ? 'person' : 'device',
   };
 }
@@ -35,7 +37,7 @@ function randomSeed() {
 const seedFrom = text => text.trim().toLowerCase() || randomSeed();
 
 /** Runs one job in a worker of its own. -> { result: a promise, cancel }. */
-export function runJob(job, input) {
+function runJob(job, input) {
   const worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' });
   const result = new Promise((resolve, reject) => {
     worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data.result);
@@ -58,28 +60,22 @@ export function cancel() {
   making = null;
 }
 
-/** Fills in the form with the choices of a draft set, to make it again with the staple fallback. */
-export function fillWithFallback(ctx, r) {
-  form = { ...remembered(ctx), type: r.type, useDecks: r.useDecks, seed: r.seed, fallback: true, ignore: false };
-  if (r.type === 'normal') form.players = r.players;
-}
-
 /** How many copies of each card the packs may use. */
 const owned = (copies, inDecks, queued = false) => new Map([...copies].map(([code, c]) =>
   [code, c.free + (inDecks ? c.decks.reduce((n, d) => n + d.n, 0) : 0) + (queued ? c.queued : 0)]));
 
 /**
- * The form. data() gives { facts, unknown, copies } as they are now, see view.js. newer: a record from a newer version of the app is
- * stored. onMade(record, { input, prints }): a draft set was made. changed(): draw the changes. -> { node, update, start }: start()
- * makes the draft set, as the button does.
+ * The form. data() gives { cards, facts, unknown, copies } as they are now, see view.js. newer: a record from a newer version of the app is
+ * stored. onMade(record): a draft set was made. changed(): draw the changes. -> { node, update }
  */
 export function formScreen(ctx, data, { newer, onMade, changed }) {
-  form ||= { ...remembered(ctx), seed: '', fallback: false, ignore: null };
+  form ||= { ...remembered(ctx), seed: '', ignore: null };
   const f = form, { esc } = ctx;
   const option = (name, title, text) => `<label class="dr-choice" data-part="${name}"><input type="checkbox" name="${name}" ${f[name] ? 'checked' : ''}>
     <span><b>${title}</b><small>${text}</small></span></label>`;
   const type = (value, title, text) => `<label class="dr-choice"><input type="radio" name="type" value="${value}" ${f.type === value ? 'checked' : ''}>
     <span><b>${title}</b><small>${text}</small></span></label>`;
+  const { cards, facts } = data(), inStarter = starterText(starterPack({ config: DEFAULTS, cards: facts, request: { starter: true } }), cards);
   const node = build(`<form class="dr-setup">
     <h1>Draft</h1>
     <p class="muted">Make packs from your collection and draft with them. Cards you don't have can be printed.</p>
@@ -96,9 +92,9 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
       <p data-part="empty">Your collection is empty. <a href="#welcome">Add your cards</a></p>
       <div data-part="unknown"></div>
       <h2>Options</h2>
+      ${option('starter', 'Starter packs', `Every player starts with ${inStarter}, and drafts the rest.`)}
       ${option('ignore', 'Ignore collection limits', 'Use any card, whatever you own. You get more variety, and a list of what to print.')}
       ${option('useDecks', 'Use cards in built decks', 'If this is off, only free cards are used, so your built decks stay together.')}
-      ${option('fallback', 'Staple fallback', 'If you don\'t have enough of the best economy cards, use the next best ones you own.')}
       <label class="dr-seed"><b>Seed</b><small>The same seed gives the same packs, as long as your collection and the app stay the same.</small>
         <input type="text" name="seed" maxlength="${SEED_LENGTH}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Random" value="${esc(f.seed)}"></label>
     </fieldset>
@@ -108,12 +104,12 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
 
   /** What's missing, and whether collection limits are ignored. */
   function count() {
-    const { facts, copies } = data(), request = { type: f.type, players: f.players, fallback: f.fallback };
-    const missing = (inDecks, r, queued) => countMissing({ config: DEFAULTS, cards: facts, owned: owned(copies, inDecks, queued), request: r });
-    const normal = missing(f.useDecks, request), ignore = f.ignore ?? normal.missing / normal.total >= MOSTLY_MISSING;
-    // Without collection limits, the other two options are hidden and count as off.
-    const choices = ignore ? [false, { ...request, fallback: false }] : [f.useDecks, request], now = missing(...choices);
-    return { ignore, ...now, queued: now.missing - missing(...choices, true).missing };
+    const { facts, copies } = data(), request = { type: f.type, players: f.players, starter: f.starter };
+    const missing = (inDecks, queued) => countMissing({ config: DEFAULTS, cards: facts, owned: owned(copies, inDecks, queued), request });
+    const normal = missing(f.useDecks), ignore = f.ignore ?? normal.missing / normal.total >= MOSTLY_MISSING;
+    // Without collection limits, using cards in built decks is hidden and counts as off.
+    const inDecks = !ignore && f.useDecks, now = missing(inDecks);
+    return { ignore, ...now, queued: now.missing - missing(inDecks, true).missing };
   }
 
   function missingText({ missing, total, queued }) {
@@ -147,14 +143,14 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     setHtml(part('unknown'), left ? `<p class="banner">${plural(left)} ${left === 1 ? 'is' : 'are'} left out of the packs, because the card data on this device doesn't have ${left === 1 ? 'it' : 'them'} yet.
       <span class="row"><button type="button" data-act="refresh-db">Refresh card data</button></span></p>` : '');
     node.elements.ignore.checked = now.ignore;
-    part('useDecks').hidden = part('fallback').hidden = now.ignore;
+    part('useDecks').hidden = now.ignore;
     node.querySelector('fieldset').disabled = !!making;
     setHtml(part('make'), makeHtml());
   }
 
   async function make(seed) {
     const { facts, copies } = data(), { ignore } = count(), useDecks = !ignore && f.useDecks;
-    const request = { type: f.type, ...(f.type === 'normal' && { players: f.players }), seed, fallback: !ignore && f.fallback, ignoreLimits: ignore };
+    const request = { type: f.type, ...(f.type === 'normal' && { players: f.players }), seed, starter: f.starter, ignoreLimits: ignore };
     const input = { config: DEFAULTS, cards: facts, owned: owned(copies, useDecks), request }, job = making = runJob('draftSet', input);
     failed = '';
     changed();
@@ -164,7 +160,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     making = null;
     if (result?.result === 'packs') {
       form = null;
-      onMade(newRecord(result, request, useDecks), { input, prints: result.prints });
+      onMade(newRecord(result, request, useDecks));
       return;
     }
     failed ||= 'none';
@@ -177,11 +173,10 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     failed = '';
     update();
   }
-  const start = () => make(seedFrom(f.seed));
   const acts = {
     fewer: () => setPlayers(Math.max(MIN, f.players - 1)),
     more: () => setPlayers(Math.min(MAX, f.players + 1)),
-    make: start,
+    make: () => make(seedFrom(f.seed)),
     again: () => { f.seed = node.elements.seed.value = ''; make(randomSeed()); },
     cancel: () => { cancel(); update(); },
   };
@@ -191,9 +186,9 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     const { name, value, checked } = e.target;
     if (name === 'seed') { f.seed = value; return; }
     f[name] = name === 'type' ? value : checked;
-    if (name === 'type' || name === 'useDecks') remember(ctx, { [name]: f[name] });
+    if (['type', 'useDecks', 'starter'].includes(name)) remember(ctx, { [name]: f[name] });
     failed = '';
     update();
   });
-  return { node, update, start };
+  return { node, update };
 }

@@ -6,10 +6,8 @@
 
 const MAIN = { corp: ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium'], runner: ['anarch', 'criminal', 'shaper'] };
 const ICE = ['barrier', 'gate', 'sentry'], BRK = ['fracter', 'decoder', 'killer'];
-const STAPLES = {
-  corp: ['Hedge Fund', 'Petty Cash', 'IPO', 'PAD Campaign', 'Regolith Mining License'],
-  runner: ['Sure Gamble', 'Dirty Laundry', 'Daily Casts', 'Lucky Find', 'Smartware Distributor', 'Armitage Codebusting'],
-};
+// What every player starts with, if the draft set has starter packs.
+const STARTER = { 'Hedge Fund': 2, 'Spin Doctor': 2, 'Sure Gamble': 2 };
 
 const total = list => list.reduce((a, b) => a + b, 0);
 const tally = list => { const m = new Map(); for (const x of list) m.set(x, (m.get(x) || 0) + 1); return m; };
@@ -22,17 +20,6 @@ export function checkerCards(file, printings) {
     // Blood in the Water: X, counted as 5.
     return [c.code, { ...c, side: p.side_code, faction: p.faction_code, points: p.agenda_points ?? 0, adv: p.advancement_cost ?? 5 }];
   }));
-}
-
-function expectedStaples(codeOf, side, owned, players, fallback) {
-  const want = new Map();
-  let missing = 4 * players;
-  STAPLES[side].forEach((title, i) => {
-    if (i >= 2 && !fallback) return;
-    const k = Math.min(2 * players, owned.get(codeOf.get(title)) || 0, missing);
-    if (k) { want.set(codeOf.get(title), k); missing -= k; }
-  });
-  return { want, missing };
 }
 
 /**
@@ -58,27 +45,27 @@ export function check(set, request, owned, cards) {
     rule(set.packs.filter(p => p.kind === kind).map(p => `${p.round}/${p.seat}`).sort().join() === want.sort().join(), `${kind}: wrong rounds or seats`);
   }
 
+  // The starter packs, one for each player at the table. The packs are made from what is left of the collection.
+  const codeOf = new Map([...cards.values()].map(c => [c.title, c.code])), at = grid ? 2 : n;
+  const starter = new Map(Object.entries(request.starter ? STARTER : {}).map(([title, k]) => [codeOf.get(title), k]));
+  rule([...tally(set.starter || [])].map(String).sort().join() === [...starter].map(String).sort().join(), `wrong starter pack: ${(set.starter || []).map(name)}`);
+
   // The collection and the cards to print.
   const have = new Map(owned);
   for (const { code, n: k } of set.planned || []) have.set(code, (have.get(code) || 0) + k);
+  for (const [c, k] of starter) have.set(c, Math.max(0, (have.get(c) || 0) - k * at));
   const free = request.ignoreLimits || set.ignoredLimits; // any card, in any number
   if (free) for (const code of cards.keys()) have.set(code, 1e6);
-  for (const [c, k] of copies) rule(k <= (have.get(c) || 0), `${name(c)}: ${k} used, ${have.get(c) || 0} owned`);
+  for (const [c, k] of copies) rule(k <= (have.get(c) || 0), `${name(c)}: ${k} used, ${have.get(c) || 0} available`);
   if (set.prints) {
-    const want = [...copies].map(([c, k]) => [c, k - (owned.get(c) || 0)]).filter(([, k]) => k > 0);
+    const needed = new Map(copies);
+    for (const [c, k] of starter) needed.set(c, (needed.get(c) || 0) + k * at);
+    const want = [...needed].map(([c, k]) => [c, k - (owned.get(c) || 0)]).filter(([, k]) => k > 0);
     rule(want.map(String).sort().join(' ') === set.prints.map(p => `${p.code},${p.n}`).sort().join(' '), 'print list differs from the cards missing from the collection');
   }
 
-  // Copies and staples.
-  const codeOf = new Map([...cards.values()].map(c => [c.title, c.code])), staples = {};
-  for (const side of Object.keys(MAIN)) {
-    const { want, missing } = expectedStaples(codeOf, side, have, n, request.fallback && !free);
-    rule(missing === 0, `${side}: ${missing} staples short, so no packs should have been made`);
-    for (const [c, k] of want) rule(copies.get(c) === k, `staple ${name(c)}: ${copies.get(c) || 0} copies, expected ${k}`);
-    staples[side] = want;
-  }
+  // Copies in the packs, without the starter packs.
   for (const [c, k] of copies) {
-    if (staples.corp.has(c) || staples.runner.has(c)) continue;
     const { limit } = cards.get(c);
     rule(k <= Math.max(limit, Math.floor(limit * n / 6)), `${name(c)}: ${k} copies is over its limit`);
   }
@@ -149,7 +136,7 @@ export function check(set, request, owned, cards) {
 
     // Spread evenly over rounds and seats, and over packs where it says so.
     const features = [...(side === 'corp' ? ICE : [...BRK, 'console']).map(r => [r, c => has(c, r)]),
-      ['staple', c => staples[side].has(c)], ['power', c => cards.get(c).tier === 'power']];
+      ['power', c => cards.get(c).tier === 'power']];
     const numbers = k => Array.from({ length: k }, (_, i) => i + 1);
     for (const [label, test] of features) {
       const home = ICE.includes(label) ? 'ice' : BRK.includes(label) ? 'breaker' : null;
@@ -166,7 +153,6 @@ export function check(set, request, owned, cards) {
         }
       } else even(numbers(rounds[side]).map(r => sum(inRound(r), 'k')), `${side} ${label} per round`);
       even(numbers(n).map(s => sum(per.filter(x => x.seat === s), 'k')), `${side} ${label} per seat`);
-      if (label === 'staple') even(per.map(x => x.k), `${side} ${label} per pack`);
       if (ICE.includes(label)) rule(per.every(x => Math.abs(x.k - density * x.room) < 1 - 1e-9), `${side} ${label} per pack uneven`);
     }
   }

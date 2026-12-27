@@ -5,7 +5,7 @@
 // from what is left (2 or 3 cards), and the rest is discarded. A 'passed' stage is one pack per player, one after the
 // other in its cards: player 0 starts with the first pack, player 1 with the second. Each round both take 2 cards from
 // the pack they hold (1 if that is all it has) and then swap packs, until the packs are empty. First pick alternates from
-// stage to stage.
+// stage to stage. Players can start with some cards, the same for both.
 
 export const LINES = ['row', 'col'].flatMap(line => [0, 1, 2].map(index => ({ line, index })));
 
@@ -20,8 +20,11 @@ export const packSlots = (stage, pack) => {
 
 const check = (ok, msg) => { if (!ok) throw new Error(msg); };
 
-/** stages: [{ kind, type: 'grid' | 'passed', cards }], first: the player (0 or 1) who picks first in the first stage. */
-export function createDraft({ stages, first = 0 }) {
+/**
+ * stages: [{ kind, type: 'grid' | 'passed', cards }], first: the player (0 or 1) who picks first in the first stage. starter: the
+ * cards each player starts with.
+ */
+export function createDraft({ stages, first = 0, starter = [] }) {
   check(first === 0 || first === 1, 'First player must be 0 or 1.');
   check(stages.length > 0, 'The draft has no cards.');
   for (const s of stages) {
@@ -32,6 +35,7 @@ export function createDraft({ stages, first = 0 }) {
   }
   return {
     first,
+    starter: [...starter],
     stages: stages.map(s => ({ kind: s.kind, type: s.type, cards: [...s.cards] })),
     stage: 0,   // the stage being drafted; stages.length when the draft is over
     turn: 0,    // turns taken in this stage
@@ -88,7 +92,10 @@ export function applyPick(state, pick) {
   return { ...state, stage, turn: 0, owners: (state.stages[stage]?.cards || []).map(() => null), picks };
 }
 
-/** The cards a player has taken, in order. kinds: only from stages of these kinds. */
-export const poolOf = (state, player, kinds = null) => state.picks
+/**
+ * A player's cards: those they started with, then those they took, in order. kinds: only those taken from stages of these kinds.
+ * Drafts from before there were starter packs have no starter.
+ */
+export const poolOf = (state, player, kinds = null) => [...(!kinds && state.starter || []), ...state.picks
   .filter(p => p.player === player && (!kinds || kinds.includes(state.stages[p.stage].kind)))
-  .flatMap(p => p.cards);
+  .flatMap(p => p.cards)];
