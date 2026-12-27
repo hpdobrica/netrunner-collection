@@ -42,6 +42,7 @@ export default function generatorTests(test, eq) {
       ok(p.type_code === (c.slot === 'breaker' ? 'program' : c.slot), `the type is ${p.type_code}`);
       ok((c.slot === 'breaker') === ['fracter', 'decoder', 'killer'].some(r => c.roles.includes(r)), 'a breaker without its type, or the other way round');
       ok(released.get(p.pack_code) >= '2018-12', 'this printing is by FFG, so it can\'t be printed'); // FFG's last sets are from September 2018
+      ok(!c.limit || !['sc19', 'sm'].includes(p.pack_code), 'this printing has FFG\'s own print, so the limit must be 0');
       ok(['playable', 'power'].includes(c.tier), `unknown tier ${c.tier}`);
       ok(Number.isInteger(c.limit) && c.limit >= 0 && c.limit <= DEFAULTS.copies.highest_limit, `limit ${c.limit}`);
       ok(c.roles.every(r => roles.includes(r)), `unknown role in ${c.roles}`);
@@ -89,6 +90,8 @@ export default function generatorTests(test, eq) {
     edited('owned', '0 available', (s, r, o) => o.set(title, 0));
     edited('print list', 'print list', s => s.prints.push({ code: title, n: 1 }));
     edited('print list of any card', 'print list', (s, r, o) => { r.ignoreLimits = true; o.clear(); });
+    const withFfg = new Map(facts).set(title, { ...of(title), ffg: true });
+    note('FFG card', check(good, request, owned, withFfg).some(b => b.includes('FFG cards')), 'FFG card');
     edited('label', 'rounds or seats', s => { s.packs[0].seat = 2; });
     edited('starter pack', 'wrong starter pack', s => s.starter.pop());
     edited('starter packs off', 'wrong starter pack', (s, r) => { r.starter = false; });

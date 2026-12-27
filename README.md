@@ -179,7 +179,8 @@ They only use sample collections: this repository is public, so never put a real
 - **Stats**: the shape of the collection at a glance: totals, how complete each set is (one box as sold is 100%,
   counting only that set's printings), how much is tied up in built decks, breakdowns by
   faction and type, and a shopping list. Tap a bar to go to that set, deck or filtered list. Nothing new is stored.
-- **Draft** (it works without setup): makes balanced draft packs from your collection, with a list of the cards to print.
+- **Draft** (it works without setup): makes balanced draft packs from your collection, with a list of the cards to print. FFG cards are
+  never used, nor those in System Core 2019 and Salvaged Memories, which are FFG's own.
   - *Grid draft* is for 2 players: they take turns picking a row or column of each 3×3 grid. Corp grids come first, then the
     agendas, then Runner grids. First pick alternates. The agendas are 2 packs of 15: each player takes 2 from the pack they hold, then
     the packs are swapped, until both are empty. Draft on one device, or in person with real cards.

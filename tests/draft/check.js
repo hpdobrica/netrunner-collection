@@ -9,6 +9,9 @@ const ICE = ['barrier', 'gate', 'sentry'], BRK = ['fracter', 'decoder', 'killer'
 // What every player starts with, if the draft set has starter packs.
 const STARTER = { 'Hedge Fund': 2, 'Spin Doctor': 2, 'Sure Gamble': 2 };
 
+// Sets by NISEI whose cards are FFG's own, down to the print. FFG cards are never in packs. Later reprints are Null Signal's.
+const FFG_PRINT = ['sc19', 'sm'];
+
 const total = list => list.reduce((a, b) => a + b, 0);
 const tally = list => { const m = new Map(); for (const x of list) m.set(x, (m.get(x) || 0) + 1); return m; };
 
@@ -18,7 +21,7 @@ export function checkerCards(file, printings) {
   return new Map(file.map(c => {
     const p = facts.get(c.code);
     // Blood in the Water: X, counted as 5.
-    return [c.code, { ...c, side: p.side_code, faction: p.faction_code, points: p.agenda_points ?? 0, adv: p.advancement_cost ?? 5 }];
+    return [c.code, { ...c, side: p.side_code, faction: p.faction_code, points: p.agenda_points ?? 0, adv: p.advancement_cost ?? 5, ffg: FFG_PRINT.includes(p.pack_code) }];
   }));
 }
 
@@ -36,6 +39,8 @@ export function check(set, request, owned, cards) {
 
   const unknown = [...copies.keys()].filter(c => !cards.get(c)?.limit);
   if (unknown.length) return [`not allowed in packs: ${unknown.map(name)}`];
+  const ffg = [...copies.keys()].filter(c => cards.get(c).ffg);
+  rule(!ffg.length, `FFG cards: ${ffg.map(name)}`);
 
   // Labels: whole rounds, one pack per seat.
   const rounds = grid ? { corp: 5, agenda: 1, runner: 7 } : { corp: 3, agenda: 1, runner: 4 };

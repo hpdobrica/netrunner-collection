@@ -85,8 +85,14 @@ The page's own files are listed in the README.
 
 - Side, faction, agenda points and advancement costs come from the app's NetrunnerDB data.
 - **Every card in the file is reviewed, and the limit alone decides whether it's used.** There are no excluded or untagged cards.
-- **669 cards:** 610 can go in packs and 59 have limit 0. Superdeep Borehole is the only one of those with tier `power`, as its
-  review says. 15 of the 59 have a reason from the review. The others have none, so the app shows nothing for them.
+- **FFG cards are never in packs**, also when collection limits are ignored. Besides cards only FFG published, that means the cards
+  only in System Core 2019 and Salvaged Memories: NISEI released those sets, but with FFG's own cards, "© FFG" included. They stay
+  in the file with limit 0, so that older draft sets with them still open, and may not be raised in the draft settings. Cards that
+  Null Signal reprinted in its own design, such as Hedge Fund and Sure Gamble, can be used. Added on 2026-12-27; `PROPOSAL.md` had
+  left it open and counted both sets.
+- **669 cards:** 525 can go in packs and 144 have limit 0, 90 of them FFG cards, which is their reason. Of the other 54,
+  Superdeep Borehole is the only one with tier `power`, as its review says, and 14 have a reason from the review. The rest have
+  none, so the app shows nothing for them.
 - **Cards that aren't in the file can't be used at all:** identities, cards only FFG published, and Vantage Point until its 62 cards
   are reviewed.
 - **The order of the file is fixed**, and the generator goes through cards in that order. It never sorts by code, or by name
@@ -223,7 +229,7 @@ Only changes are stored, with the `version`: `{"version": 1, "copies": {"changed
 
 | Limit | What happens |
 |---|---|
-| 1 up to the highest limit | The card's new limit, also if the card file has 0 |
+| 1 up to the highest limit | The card's new limit, also if the card file has 0. Not for FFG cards |
 | 0 | The card is never used |
 | Above the highest limit | Not allowed |
 
