@@ -1,13 +1,15 @@
 // The form for a new draft set, and making it in the background. What you typed and chose stays until a draft set is made.
-import { DEFAULTS } from './config.js';
-import { countMissing, enoughCards, starterPack } from './generate.js';
+import { configFrom, withStarter } from './config.js';
+import { countMissing, enoughCards, fullSets, starterPack } from './generate.js';
 import { starterText } from './lists.js';
 import { newRecord } from './save.js';
 import { build, plural, setHtml } from './page.js';
+import { starterDialog } from './starter.js';
 
 const MIN = 2, MAX = 10, SEED_LENGTH = 40;
 const MOSTLY_MISSING = 0.75; // from this share of the draft set, Ignore collection limits starts ticked
 const CHOICES = 'draftChoices';
+const GEAR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5M5.3 5.3l2.5 2.5M16.2 16.2l2.5 2.5M5.3 18.7l2.5-2.5M16.2 7.8l2.5-2.5"/></svg>';
 
 /** The choices remembered on this device: { type, players, useDecks, starter, slots, singleton, place: 'device' | 'person' }. */
 export function remembered(ctx) {
@@ -77,7 +79,8 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     <span><b>${title}</b><small>${text}</small></span></label>`;
   const type = (value, title, text) => `<label class="dr-choice"><input type="radio" name="type" value="${value}" ${f.type === value ? 'checked' : ''}>
     <span><b>${title}</b><small>${text}</small></span></label>`;
-  const { cards, facts } = data(), inStarter = starterText(starterPack({ config: DEFAULTS, cards: facts, request: { starter: true } }), cards);
+  /** The draft settings as they are now. */
+  const settings = () => configFrom(ctx.draftConfig(), data().facts);
   const node = build(`<form class="dr-setup">
     <h1>Draft</h1>
     <p class="muted">Make packs from your collection and draft with them. Cards you don't have can be printed.</p>
@@ -94,9 +97,12 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
       <p data-part="empty">Your collection is empty. <a href="#welcome">Add your cards</a></p>
       <div data-part="unknown"></div>
       <h2>Options</h2>
-      ${option('starter', 'Starter packs', `Every player starts with ${inStarter}, and drafts the rest.`)}
+      <div class="dr-with-gear">${option('starter', 'Starter packs', '<span data-part="starter-text"></span>')}
+        <button type="button" class="dr-gear" data-do="edit-starter" aria-haspopup="dialog" aria-label="Edit the starter pack" title="Edit the starter pack">${GEAR}</button></div>
+      <div data-part="config"></div>
       ${option('slots', 'Slots', 'Every pack has a fixed mix of card types, with enough ICE, breakers and economy. If this is off, Corp and Runner packs are random cards. Agenda packs stay the same.')}
-      ${option('singleton', 'Singleton', 'The packs have at most 1 copy of each card. Starter packs don\'t count.')}
+      ${option('singleton', 'Singleton', 'The packs have at most 1 copy of each card.')}
+      <div data-part="warning" role="status"></div>
       ${option('ignore', 'Ignore collection limits', 'Use any card, whatever you own. You get more variety, and a list of what to print.')}
       ${option('useDecks', 'Use cards in built decks', 'If this is off, only free cards are used, so your built decks stay together.')}
       <label class="dr-seed"><b>Seed</b><small>The same seed gives the same packs, as long as your collection and the app stay the same.</small>
@@ -105,14 +111,35 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     <div data-part="make"></div>
   </form>`);
   const part = name => node.querySelector(`[data-part="${name}"]`);
+  const editor = starterDialog(ctx, data, { starter: () => settings().config.starter_pack,
+    change: list => { ctx.saveDraftConfig(withStarter(ctx.draftConfig(), list)); failed = ''; update(); } });
+  node.append(editor.dialog);
+
+  function starterHtml(config) {
+    const { cards, facts } = data(), text = starterText(starterPack({ config, cards: facts, request: { starter: true } }), cards);
+    return text ? `Every player starts with ${esc(text)}, and drafts the rest.` : 'The starter pack is empty. Add cards to it with the gear.';
+  }
+
+  /** What Singleton doesn't change. */
+  function warningHtml(config) {
+    const more = config.starter_pack.filter(s => s.copies > 1);
+    if (!f.singleton || !f.starter || !more.length) return '';
+    return `<div class="banner borrow"><b>⚠ Players still get everything in the starter pack</b>, such as ${more[0].copies} ${esc(more[0].title)}. For only 1 copy of each card, edit the starter pack first.
+      <span class="row"><button type="button" data-do="edit-starter">Edit starter pack</button></span></div>`;
+  }
 
   /** The request, without a seed and Ignore collection limits. */
   const asked = () => ({ type: f.type, ...(f.type === 'normal' && { players: f.players }), starter: f.starter, slots: f.slots, singleton: f.singleton });
 
   /** Why the chosen draft set can't be made whatever you own, or ''. */
   function impossible() {
-    const enough = change => enoughCards({ config: DEFAULTS, cards: data().facts, request: { ...asked(), ...change } });
-    if (!f.singleton || enough()) return '';
+    const { config } = settings(), enough = change => enoughCards({ config, cards: data().facts, request: { ...asked(), ...change } });
+    if (enough()) return '';
+    if (f.starter && enough({ starter: false })) {
+      return `Too few cards are left for the packs, because ${f.singleton ? 'the cards in the starter pack aren\'t in singleton packs. Remove some of them.'
+        : 'cards with a full set in the starter pack aren\'t in them. Lower the count of some.'}`;
+    }
+    if (!f.singleton) return 'There aren\'t enough different cards for this draft set.';
     let most = f.type === 'normal' ? f.players - 1 : 0;
     while (most >= MIN && !enough({ players: most })) most--;
     return most >= MIN ? `Singleton only works for up to ${most} players: there aren't enough different cards for ${f.players}.`
@@ -122,7 +149,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   /** What's missing, and whether collection limits are ignored. */
   function count() {
     const { facts, copies } = data(), request = asked();
-    const missing = (inDecks, queued) => countMissing({ config: DEFAULTS, cards: facts, owned: owned(copies, inDecks, queued), request });
+    const { config } = settings(), missing = (inDecks, queued) => countMissing({ config, cards: facts, owned: owned(copies, inDecks, queued), request });
     const normal = missing(f.useDecks), ignore = f.ignore ?? normal.missing / normal.total >= MOSTLY_MISSING;
     // Without collection limits, using cards in built decks is hidden and counts as off.
     const inDecks = !ignore && f.useDecks, now = missing(inDecks);
@@ -142,7 +169,8 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     }
     if (blocked) return '<p><button type="button" class="primary" disabled>Make draft set</button></p>';
     if (failed === 'none') {
-      return `<p class="banner print" role="alert"><b>No packs found this time.</b> Try again with another seed.</p>
+      return `<p class="banner print" role="alert"><b>No packs found this time.</b> Try again with another seed.${fullSets({ config: settings().config, cards: data().facts, request: asked() }).size > 3
+        ? ' If it keeps happening, the starter pack may leave too few cards for the packs.' : ''}</p>
         <p><button type="button" class="primary" data-do="again">Try again</button></p>`;
     }
     return `${failed ? `<p class="banner print" role="alert">Could not make the draft set: ${esc(failed)}</p>` : ''}
@@ -150,12 +178,17 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   }
 
   function update() {
+    const { config, problems } = settings();
     const now = count(), blocked = impossible(), players = part('players');
     players.hidden = f.type !== 'normal';
     players.querySelector('.n').textContent = f.players;
     players.querySelector('[data-do="fewer"]').disabled = f.players <= MIN;
     players.querySelector('[data-do="more"]').disabled = f.players >= MAX;
     setHtml(part('missing'), blocked || missingText(now));
+    setHtml(part('starter-text'), starterHtml(config));
+    setHtml(part('warning'), warningHtml(config));
+    setHtml(part('config'), problems.length ? `<p class="banner print">Some of your draft settings can't be used: ${esc(problems.join('; '))}.</p>` : '');
+    editor.update();
     part('empty').hidden = !ctx.isEmpty();
     const left = data().unknown.length;
     setHtml(part('unknown'), left ? `<p class="banner">${plural(left)} ${left === 1 ? 'is' : 'are'} left out of the packs, because the card data on this device doesn't have ${left === 1 ? 'it' : 'them'} yet.
@@ -169,7 +202,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   async function make(seed) {
     const { facts, copies } = data(), { ignore } = count(), useDecks = !ignore && f.useDecks;
     const request = { ...asked(), seed, ignoreLimits: ignore };
-    const input = { config: DEFAULTS, cards: facts, owned: owned(copies, useDecks), request }, job = making = runJob('draftSet', input);
+    const input = { config: settings().config, cards: facts, owned: owned(copies, useDecks), request }, job = making = runJob('draftSet', input);
     failed = '';
     changed();
     let result;
@@ -197,8 +230,9 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     make: () => make(seedFrom(f.seed)),
     again: () => { f.seed = node.elements.seed.value = ''; make(randomSeed()); },
     cancel: () => { cancel(); update(); },
+    'edit-starter': b => editor.open(b),
   };
-  node.addEventListener('click', e => acts[e.target.closest('[data-do]')?.dataset.do]?.());
+  node.addEventListener('click', e => { const b = e.target.closest('[data-do]'); acts[b?.dataset.do]?.(b); });
   node.addEventListener('submit', e => e.preventDefault());
   node.addEventListener('input', e => {
     const { name, value, checked } = e.target;

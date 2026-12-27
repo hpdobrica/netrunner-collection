@@ -14,6 +14,7 @@
 // the ones to print.
 //
 // The starter packs are set aside before that: the packs are made from what is left, and no pack rule counts them.
+// Cards of which a player already has all they can use are left out of the packs, see fullSets().
 //
 // Without slots, Corp and Runner packs have one slot for any card (ANY) and no rules but the copy limits and no title twice in a
 // pack. Agenda packs stay as they are.
@@ -23,6 +24,8 @@ const BREAKERS = ['fracter', 'decoder', 'killer']; // each beats the ICE type at
 const FACTIONS = { corp: ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium'], runner: ['anarch', 'criminal', 'shaper'] };
 // A grid draft is for 2 players. It's sized for 3, because about a third of every grid is left over.
 const GRID = { players: 2, sizedFor: 3, packSize: 9 };
+// Sets by NISEI whose cards are FFG's own, down to the print. FFG cards are never in drafts.
+const FFG_PRINT = ['sc19', 'sm'];
 const X_ADVANCEMENTS = 5; // Blood in the Water costs X, the cards in the Runner's grip: normally about 5
 const ANY = 'any'; // the slot of every Corp and Runner card in packs without slots
 const EPS = 1e-9;
@@ -45,6 +48,7 @@ const outside = (n, lo, hi) => n < lo ? lo - n : n > hi ? n - hi : 0;
 /**
  * Adds NetrunnerDB's facts to the cards of the card file. file: cards.json. printings: NetrunnerDB's cards.
  * -> { cards, unknown }: the cards for makeDraftSet, in the same order, and the ones NetrunnerDB's data doesn't have.
+ * canStart: it may be in a starter pack, also if it's never in packs. deckLimit: the copies a deck can hold.
  * printing: the code to look a card up by in that data. It only differs from code if the card was found by its title.
  */
 export function withFacts(file, printings) {
@@ -54,7 +58,7 @@ export function withFacts(file, printings) {
     const p = byCode.get(c.code) || byTitle.get(c.title);
     if (!p) { unknown.push(c); continue; }
     cards.push({ ...c, printing: p.code, side: p.side_code, faction: p.faction_code, points: p.agenda_points ?? 0,
-      advancements: p.advancement_cost ?? X_ADVANCEMENTS });
+      advancements: p.advancement_cost ?? X_ADVANCEMENTS, canStart: !FFG_PRINT.includes(p.pack_code), deckLimit: p.deck_limit ?? 3 });
   }
   return { cards, unknown };
 }
@@ -67,7 +71,7 @@ export function withFacts(file, printings) {
  *   request     { type: 'normal' | 'grid', players (normal packs only), seed, starter, slots, singleton, ignoreLimits }
  *               starter: every player gets a starter pack
  *               slots: false for packs of random cards. On if it's left out
- *               singleton: the packs have at most 1 copy of each card. Starter packs don't count
+ *               singleton: the packs have at most 1 copy of each card, and none of those in the starter pack
  *   randomFrom  text -> random numbers, see random.js
  * Returns one of:
  *   { result: 'packs', packs, starter, prints, planned, ignoredLimits }
@@ -113,6 +117,16 @@ export function starterPack({ config, cards, request }) {
   return config.starter_pack.filter(c => known.has(c.code)).flatMap(c => Array(c.copies).fill(c.code));
 }
 
+/**
+ * The cards of the starter pack that aren't in the packs: a player starts with as many as a deck can hold. In a singleton draft
+ * that's every card of it, as there 1 copy is all a player should get.
+ */
+export function fullSets({ config, cards, request }) {
+  if (!request.starter) return new Set();
+  const limit = new Map(cards.map(c => [c.code, c.deckLimit]));
+  return new Set(config.starter_pack.filter(s => request.singleton || s.copies >= limit.get(s.code)).map(s => s.code));
+}
+
 /** Takes everyone's starter pack out of the collection. -> { rest, short }: Maps of what is left, and of the copies you don't have. */
 function setAside({ owned, request }, starter) {
   const rest = new Map(owned), short = new Map(), players = request.type === 'grid' ? GRID.players : request.players;
@@ -156,7 +170,7 @@ export function countMissing(input) {
  */
 export function enoughCards({ config, cards, request }) {
   const all = new Map(cards.map(c => [c.code, Infinity]));
-  return !countMissing({ config, cards, owned: all, request: { ...request, starter: false } }).missing;
+  return !countMissing({ config, cards, owned: all, request }).missing;
 }
 
 const printList = ({ cards }, prints) => cards.filter(c => prints.get(c.code) > 0).map(c => ({ code: c.code, n: prints.get(c.code) }));
@@ -175,8 +189,9 @@ function tableFor({ config, cards, request, randomFrom }) {
   const players = grid ? GRID.sizedFor : request.players;
   if (!(Number.isInteger(players) && players >= 2)) throw new Error('A draft needs at least 2 players.');
   const size = grid ? GRID.packSize : config.packs.standard_pack_size, slots = request.slots !== false;
+  const full = fullSets({ config, cards, request });
   return {
-    config, cards, players, randomFrom, slots, singleton: !!request.singleton,
+    config, cards: cards.filter(c => !full.has(c.code)), players, randomFrom, slots, singleton: !!request.singleton,
     // Runner first: breakers are scarcer than ICE, so the ICE is matched to them and not the other way round. Agendas are
     // always passed, one pack per player at the table, also in a grid draft.
     parts: [makePart(config, 'runner', players, size, slots), makePart(config, 'corp', players, size, slots),

@@ -12,12 +12,29 @@
 .dr-choice { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); cursor: pointer; }
 .dr-choice[data-part] { margin-top: 8px; }
 .dr-choice:has(:checked) { border-color: var(--accent); }
+.dr-with-gear { position: relative; margin-top: 8px; }
+.dr-with-gear .dr-choice { margin: 0; padding-right: 60px; }
+.dr-gear { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+.dr-setup .banner .row { margin-top: 8px; }
 .dr-choice input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
 .dr-choice small, .dr-seed small { display: block; color: var(--muted); font-size: 13px; }
 .dr-count { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .dr-missing { margin: 12px 0; padding: 10px 12px; border-left: 4px solid var(--accent); border-radius: 6px; background: var(--panel2); }
 .dr-seed { display: block; margin: 16px 0; }
 .dr-seed input { margin-top: 6px; }
+
+/* The starter pack editor. */
+.modal-box.dr-starter { display: block; }
+.dr-starter h2 { margin-right: 40px; }
+.dr-starter ul { list-style: none; margin: 0; padding: 0; }
+.dr-starter li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+.dr-starter li > button:not(.dr-remove) { flex: 1; min-width: 0; padding: 4px 0; border: none; background: none; text-align: left; overflow-wrap: anywhere; }
+.dr-starter [data-do="sp-add"] { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.dr-starter [data-do="sp-add"] small { flex: none; }
+.dr-remove { width: var(--tap); padding: 0; font-size: 18px; color: var(--bad); }
+.dr-add { display: block; margin: 14px 0 6px; }
+.dr-add input { margin-top: 6px; }
+.dr-starter .dr-bar { margin-top: 14px; }
 
 .dr-print-open { display: block; width: 100%; margin: 16px 0; }
 /* The print list's dialog: the list of cards scrolls, so the Download button stays in view. */

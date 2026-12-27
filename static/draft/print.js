@@ -1,6 +1,6 @@
 // The print list, and what you need to draft in person: the pull list and the contents of each pack.
 import { GROUPS, labelKey, labelled, packName, packsText, pileText, printRows, pullList, printText, pullNotes, pullText, starterPiles, tally, toPrint } from './lists.js';
-import { build, copy, plural, setHtml } from './page.js';
+import { build, copy, modalOf, plural, setHtml } from './page.js';
 import { zoom } from './pick.js';
 
 const jobTitle = r => `${r.type === 'grid' ? 'Grid draft' : 'Normal packs'} ${r.seed}`;
@@ -70,29 +70,15 @@ export function printDialog(ctx, r, data, codes, choice = false) {
       : `Print list (${n ? plural(n) : 'nothing to print'})`);
   }
 
-  // Escape closes only what's on top: an enlarged card, or the text to copy.
-  const onKey = e => { if (e.key === 'Escape' && !document.querySelector('dialog[open], #modal:not([hidden])')) close(); };
-  function close() {
-    dialog.hidden = true;
-    document.removeEventListener('keydown', onKey, true);
-    window.removeEventListener('hashchange', close);
-    button.focus();
-  }
-  button.addEventListener('click', () => {
-    dialog.hidden = false;
-    document.addEventListener('keydown', onKey, true);
-    window.addEventListener('hashchange', close);
-    dialog.querySelector('.close').focus();
-  });
+  const modal = modalOf(dialog);
+  button.addEventListener('click', () => modal.open(button));
 
   dialog.addEventListener('change', e => {
     if (e.target.checked) c.ticked.add(e.target.name); else c.ticked.delete(e.target.name);
     update();
   });
   dialog.addEventListener('click', e => {
-    if (e.target === dialog) return close(); // beside the box
     const b = e.target.closest('[data-do]'), what = b?.dataset.do;
-    if (what === 'close') close();
     if (what === 'scope') { c.whole = b.dataset.v === 'whole'; update(); }
     if (what === 'zoom') zoom(ctx, data().cards, b.dataset.code);
     if (what === 'copy') { const { cards, list } = listNow(); copy(ctx, 'Print list', printText(list, cards)); }

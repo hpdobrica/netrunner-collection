@@ -188,6 +188,7 @@ They only use sample collections: this repository is public, so never put a real
   - The form says how many cards you'd have to print at least. If that's three quarters of the draft set or more, *Ignore collection
     limits* starts ticked: the packs then use any card, whatever you own. *Use cards in built decks* is off at first, so your decks
     stay together. With *Starter packs*, on at first, every player starts with 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble.
+    The gear beside it changes the cards and their counts. That's saved with the collection and in backups. Cards with a full set there aren't in the packs.
     Without *Slots*, Corp and Runner packs are random cards instead of a fixed mix. With *Singleton*, the packs have at most 1 copy of
     each card, which there are enough cards for up to 3 players and in a grid draft. The same *seed*
     gives the same packs, as long as your collection, the card data and the app stay the same.
@@ -201,7 +202,7 @@ They only use sample collections: this repository is public, so never put a real
   - There's one draft set at a time. It's saved in this browser with every pick, apart from the collection and its backups, until
     you choose *Abandon draft*, or *New draft set* when it's finished. If saving fails you can keep drafting: the next save that works includes every pick.
 
-  The code is in `static/draft/`: `view.js` (the four screens), `form.js` (the form, and making a draft set), `pick.js` (picking),
+  The code is in `static/draft/`: `view.js` (the four screens), `form.js` (the form, and making a draft set), `starter.js` (the starter pack editor), `pick.js` (picking),
   `print.js` (the print list, pull list and pack contents), `save.js` (the saving rules), `rules.js` (the rules of a grid draft),
   `pools.js` (the drafted cards), `lists.js` (what the print list and pull list hold), `page.js` (helpers), `generate.js` (the
   generator, run by `worker.js`), `random.js`, `config.js` (the default settings) and `cards.json` (the card file). See the

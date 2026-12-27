@@ -1,6 +1,6 @@
 // Tests of the random numbers, the card file, the checker and the generator. Add ?seeds=20 to the address for a longer run.
 import { randomFrom } from '../../static/draft/random.js';
-import { DEFAULTS } from '../../static/draft/config.js';
+import { configFrom, DEFAULTS, withStarter } from '../../static/draft/config.js';
 import { enoughCards, makeDraftSet } from '../../static/draft/generate.js';
 import { check, checkerCards } from './check.js';
 import { cards, file, packs, printings, run, sample, unknown } from './data.js';
@@ -182,18 +182,60 @@ export default function generatorTests(test, eq) {
     if (shares.some(([, got, want]) => Math.abs(got - want) > 0.03)) throw new Error(JSON.stringify(shares));
     return shares.map(([s, got, want]) => `${s} ${Math.round(got * 100)}% of ${Math.round(want * 100)}%`).join(', ');
   });
-  test('singleton: a card in the starter packs can be in the packs once more, and every missing copy is printed', async () => {
-    const [starter] = DEFAULTS.starter_pack, request = { type: 'grid', starter: true, singleton: true, slots: false };
-    // One copy owned, 4 needed for the starter packs of 2 players.
-    const owned = new Map(cards.map(c => [c.code, 1])), out = await Promise.all(Array.from({ length: 12 }, (_, i) =>
-      run('draftSet', { owned, request: { ...request, ignoreLimits: true, seed: String(i) } })));
-    const seen = new Set(out.map(set => {
-      const inPacks = set.packs.flatMap(p => p.cards).filter(c => c === starter.code).length;
-      eq(set.prints.find(p => p.code === starter.code)?.n, 3 + inPacks, starter.title);
-      eq(set.prints.every(p => DEFAULTS.starter_pack.some(s => s.code === p.code)), true, 'cards you own aren\'t printed');
-      return inPacks;
-    }));
-    eq([...seen].sort(), [0, 1]);
+  test('singleton: the cards of the starter pack aren\'t in the packs, and every missing copy is printed', async () => {
+    // One copy of everything owned, and each starter card is needed 4 times for 2 players.
+    const owned = new Map(cards.map(c => [c.code, 1])), request = { type: 'grid', starter: true, singleton: true, slots: false, ignoreLimits: true };
+    for (const set of await Promise.all(seeds.map(seed => run('draftSet', { owned, request: { ...request, seed } })))) {
+      eq([set.prints.map(p => [p.code, p.n]).sort(), check(set, request, owned, facts)], [DEFAULTS.starter_pack.map(s => [s.code, 3]).sort(), []]);
+    }
+  });
+  // Starter packs other than the default one.
+  const byTitle = new Map(cards.map(c => [c.title, c])), packOf = o => Object.entries(o).map(([title, copies]) => ({ code: byTitle.get(title).code, title, copies }));
+  const withPack = o => ({ ...DEFAULTS, starter_pack: packOf(o) });
+  test('every rule holds: other starter packs, and full sets aren\'t in the packs', async () => {
+    const never = cards.find(c => !c.limit && c.canStart).title, one = cards.find(c => c.limit && c.deckLimit === 1).title;
+    const list = [{ 'Sure Gamble': 3, 'Hedge Fund': 3, 'Spin Doctor': 1 }, { [never]: 2, [one]: 1, 'Daily Casts': 3 }, {}], out = [];
+    for (const singleton of [false, true]) for (const pack of list) for (const name of ['NSG+NISEI x2', 'SG only']) {
+      for (const r of requests([...small, ...(singleton ? [] : [{ type: 'normal', players: 6 }])])) out.push({ pack, name, request: { ...r, singleton, starter: true } });
+    }
+    const bad = (await Promise.all(out.map(async ({ pack, name, request }) => {
+      const owned = sample(name), set = await run('draftSet', { config: withPack(pack), owned, request });
+      return set.result !== 'packs' ? ['no packs'] : check(set, request, owned, facts, pack).map(b => `${JSON.stringify([pack, name, request])}: ${b}`);
+    }))).flat();
+    if (bad.length) throw new Error(bad.slice(0, 10).join('\n'));
+    // The checker notices a full set in the packs.
+    const owned = sample('NSG+NISEI x2'), request = { type: 'normal', players: 6, starter: true, seed: '1' }, set = await run('draftSet', { owned, request });
+    const inPacks = facts.get(set.packs[0].cards[0]).title;
+    eq(check({ ...set, starter: [set.packs[0].cards[0]].flatMap(c => [c, c, c, c, c, c]) }, request, owned, facts, { [inPacks]: 6 }).some(b => b.includes('all they can use')), true);
+    return `${out.length} draft sets, with ${never} and ${one}`;
+  });
+  test('full sets that leave too few cards for the packs are noticed by counting', () => {
+    const econ = cards.filter(c => c.side === 'corp' && c.slot !== 'agenda' && c.limit && c.roles.includes('econ')), most = {};
+    for (const singleton of [true, false]) {
+      const fits = k => enoughCards({ config: withPack(Object.fromEntries(econ.slice(0, k).map(c => [c.title, 3]))), cards, request: { type: 'grid', starter: true, singleton } });
+      most[singleton ? 'singleton' : 'normal'] = Array.from({ length: econ.length + 1 }, (_, k) => k).filter(fits).at(-1);
+    }
+    eq([most.singleton, most.normal > most.singleton, most.normal < econ.length], [econ.length - 33, true, true]);
+    return `of ${econ.length} Corp economy cards, at most ${most.singleton} in a singleton grid draft, ${most.normal} otherwise`;
+  });
+  test('stored draft settings: only what can be used counts, and the rest is named', () => {
+    const read = starter_pack => { const { config, problems } = configFrom({ version: 1, starter_pack }, cards); return [config.starter_pack.map(s => [s.title, s.copies]), problems.length]; };
+    const [casts] = packOf({ 'Daily Casts': 2 }), ffg = cards.find(c => !c.canStart), one = cards.find(c => c.deckLimit === 1);
+    const normal = DEFAULTS.starter_pack.map(s => [s.title, s.copies]);
+    eq(read([casts]), [[['Daily Casts', 2]], 0]);
+    eq(read([]), [[], 0], 'an empty one');
+    eq(read([{ ...casts, code: '99999' }]), [[['Daily Casts', 2]], 0], 'found by its title');
+    eq(read([{ ...casts, copies: 9 }, { code: one.code, title: one.title, copies: 3 }]), [[['Daily Casts', 3], [one.title, 1]], 0], 'at most what a deck can hold');
+    eq(read([casts, { code: ffg.code, title: ffg.title, copies: 1 }]), [[['Daily Casts', 2]], 1], 'an FFG card');
+    eq(read([null, 'x', { code: '1', title: '<b>', copies: 1 }, { ...casts, copies: 0 }, { ...casts, copies: '2' }]), [[], 5], 'rubbish');
+    eq(read({}), [normal, 1]);
+    for (const [stored, n] of [[undefined, 0], [null, 0], [{ version: 1 }, 0], [{ version: 2, starter_pack: [casts] }, 1], ['x', 1]]) {
+      const { config, problems } = configFrom(stored, cards);
+      eq([config.starter_pack.map(s => [s.title, s.copies]), problems.length], [normal, n], JSON.stringify(stored));
+    }
+    // Only changes are stored.
+    eq([withStarter(undefined, [casts]), withStarter({ version: 1, starter_pack: [casts] }, [...DEFAULTS.starter_pack].reverse()), withStarter({ version: 1, x: 1, starter_pack: [casts] }, DEFAULTS.starter_pack)],
+      [{ version: 1, starter_pack: [casts] }, null, { version: 1, x: 1 }]);
   });
   test('singleton: counting says for how many players there are enough cards', () => {
     const enough = request => enoughCards({ config: DEFAULTS, cards, request });

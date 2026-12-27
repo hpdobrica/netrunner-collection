@@ -21,15 +21,15 @@ export function checkerCards(file, printings) {
   return new Map(file.map(c => {
     const p = facts.get(c.code);
     // Blood in the Water: X, counted as 5.
-    return [c.code, { ...c, side: p.side_code, faction: p.faction_code, points: p.agenda_points ?? 0, adv: p.advancement_cost ?? 5, ffg: FFG_PRINT.includes(p.pack_code) }];
+    return [c.code, { ...c, side: p.side_code, faction: p.faction_code, points: p.agenda_points ?? 0, adv: p.advancement_cost ?? 5, inDeck: p.deck_limit, ffg: FFG_PRINT.includes(p.pack_code) }];
   }));
 }
 
 /**
  * Every broken rule, as text. set: what makeDraftSet returns (prints can be left out). request: what was asked for.
- * owned: Map of code -> copies. cards: from checkerCards().
+ * owned: Map of code -> copies. cards: from checkerCards(). starterPack: title -> copies, what every player starts with.
  */
-export function check(set, request, owned, cards) {
+export function check(set, request, owned, cards, starterPack = STARTER) {
   const bad = [], rule = (ok, message) => { if (!ok) bad.push(message); };
   const even = (counts, what) => rule(Math.max(...counts) - Math.min(...counts) <= 1, `${what} uneven: ${counts}`);
   // A grid draft is for 2 players, but its Corp and Runner grids are for 3.
@@ -52,8 +52,11 @@ export function check(set, request, owned, cards) {
 
   // The starter packs, one for each player at the table. The packs are made from what is left of the collection.
   const codeOf = new Map([...cards.values()].map(c => [c.title, c.code])), at = grid ? 2 : n;
-  const starter = new Map(Object.entries(request.starter ? STARTER : {}).map(([title, k]) => [codeOf.get(title), k]));
+  const starter = new Map(Object.entries(request.starter ? starterPack : {}).map(([title, k]) => [codeOf.get(title), k]));
   rule([...tally(set.starter || [])].map(String).sort().join() === [...starter].map(String).sort().join(), `wrong starter pack: ${(set.starter || []).map(name)}`);
+
+  const full = [...starter].filter(([c, k]) => copies.has(c) && (request.singleton || k >= cards.get(c).inDeck)).map(([c]) => name(c));
+  rule(!full.length, `in the packs, but players start with all they can use: ${full}`);
 
   // The collection and the cards to print.
   const have = new Map(owned);

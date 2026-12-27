@@ -227,6 +227,9 @@ function migrate(s) {
   for (const [code, v] of ownEntries(s.packStatus)) if (v === 'partial' || v === 'done') out.packStatus[code] = v;
   if (s.locked === true) out.locked = true;
   if (['all', 'nsg', 'ffg'].includes(s.publisher)) out.publisher = s.publisher;
+  // The changed draft settings. Kept as they are, whatever is in them, so that a newer version's settings survive. The Draft page
+  // checks them when it uses them (configFrom() in draft/config.js).
+  if (isObj(s.draftConfig) && JSON.stringify(s.draftConfig).length <= 100000) out.draftConfig = s.draftConfig;
   const m = isObj(s.meta) ? s.meta : {};
   for (const k of ['updated', 'changed', 'lastBackup', 'firstUnbackedChange']) if (isoDate(m[k])) out.meta[k] = m[k];
   if (count(m.changesSinceBackup)) out.meta.changesSinceBackup = count(m.changesSinceBackup);
@@ -647,7 +650,8 @@ async function viewDraft(app) {
     const { openDraft } = await import('./draft/view.js');
     if (!el.isConnected) return;
     await openDraft(el, { esc, imgUrl, imgLarge, bySet, copiesOf, toast, showText, store, printTools: draftPrintTools,
-      printings: () => [...DB.byCode.values()].filter(p => p.pack.publisher === 'nsg'), refreshCards, isEmpty: () => !Object.keys(S.owned).length, load: k => idb.get('settings', k),
+      printings: () => [...DB.byCode.values()].filter(p => p.pack.publisher === 'nsg'), refreshCards, isEmpty: () => !Object.keys(S.owned).length,
+      searchKey: loose, draftConfig: () => S.draftConfig, saveDraftConfig: v => { if (v) S.draftConfig = v; else delete S.draftConfig; save(); }, load: k => idb.get('settings', k),
       swap: (k, ok, v) => idb.swap('settings', k, ok, v), saveStatus: (...a) => saveStatus('draft', ...a) });
   } catch (e) {
     el.innerHTML = `<p class="error">Could not open the draft: ${esc(e.message)}</p><p><button class="primary" data-act="retry">Try again</button></p>`;

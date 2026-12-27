@@ -258,11 +258,19 @@ popular Standard decks (NetrunnerDB, March to December 2026), Sure Gamble in 88%
 - On this device, a player's cards include the starter pack from the first pick, also in the stats. In person, the starter packs have
   the labels S1, S2… on the pull list and in the pack contents.
 - They're stored with the draft set, so one made before there were starter packs, or by other settings, stays as it was.
-- The cards must be in the card file with a limit of at least 1, and at most 3 copies of each.
+- **The starter pack editor** opens with the gear beside the option: change the counts, remove cards, or search for one to add, which starts
+  at 1 copy. A count can't go below 1. **Reset to default** brings back the three cards. Built on 2026-12-27, before the rest of step 4.
+- **Full sets aren't in the packs:** if players start with as many copies as a deck can hold, another one is useless. That's
+  NetrunnerDB's deck limit: 3 for most cards, 1 for a few. If too few cards are left for the packs, the form says so and
+  **Make draft set** is off, as far as counting can prove it.
+- Any card in the card file can be added, also with limit 0, because you choose it yourself, but no FFG cards. This was decided on 2026-12-27; the plan first
+  asked for a limit of at least 1.
+- It's stored in `draftConfig`, see "Storing the settings". `configFrom()` in `config.js` checks it on every use: a card it can't use is left out and
+  named on the form, and counts above the deck limit are lowered to it. Changes count at once and only for new draft sets.
 
 ### Slots and singleton
 
-Two options on the form, from players' feedback. Changing the slots themselves, or the starter pack, can come later (steps 4 and 5).
+Two options on the form, from players' feedback. Changing the slots themselves can come later (step 5).
 
 **Slots**, on at first. Without them, Corp and Runner packs are random cards:
 - Every copy that may be used is as likely. No rule about card types, roles, factions or power cards counts, for a pack or the draft set.
@@ -270,7 +278,8 @@ Two options on the form, from players' feedback. Changing the slots themselves, 
 - Agenda packs don't change, with their points and other rules. A Corp deck needs agendas, and they have only one slot anyway.
 
 **Singleton**, off at first: the packs have at most 1 copy of each card, at any number of players.
-- Starter packs don't count: with both options, a starter card can be in the packs once more.
+- Starter packs keep their counts, but their cards aren't in the packs, so with 1 copy of each in the starter pack, nobody gets a second one.
+  If the starter pack has more than 1 copy of a card, the form shows a warning with a button to edit it.
 - The count of what's missing and the print list follow from it: at most 1 copy of a card for the packs, plus those for starter packs.
 - **There aren't enough different cards for 4 players or more:** they need 240 Runner cards, and 224 can be used. Then the form says for
   how many players it works, and **Make draft set** is off. The app counts this, so it changes by itself when cards are added. It's
@@ -521,7 +530,7 @@ Needed only once settings can be changed.
 
 **The Draft settings page** opens from the form, where a line shows the state: "Default", "3 changes" or "3 changes, might not work".
 It's off by default and turned on in the **⋯** menu. Until then the form doesn't have the line. The page has two parts:
-- **Cards:** search for a card and change its limit, and the starter pack.
+- **Cards:** search for a card and change its limit. The starter pack has its own editor on the form.
 - **Advanced** (step 5), closed at first, with a note that changes here can easily make packs impossible: slots, minimums, agenda
   packs, balance and the rest.
 
@@ -648,7 +657,7 @@ else itself. Until then it can use the default numbers. Each test is one small c
 | Echo's limit from 0 to 3 | It can appear |
 | Superdeep Borehole's limit from 0 to 1 | It can appear, and counts as the power card of its pack |
 | The highest limit set to 2 | No card has more than 2 copies in the packs of a 6-player table |
-| A card at 0 in the starter pack | Refused, until its limit is raised |
+| A card at 0 in the starter pack | Allowed. It's still never in packs |
 | A different starter pack | Every player gets the new one |
 | A card that was renamed or reprinted | Its limit and its place in the starter pack still apply, and a reprint gives the same packs |
 | Packs checked against other settings than they were made with | The checker reports them as broken |
@@ -692,7 +701,7 @@ the generator's saved grid draft set, which was also made from a backup.
    **Measure how long making a draft set takes on a phone**, with `tests/draft/speed.html`. Done, see "Risks". Moved here from step 2.
 
    **Then playtest**, because nothing has been playtested yet, **and release**.
-4. **Copy limits and the starter pack**, with the loader and its tests, the Draft settings page, storing the settings, the settings count, the checks on Save and their warnings, **Check now**,
+4. **Copy limits** (the starter pack is done), with the loader and its tests, the Draft settings page, storing the settings, the settings count, the checks on Save and their warnings, **Check now**,
    the "settings can't make this" result, and the broken rules in "No packs found". Off by
    default, turned on in the app's settings.
 5. **Advanced settings** (slots, minimums, balance and the rest) with finding the likely cause, if playtesting shows they're
