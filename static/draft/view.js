@@ -1,13 +1,15 @@
 // The Draft page (#draft). It has four screens: the form for a new draft set (form.js), the draft set, picking (pick.js), and the
-// finished draft. There is one draft set at a time, and the page opens where you left off. The copy limits (limits.js) are a page of
-// their own, #draft/limits.
+// finished draft. There is one draft set at a time, and the page opens where you left off. The copy limits (limits.js) and
+// slot settings (slots.js) are pages of their own, #draft/limits and #draft/slots.
 import { createDraft, applyPick, isDone, poolOf } from './rules.js';
 import { cardInfo, cardList, stagesOf } from './pools.js';
 import { showPick, poolHtml, setList, zoom } from './pick.js';
 import { createSaver, defaultName } from './save.js';
 import { withFacts } from './generate.js';
 import { limitsScreen } from './limits.js';
-import { cancel, formScreen, remember, remembered } from './form.js';
+import { slotsScreen } from './slots.js';
+import { remember, remembered } from './choices.js';
+import { cancel, formScreen } from './form.js';
 import { inPersonSection, printDialog, pullSection, viewSwitch } from './print.js';
 import { allCards, pilesOf, starterText } from './lists.js';
 import { build, copy, setHtml } from './page.js';
@@ -85,10 +87,10 @@ function takeOver() {
 /** Draws the screen if it's another one than before, and updates it. */
 function show() {
   const { el } = host, r = saver.record;
-  const [key, draw] = host.ctx.page === 'limits' ? ['limits', limitsPage] : !r ? ['form', formPage] : !r.draft ? [`set/${r.id}`, setPage] : isDone(r.draft) ? [`done/${r.id}`, donePage]
+  const [key, draw] = PAGES[host.ctx.page] ? [host.ctx.page, PAGES[host.ctx.page]] : !r ? ['form', formPage] : !r.draft ? [`set/${r.id}`, setPage] : isDone(r.draft) ? [`done/${r.id}`, donePage]
     : [`pick/${r.id}/${r.draft.picks.length}`, pickPage];
   if (screen?.key !== key) {
-    const other = screen && [screen.key, key].includes('limits');
+    const other = screen && (PAGES[screen.key] || PAGES[key]);
     screen = { key, ...draw(r) };
     if (other) window.scrollTo(0, 0);
   }
@@ -141,7 +143,8 @@ const formPage = () => formScreen(host.ctx, data, {
   onMade: record => commit(record, MADE),
 });
 
-const limitsPage = () => limitsScreen(host.ctx, data);
+/** The pages with settings, by their part of the address: #draft/limits. */
+const PAGES = { limits: () => limitsScreen(host.ctx, data), slots: () => slotsScreen(host.ctx, data) };
 
 /* ---------- 2. the draft set ---------- */
 

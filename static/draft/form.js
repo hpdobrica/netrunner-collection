@@ -1,30 +1,16 @@
 // The form for a new draft set, and making it in the background. What you typed and chose stays until a draft set is made.
+import { MAX, MIN, remember, remembered } from './choices.js';
 import { countMissing, usable, whyImpossible } from './count.js';
 import { fullSets, starterPack } from './generate.js';
 import { starterText } from './lists.js';
 import { newRecord } from './save.js';
 import { build, GEAR, plural, setHtml } from './page.js';
 import { configFrom, withStarter } from './settings.js';
+import { slotsWarning } from './slots.js';
 import { starterDialog } from './starter.js';
 
-const MIN = 2, MAX = 10, SEED_LENGTH = 40;
+const SEED_LENGTH = 40;
 const MOSTLY_MISSING = 0.75; // from this share of the draft set, Ignore collection limits starts ticked
-const CHOICES = 'draftChoices';
-
-/** The choices remembered on this device: { type, players, useDecks, starter, slots, singleton, place: 'device' | 'person' }. */
-export function remembered(ctx) {
-  const c = ctx.store.get(CHOICES, {}) || {};
-  return {
-    type: c.type === 'normal' ? 'normal' : 'grid',
-    players: Number.isInteger(c.players) && c.players >= MIN && c.players <= MAX ? c.players : MIN,
-    useDecks: c.useDecks === true,
-    starter: c.starter !== false,
-    slots: c.slots !== false,
-    singleton: c.singleton === true,
-    place: c.place === 'person' ? 'person' : 'device',
-  };
-}
-export const remember = (ctx, change) => ctx.store.set(CHOICES, { ...remembered(ctx), ...change });
 
 /** 8 small letters and digits, without lookalikes such as 0 and o. */
 function randomSeed() {
@@ -75,6 +61,8 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     <span><b>${title}</b><small>${text}</small></span></label>`;
   const type = (value, title, text) => `<label class="dr-choice"><input type="radio" name="type" value="${value}" ${f.type === value ? 'checked' : ''}>
     <span><b>${title}</b><small>${text}</small></span></label>`;
+  const withGear = (choice, act, label) => `<div class="dr-with-gear">${choice}
+    <button type="button" class="dr-gear" data-do="${act}" aria-label="${label}" title="${label}">${GEAR}</button></div>`;
   /** The draft settings as they are now. */
   const settings = () => configFrom(ctx.draftConfig(), data().facts);
   const node = build(`<form class="dr-setup">
@@ -93,14 +81,14 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
       <p data-part="empty">Your collection is empty. <a href="#welcome">Add your cards</a></p>
       <div data-part="unknown"></div>
       <h2>Options</h2>
-      <div class="dr-with-gear">${option('starter', 'Starter packs', '<span data-part="starter-text"></span>')}
-        <button type="button" class="dr-gear" data-do="edit-starter" aria-haspopup="dialog" aria-label="Edit the starter pack" title="Edit the starter pack">${GEAR}</button></div>
+      ${withGear(option('starter', 'Starter packs', '<span data-part="starter-text"></span>'), 'edit-starter', 'Edit the starter pack')}
       <div data-part="config"></div>
-      ${option('slots', 'Slots', 'Every pack has a fixed mix of card types, with enough ICE, breakers and economy. If this is off, Corp and Runner packs are random cards. Agenda packs stay the same.')}
+      ${withGear(option('slots', 'Slots', 'Every pack has a fixed mix of card types, with enough ICE, breakers and economy. If this is off, Corp and Runner packs are random cards. Agenda packs stay the same. <span data-part="slots-text"></span>'),
+        'edit-slots', 'Edit the slots')}
       ${option('singleton', 'Singleton', 'The packs have at most 1 copy of each card.')}
       <div data-part="warning" role="status"></div>
-      <div class="dr-with-gear"><div class="dr-choice"><span><b>Copy limits</b><small>How many copies of each card the packs can have. <span data-part="limits-text"></span></small></span></div>
-        <button type="button" class="dr-gear" data-do="edit-limits" aria-label="Edit the copy limits" title="Edit the copy limits">${GEAR}</button></div>
+      ${withGear('<div class="dr-choice"><span><b>Copy limits</b><small>How many copies of each card the packs can have. <span data-part="limits-text"></span></small></span></div>',
+        'edit-limits', 'Edit the copy limits')}
       ${option('ignore', 'Ignore collection limits', 'Use any card, whatever you own. You get more variety, and a list of what to print.')}
       ${option('useDecks', 'Use cards in built decks', 'If this is off, only free cards are used, so your built decks stay together.')}
       <label class="dr-seed"><b>Seed</b><small>The same seed gives the same packs, as long as your collection and the app stay the same.</small>
@@ -111,7 +99,8 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   const part = name => node.querySelector(`[data-part="${name}"]`);
   const editor = starterDialog(ctx, data, { starter: () => settings().config.starter_pack,
     change: list => { ctx.saveDraftConfig(withStarter(ctx.draftConfig(), list)); failed = ''; update(); } });
-  node.append(editor.dialog);
+  const warning = slotsWarning();
+  node.append(editor.dialog, warning.dialog);
 
   function starterHtml(config) {
     const { cards, facts } = data(), text = starterText(starterPack({ config, cards: facts, request: { starter: true } }), cards);
@@ -148,8 +137,8 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   /** What may be why no packs are found, if it isn't the seed. */
   function hintHtml() {
     const { config } = settings(), why = [fullSets({ config, cards: data().facts, request: asked() }).size > 3 && 'the starter pack',
-      config.copies.changed_limits.length && 'your copy limits'].filter(Boolean);
-    return why.length ? ` If it keeps happening, ${why.join(' or ')} may leave too few cards for the packs.` : '';
+      config.copies.changed_limits.length && 'your copy limits', f.slots && config.changed_slots.length && 'your slot settings'].filter(Boolean);
+    return why.length ? ` If it keeps happening, ${why.join(' or ')} may be the reason.` : '';
   }
 
   function makeHtml(blocked) {
@@ -179,6 +168,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     const limits = config.copies.changed_limits.length;
     part('limits-text').textContent = limits ? `You changed ${plural(limits)}.` : '';
     setHtml(part('config'), problems.length ? `<p class="banner print">Some of your draft settings can't be used: ${esc(problems.join('; '))}.</p>` : '');
+    part('slots-text').textContent = config.changed_slots.length ? `You changed the ${config.changed_slots.map(s => s === 'corp' ? 'Corp' : 'Runner').join(' and ')} slots.` : '';
     editor.update();
     part('empty').hidden = !ctx.isEmpty();
     const left = data().unknown.length;
@@ -222,6 +212,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     again: () => { f.seed = node.elements.seed.value = ''; make(randomSeed()); },
     cancel: () => { cancel(); update(); },
     'edit-starter': b => editor.open(b),
+    'edit-slots': b => warning.open(b),
     'edit-limits': () => { location.hash = '#draft/limits'; },
   };
   node.addEventListener('click', e => { const b = e.target.closest('[data-do]'); acts[b?.dataset.do]?.(b); });

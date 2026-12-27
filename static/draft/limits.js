@@ -2,11 +2,13 @@
 import { DEFAULTS } from './config.js';
 import { build, plural, setHtml } from './page.js';
 import { zoom } from './pick.js';
-import { TYPES, TYPE_NAMES } from './pools.js';
+import { SLOTS, TYPES, TYPE_NAMES } from './pools.js';
 import { configFrom, withLimit, withoutLimits } from './settings.js';
 
 const HIGHEST = DEFAULTS.copies.highest_limit;
-const NONE = { q: '', side: '', faction: '', type: '', limit: '' };
+const NONE = { q: '', side: '', faction: '', type: '', slot: '', limit: '' };
+const SIDE_SLOTS = { corp: ['ice', 'operation', 'asset', 'upgrade', 'agenda', 'flex'], runner: ['breaker', 'program', 'hardware', 'resource', 'event', 'flex'] };
+const FLEX = ['corp', 'runner'].flatMap(side => DEFAULTS.packs[side].slots.find(s => s.slot === 'flex').accepts); // the slots of cards that can fill one
 let filters = { ...NONE }; // kept while the app is open
 
 const capital = text => text[0].toUpperCase() + text.slice(1);
@@ -24,6 +26,7 @@ export function limitsScreen(ctx, data) {
       <select name="side" aria-label="Side">${options('Both sides', [['corp', 'Corp'], ['runner', 'Runner']], filters.side)}</select>
       <select name="faction" aria-label="Faction"></select>
       <select name="type" aria-label="Type"></select>
+      <select name="slot" aria-label="Slot"></select>
       <select name="limit" aria-label="Copy limit">${options('Any limit', [['changed', 'Changed'], [0, 'Not in packs'], ...Array.from({ length: HIGHEST }, (_, i) => [i + 1, `Up to ${i + 1}`])], filters.limit)}</select>
     </div>
     <div class="dr-bar"><span class="muted" role="status" data-part="count"></span><button type="button" data-do="reset-all">Reset all</button></div>
@@ -42,16 +45,18 @@ export function limitsScreen(ctx, data) {
     }).sort((a, b) => a.title.localeCompare(b.title));
   }
 
-  const matches = c => (!filters.side || c.side === filters.side) && (!filters.faction || c.faction === filters.faction) && (!filters.type || c.type === filters.type)
+  const inSlot = c => filters.slot === 'econ' ? c.roles.includes('econ') : filters.slot === 'flex' ? FLEX.includes(c.slot) : c.slot === filters.slot;
+  const matches = c => (!filters.side || c.side === filters.side) && (!filters.faction || c.faction === filters.faction) && (!filters.type || c.type === filters.type) && (!filters.slot || inSlot(c))
     && (!filters.limit || (filters.limit === 'changed' ? c.now !== c.limit : c.now === +filters.limit)) && ctx.searchKey(c.title).includes(ctx.searchKey(filters.q));
 
   function rowHtml(c) {
+    const slot = `<span class="dr-slotname" style="--sc:${SLOTS[c.slot].color}">${SLOTS[c.slot].name}</span>${FLEX.includes(c.slot) ? ' <span class="muted">+ Flex</span>' : ''}${c.roles.includes('econ') ? ' <span class="dr-tag">Economy</span>' : ''}`;
     const title = esc(c.title), type = capital(c.type), faction = esc(ctx.factionName(c.faction));
     const step = (by, sign, word) => `<button type="button" data-do="step" data-by="${by}" aria-label="${word} ${title}" ${c.now + by < 0 || c.now + by > HIGHEST ? 'disabled' : ''}>${sign}</button>`;
     return `<tr data-code="${c.code}" class="${c.now ? '' : 'unowned'} ${c.now === c.limit ? '' : 'dr-changed'}">
       <td class="card"><span class="dot" style="--fc:${ctx.factionColor(c.faction)}"></span><button type="button" class="dr-link" data-do="zoom">${title}</button>
-        <small class="muted">${type} · ${faction}${c.owned ? ` · own ${c.owned}` : ''}</small></td>
-      <td>${type}</td><td>${faction}</td><td>${c.owned || ''}</td>
+        <small class="muted">${type} · ${faction}${c.owned ? ` · own ${c.owned}` : ''}<br>${slot}</small></td>
+      <td>${type}</td><td>${faction}</td><td>${slot}</td><td>${c.owned || ''}</td>
       <td><span class="stepper">${step(-1, '−', 'Fewer')}<span class="n">${c.now}</span>${step(1, '+', 'More')}</span>
         ${c.now === c.limit ? '' : `<button type="button" class="dr-reset" data-do="reset" aria-label="Reset ${title} to ${c.limit}">Reset to ${c.limit}</button>`}</td></tr>`;
   }
@@ -62,7 +67,7 @@ export function limitsScreen(ctx, data) {
     node.querySelector('[data-do="reset-all"]').disabled = !changed && !configFrom(ctx.draftConfig(), data().facts).problems.length;
   }
   function draw(all) {
-    setHtml(part('rows'), shown.size ? `<table class="list"><thead><tr><th>Card</th><th>Type</th><th>Faction</th><th>Owned</th><th>Copy limit</th></tr></thead>
+    setHtml(part('rows'), shown.size ? `<table class="list"><thead><tr><th>Card</th><th>Type</th><th>Faction</th><th>Slot</th><th>Owned</th><th>Copy limit</th></tr></thead>
       <tbody>${all.filter(c => shown.has(c.code)).map(rowHtml).join('')}</tbody></table>` : '<p class="empty">No cards match these filters.</p>');
     drawCount(all);
   }
@@ -74,10 +79,13 @@ export function limitsScreen(ctx, data) {
     // Both sides have a Neutral.
     for (const f of factions) if (!filters.side && f[0].startsWith('neutral-')) f[1] += ` ${capital(f[0].slice(8))}`;
     const types = (filters.side ? TYPES[filters.side] : Object.values(TYPES).flat()).map(t => [t, TYPE_NAMES[t]]);
+    const slots = [...[...new Set(filters.side ? SIDE_SLOTS[filters.side] : Object.values(SIDE_SLOTS).flat())].map(s => [s, SLOTS[s].name]), ['econ', 'Economy cards']];
+    if (!slots.some(([s]) => s === filters.slot)) filters.slot = '';
     if (!factions.some(([f]) => f === filters.faction)) filters.faction = '';
     if (!types.some(([t]) => t === filters.type)) filters.type = '';
     setHtml(field('faction'), options('Any faction', factions.sort((a, b) => a[1].localeCompare(b[1])).map(([v, l]) => [esc(v), esc(l)]), filters.faction));
     setHtml(field('type'), options('Any type', types, filters.type));
+    setHtml(field('slot'), options('Any slot', slots, filters.slot));
     shown = new Set(all.filter(matches).map(c => c.code));
     draw(all);
   }

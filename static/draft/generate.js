@@ -181,7 +181,7 @@ function makePart(config, kind, players, size, useSlots) {
   for (let r = 1; r <= rounds; r++) {
     const n = new Map([...recipe].map(([sl, k]) => [sl, Math.floor(k + EPS)]));
     // Places left over by rounding down go to the slots that are furthest behind.
-    const behind = [...recipe].map(([sl, k]) => [sl, given.get(sl) + n.get(sl) - k * r]).sort((a, b) => a[1] - b[1]);
+    const behind = [...recipe].filter(([, k]) => k).map(([sl, k]) => [sl, given.get(sl) + n.get(sl) - k * r]).sort((a, b) => a[1] - b[1]);
     for (const [sl] of behind.slice(0, size - sum(n.values()))) n.set(sl, n.get(sl) + 1);
     for (const [sl, k] of n) given.set(sl, given.get(sl) + k);
     layout.push([...n].flatMap(([sl, k]) => Array(k).fill(sl)));
@@ -203,12 +203,15 @@ function makePart(config, kind, players, size, useSlots) {
   }
   if (!useSlots) return part;
   for (const { role, min } of minimums.per_player[side]) limits.set(role, [Math.ceil(min * players - EPS), Infinity]);
+  // The three types share the slots. Rounding up can ask for more than fit, if there are few slots. It never does with the usual ones.
+  const [types, home] = kind === 'corp' ? [ICE_TYPES, 'ice'] : [BREAKERS, 'breaker'], fit = Math.floor(slots.get(home) / types.length);
+  for (const type of types) if (limits.has(type)) limits.set(type, [Math.min(limits.get(type)[0], fit), Infinity]);
   for (const sl of flexTypes) limits.set(sl, [slots.get(sl), Infinity]);
 
   // The numbers per pack are for a pack of the standard size. Grids get them rounded down, which makes some
   // rules weaker: "at least 1 barrier" becomes 0.6 and then 0, so about 1 in 10 Corp grids lacks an ICE type. The draft set as
   // a whole still has enough. Look at it again after playtesting, see "Risks" in the plan.
-  const scaled = k => Math.floor(k * size / standard);
+  const scaled = k => Math.floor(k * size / standard + EPS);
   for (const { role, min, max } of minimums.per_pack[side]) {
     packLimits.set(role, [scaled(min ?? 0), max == null ? Infinity : max && Math.max(1, scaled(max))]);
   }

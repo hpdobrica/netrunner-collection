@@ -36,6 +36,30 @@
 .dr-add input { margin-top: 6px; }
 .dr-starter .dr-bar { margin-top: 14px; }
 
+/* The slot settings. --sc: a slot's colour. Dark text reads on all of them. */
+.dr-slots { max-width: 900px; margin: 0 auto; }
+.dr-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.dr-sides .dr-part { margin: 0; }
+.dr-sides h2 { margin: 0; }
+.dr-squares { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0; }
+.dr-squares span { display: grid; place-items: center; height: 44px; border-radius: 6px; background: var(--sc); color: #0b0e14; font-weight: 700; font-size: 13px; }
+.dr-squares .open { border: 2px dashed var(--muted); background: none; }
+.dr-squares .over { outline: 3px solid var(--bad); outline-offset: -3px; }
+.dr-bad { color: var(--bad); font-weight: 600; }
+.dr-slots ul { list-style: none; margin: 0 0 10px; padding: 0; }
+.dr-slots li { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); }
+.dr-swatch { flex: none; width: 16px; height: 16px; border-radius: 4px; background: var(--sc, none); }
+.dr-what { flex: 1; min-width: 0; }
+.dr-what small { display: block; font-size: 12px; }
+.dr-econ { border-top: 2px solid var(--line); }
+.dr-save { position: sticky; bottom: var(--bar); z-index: 5; display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 0; background: var(--bg); border-top: 1px solid var(--line); }
+.dr-save > span { flex: 1; color: var(--muted); }
+.modal-box.dr-warning { display: block; }
+.dr-warning h2 { margin-right: 40px; }
+.dr-warning ul { padding-left: 20px; }
+.dr-slotname { padding-left: 6px; border-left: 4px solid var(--sc); white-space: nowrap; }
+.dr-tag { padding: 1px 6px; border-radius: 4px; background: var(--panel2); font-size: 11px; white-space: nowrap; }
+
 /* The copy limits. The search stays under the top bar. */
 .dr-limits { max-width: 900px; margin: 0 auto; }
 .dr-search { position: sticky; top: 52px; z-index: 5; padding: 8px 0; background: var(--bg); }
@@ -149,7 +173,8 @@
 .dr-big button { display: block; width: 100%; margin-top: 8px; }
 
 @media (max-width: 640px) {
-  .dr-limits :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4)) { display: none; }
+  .dr-limits :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) { display: none; }
+  .dr-sides { grid-template-columns: 1fr; }
   .dr-limits td.card small { display: block; margin-left: 16px; }
   .dr-limits td:last-child { text-align: right; }
   .dr-reset { display: block; margin: 4px 0 2px auto; }

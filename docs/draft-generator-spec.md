@@ -54,6 +54,8 @@ In `static/draft/`:
 |---|---|
 | `config.js` | The default settings |
 | `settings.js` | The user's changes to them: reads and checks what is stored, and gives what to store |
+| `limits.js`, `slots.js` | The copy limits page and the slot settings |
+| `choices.js` | The choices on the form, remembered on the device |
 | `count.js` | Counts what a draft set would be short of, without making packs |
 | `cards.json` | The reviewed card file |
 | `generate.js` | The generator. No page, storage or network access |
@@ -126,7 +128,8 @@ The full defaults, with the values the Python generator uses today:
         {"slot": "ice", "count": 6},
         {"slot": "operation", "count": 4},
         {"slot": "asset", "count": 4},
-        {"slot": "upgrade", "count": 1}
+        {"slot": "upgrade", "count": 1},
+        {"slot": "flex", "count": 0, "accepts": ["operation", "asset", "upgrade"]}
       ]
     },
     "runner": {
@@ -293,7 +296,7 @@ popular Standard decks (NetrunnerDB, March to December 2026), Sure Gamble in 88%
 
 ### Slots and singleton
 
-Two options on the form, from players' feedback. Changing the slots themselves can come later (step 5).
+Two options on the form, from players' feedback. The slots themselves can be changed too, see "Slot settings".
 
 **Slots**, on at first. Without them, Corp and Runner packs are random cards:
 - Every copy that may be used is as likely. No rule about card types, roles, factions or power cards counts, for a pack or the draft set.
@@ -307,6 +310,52 @@ Two options on the form, from players' feedback. Changing the slots themselves c
 - **There aren't enough different cards for 4 players or more:** they need 240 Runner cards, and 224 can be used. Then the form says for
   how many players it works, and **Make draft set** is off. The app counts this, so it changes by itself when cards are added. It's
   enough for a grid draft.
+
+### Slot settings
+
+Decided and built on 2026-12-27. The gear beside *Slots* opens `#draft/slots`, where you choose how many slots of each kind a pack has,
+separately for Corp and Runner.
+
+**A warning comes first.** These are advanced settings, so the gear opens a short dialog: you get the packs you ask for, but the app may not find
+any, or the decks may not be playable. **Continue** opens the page.
+
+**The page, for each side:**
+- **15 squares, 5 in a row,** one for each slot of a pack, in the colour of its kind and with a short name, so colour isn't the only sign. Missing
+  slots are empty squares, and those above 15 have a red border.
+- **A line for each kind** with its colour, what it takes, and minus and plus. The squares follow at once.
+- **Economy cards, at least:** a line of its own, without squares. Economy isn't a slot: an economy card is an operation, asset, event, resource,
+  hardware or program, and takes that slot.
+- **Reset to default,** for each side.
+- A note that this is for packs of 15, and that the 9-card grids get the same mix, scaled down.
+
+**Saving.** Unlike the other editors, changes wait for **Save**, because the numbers are wrong while you move a slot from one kind to another. Unsaved
+changes stay while the app is open.
+
+| Problem | What happens |
+|---|---|
+| Not exactly 15 slots; no ICE or no breaker slot; no draft type or table size can work, by counting | A red message, and **Save** is off |
+| Some table sizes can't work, by counting; no economy | A yellow message. You can save |
+| Counting can't tell | Nothing. If no packs are found, the form says that your slots may be the reason |
+
+**The minimums follow the slots,** or almost every change would be impossible: 5 barriers per player don't fit in 3 ICE slots per pack.
+`withSlots()` in `settings.js` works them out, so the generator only sees other numbers:
+- Barriers, code gates, sentries and end-the-run ICE scale with the ICE slots, and breaker types with the breaker slots.
+- Corp has a flex slot too, for any operation, asset or upgrade. It starts at 0, so the default packs are the same as without it.
+- Consoles scale down with the hardware slots, but never up, because a pack has at most 1.
+- Economy per player follows your number per pack.
+- With few breaker slots, rounding up could ask for more than fit, so each type needs at most a third of them.
+
+Tried on 2026-12-27: every move of one slot and one economy card more or fewer, for 5 kinds of table. Counting ruled out 19 of 250, and the others all
+gave packs. It's a test now. Bigger changes can still fail without counting seeing it, mostly in singleton.
+
+**On the copy limits page,** each card shows its slot, with a filter. A card has exactly one, which follows from its type; fracters, decoders and
+killers have the breaker slot instead of the program slot. Events, resources and hardware can also fill a Runner flex slot, and operations, assets and
+upgrades a Corp one, shown as "Resources + Flex". Economy cards are marked, and can be
+filtered too.
+
+**Stored** as in "Merging your changes", but a changed side stores all its slots, since they have to add up to 15:
+`{"packs": {"corp": {"slots": [{"slot": "ice", "count": 5}, …]}}, "minimums": {"per_pack": {"corp": [{"role": "econ", "min": 4}]}}}`.
+A side that can't be used, for example with 14 slots, falls back to the default, and the form says so.
 
 ### What the loader rejects
 
@@ -726,8 +775,8 @@ the generator's saved grid draft set, which was also made from a backup.
 
    **Then playtest**, because nothing has been playtested yet, **and release**.
 4. **The starter pack editor and the copy limits page.** Done on 2026-12-27, on for everyone, with checks by counting only.
-5. **Advanced settings** (slots, minimums, balance and the rest) with finding the likely cause, if playtesting shows they're
-   needed.
+5. **Slot settings.** Done on 2026-12-27, see "Slot settings". The rest of the advanced settings (other minimums, agenda packs, balance), with finding
+   the likely cause, only if playtesting shows they're needed.
 
 **One changelog entry for the whole feature.** Steps 1–3 are released together: nothing goes to `main`, and so to users,
 before step 3 is done. Every commit that changes `static/` still needs a `VERSION` bump, and until then says
@@ -736,6 +785,9 @@ entry, including that the Collection tab is now called Cards and that the tabs a
 
 ## Possible later improvements
 
+- **Sharing draft settings.** People will make their own setup and want to give it to others. A backup has it, but restoring one also replaces the
+  collection. Ideas: a backup of only the collection or only the draft settings, and restoring only one part of a full backup. `draftConfig` is
+  already a separate field with only the changes, so it's small enough for a text or link to paste. Noted on 2026-12-27.
 - **Saving several draft sets**, to run them again. It needs a list where you can open and delete them. Their cards have to be saved,
   not only the seed, because the seed gives other packs once the collection changes.
 - **Optional print suggestions.** When the collection is big enough, Python also suggests up to 10 cards to print: more copies of

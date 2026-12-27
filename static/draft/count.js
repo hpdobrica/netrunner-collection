@@ -1,10 +1,11 @@
 // Counting, without making packs: what a draft set would be short of. No page or storage access.
+import { DEFAULTS } from './config.js';
 import { FACTIONS, GRID, setAside, starterPack, sum, supply, tableFor } from './generate.js';
 
 const MIN_PLAYERS = 2;
 // What a draft set can be short of, for people. Slots, then roles, then factions.
 const NAMES = { ice: 'ICE', operation: 'operations', asset: 'assets', upgrade: 'upgrades', agenda: 'agendas', breaker: 'icebreakers', program: 'programs',
-  hardware: 'hardware', resource: 'resources', event: 'events', flex: 'events, resources and hardware', any: 'cards',
+  hardware: 'hardware', resource: 'resources', event: 'events', flex: 'cards for the flex slots', any: 'cards',
   barrier: 'barriers', gate: 'code gates', sentry: 'sentries', etr: 'end-the-run ICE', econ: 'economy cards', fracter: 'fracters', decoder: 'decoders',
   killer: 'killers', console: 'consoles',
   'haas-bioroid': 'Haas-Bioroid cards', jinteki: 'Jinteki cards', nbn: 'NBN cards', 'weyland-consortium': 'Weyland cards', anarch: 'Anarch cards',
@@ -17,8 +18,19 @@ function shortOf(t, part, have) {
   const spare = sum(part.flexTypes.map(sl => Math.max(0, -left.get(sl))));
   const types = [...left].map(([sl, k]) => ({ what: sl, short: sl === 'flex' ? k - spare : k })).filter(x => x.short > 0);
   const roles = [...part.limits].filter(([tag]) => !['points', 'heavy', 'power', ...part.slots.keys()].includes(tag))
-    .map(([role, [lo]]) => ({ what: role, short: lo - copies.filter(c => c.tags.includes(role)).length })).filter(x => x.short > 0);
+    .map(([role, [lo]]) => ({ what: role, short: lo - roomFor(part, copies.filter(c => c.tags.includes(role))) })).filter(x => x.short > 0);
   return { copies, types, roles };
+}
+
+/** How many of these copies fit in the slots of a part. */
+function roomFor(part, copies) {
+  let fit = 0, spare = 0; // spare: could go in a flex slot
+  for (const [sl, places] of part.slots) {
+    const n = copies.filter(c => c.type === sl).length;
+    fit += Math.min(n, places);
+    if (part.flexTypes.includes(sl)) spare += Math.max(0, n - places);
+  }
+  return fit + Math.min(spare, part.slots.get('flex') || 0);
 }
 
 /**
@@ -44,10 +56,11 @@ export function countMissing(input) {
 /**
  * What a draft set would be short of if you owned every card, as text such as "Corp economy cards", or []. Then it can't be made. It
  * only counts, so [] doesn't prove that packs are possible. input: { config, cards, request }, the request without a seed.
+ * kind: only the 'corp', 'runner' or 'agenda' packs.
  */
-export function whatsShort(input) {
+export function whatsShort(input, kind) {
   const t = tableFor(input), all = new Map(input.cards.map(c => [c.code, Infinity]));
-  return t.parts.flatMap(part => {
+  return t.parts.filter(part => !kind || part.kind === kind).flatMap(part => {
     const { copies, types, roles } = shortOf(t, part, all), side = part.kind === 'agenda' ? '' : part.kind === 'corp' ? 'Corp ' : 'Runner ';
     return [...types, ...roles].sort((a, b) => b.short - a.short).map(x => side + NAMES[x.what]).concat(shortFactions(part, copies).map(f => NAMES[f]));
   });
@@ -77,6 +90,9 @@ export function whyImpossible({ config, cards, request }) {
   }
   if (config.copies.changed_limits.length && enough({}, { ...config, copies: { ...config.copies, changed_limits: [] } })) {
     return `Too few ${what} are left for the packs, because of your copy limits. Raise some of them.`;
+  }
+  if (config.changed_slots?.length && enough({}, { ...config, packs: DEFAULTS.packs, minimums: DEFAULTS.minimums })) {
+    return `Too few ${what} for the packs, because of your slot settings. Change the slots${request.type === 'normal' && request.players > MIN_PLAYERS ? ', or draft with fewer players' : ''}.`;
   }
   if (!request.singleton) return `There aren't enough ${what} for this draft set.`;
   let most = request.type === 'normal' ? request.players - 1 : 0;

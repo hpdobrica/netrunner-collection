@@ -11,7 +11,8 @@ export const DEFAULTS = {
         {slot: 'ice', count: 6},
         {slot: 'operation', count: 4},
         {slot: 'asset', count: 4},
-        {slot: 'upgrade', count: 1}
+        {slot: 'upgrade', count: 1},
+        {slot: 'flex', count: 0, accepts: ['operation', 'asset', 'upgrade']}
       ]
     },
     runner: {

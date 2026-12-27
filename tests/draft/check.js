@@ -12,6 +12,9 @@ const STARTER = { 'Hedge Fund': 2, 'Spin Doctor': 2, 'Sure Gamble': 2 };
 // Sets by NISEI whose cards are FFG's own, down to the print. FFG cards are never in packs. Later reprints are Null Signal's.
 const FFG_PRINT = ['sc19', 'sm'];
 
+// The slots of a pack of 15, and the economy cards it has at least.
+const MIX = { corp: { ice: 6, operation: 4, asset: 4, upgrade: 1, flex: 0, econ: 3 }, runner: { breaker: 2, program: 2, hardware: 2, resource: 3, event: 4, flex: 2, econ: 2 } };
+
 const total = list => list.reduce((a, b) => a + b, 0);
 const tally = list => { const m = new Map(); for (const x of list) m.set(x, (m.get(x) || 0) + 1); return m; };
 
@@ -28,8 +31,9 @@ export function checkerCards(file, printings) {
 /**
  * Every broken rule, as text. set: what makeDraftSet returns (prints can be left out). request: what was asked for.
  * owned: Map of code -> copies. cards: from checkerCards(). starterPack: title -> copies, what every player starts with.
+ * mix: the slots, if they aren't the usual ones. The minimums for ICE and breakers go up and down with them.
  */
-export function check(set, request, owned, cards, starterPack = STARTER) {
+export function check(set, request, owned, cards, starterPack = STARTER, mix = MIX) {
   const bad = [], rule = (ok, message) => { if (!ok) bad.push(message); };
   const even = (counts, what) => rule(Math.max(...counts) - Math.min(...counts) <= 1, `${what} uneven: ${counts}`);
   // A grid draft is for 2 players, but its Corp and Runner grids are for 3.
@@ -80,6 +84,7 @@ export function check(set, request, owned, cards, starterPack = STARTER) {
 
   const has = (c, role) => cards.get(c).roles.includes(role);
   const part = k => k * size / 15, lo = k => Math.floor(part(k)), hi = k => Math.ceil(part(k));
+  const { corp, runner } = mix, ices = corp.ice / 6, brks = runner.breaker / 2, consoles = Math.min(1, runner.hardware / 2);
   for (const p of set.packs) {
     const ts = p.cards, what = `${p.kind} r${p.round} s${p.seat}`, side = p.kind === 'runner' ? 'runner' : 'corp';
     const num = role => ts.filter(c => has(c, role)).length, slots = tally(ts.map(c => cards.get(c).slot)), slot = s => slots.get(s) || 0;
@@ -103,20 +108,20 @@ export function check(set, request, owned, cards, starterPack = STARTER) {
       continue;
     }
     rule(ts.length === size, `${what}: ${ts.length} cards`);
-    const fixed = side === 'corp' ? { ice: 6, operation: 4, asset: 4, upgrade: 1 } : { breaker: 2, program: 2 };
-    const loose = side === 'corp' ? {} : { hardware: 2, resource: 3, event: 4 };
+    const fixed = side === 'corp' ? { ice: corp.ice } : { breaker: runner.breaker, program: runner.program };
+    const loose = side === 'corp' ? { operation: corp.operation, asset: corp.asset, upgrade: corp.upgrade } : { hardware: runner.hardware, resource: runner.resource, event: runner.event };
     for (const [s, k] of Object.entries(fixed)) rule(lo(k) <= slot(s) && slot(s) <= hi(k), `${what}: ${slot(s)} ${s}`);
-    for (const [s, k] of Object.entries(loose)) rule(lo(k) <= slot(s) && slot(s) <= hi(k) + hi(2), `${what}: ${slot(s)} ${s}`);
+    for (const [s, k] of Object.entries(loose)) rule(lo(k) <= slot(s) && slot(s) <= hi(k) + hi(mix[side].flex), `${what}: ${slot(s)} ${s}`);
     rule([...slots.keys()].every(s => s in fixed || s in loose), `${what}: wrong card types`);
     if (side === 'corp') {
-      for (const t of ICE) rule(num(t) >= lo(1), `${what}: ${num(t)} ${t}`);
-      rule(num('etr') >= lo(4), `${what}: ${num('etr')} end-the-run ICE`);
-      rule(num('econ') >= lo(3), `${what}: ${num('econ')} economy`);
+      for (const t of ICE) rule(num(t) >= lo(ices), `${what}: ${num(t)} ${t}`);
+      rule(num('etr') >= lo(4 * ices + 1e-9), `${what}: ${num('etr')} end-the-run ICE`);
+      rule(num('econ') >= lo(corp.econ), `${what}: ${num('econ')} economy`);
     } else {
       const types = tally(ts.filter(c => cards.get(c).slot === 'breaker').map(c => BRK.find(b => has(c, b))));
-      rule(Math.max(0, ...types.values()) <= Math.ceil(hi(2) / 3), `${what}: breakers of the same type`);
+      rule(Math.max(0, ...types.values()) <= Math.ceil(hi(runner.breaker) / 3), `${what}: breakers of the same type`);
       rule(num('console') <= Math.max(1, lo(1)), `${what}: ${num('console')} consoles`);
-      rule(num('econ') >= lo(2), `${what}: ${num('econ')} economy`);
+      rule(num('econ') >= lo(runner.econ), `${what}: ${num('econ')} economy`);
     }
   }
 
@@ -124,13 +129,15 @@ export function check(set, request, owned, cards, starterPack = STARTER) {
 
   // Minimums for the whole draft set, per player.
   const count = role => all.filter(c => has(c, role)).length;
-  for (const r of ICE) rule(count(r) >= 5 * n, `draft set: ${count(r)} ${r}`);
-  for (const r of BRK) rule(count(r) >= 2.4 * n, `draft set: ${count(r)} ${r}`);
-  rule(count('etr') >= 13 * n, `draft set: ${count('etr')} end-the-run ICE`);
-  rule(count('console') >= 1.6 * n, `draft set: ${count('console')} consoles`);
+  for (const r of ICE) rule(count(r) >= 5 * ices * n - 1e-6, `draft set: ${count(r)} ${r}`);
+  const places = total(BRK.map(count)); // with few breaker slots, a third of them is enough
+  for (const r of BRK) rule(count(r) >= Math.min(2.4 * brks * n - 1e-6, Math.floor(places / 3)), `draft set: ${count(r)} ${r}`);
+  rule(count('etr') >= 13 * ices * n - 1e-6, `draft set: ${count('etr')} end-the-run ICE`);
+  rule(count('console') >= 1.6 * consoles * n - 1e-6, `draft set: ${count('console')} consoles`);
   for (const side of Object.keys(MAIN)) {
     const k = set.packs.filter(p => p.kind === side).flatMap(p => p.cards).filter(c => has(c, 'econ')).length;
-    rule(k >= 10.8 * n, `draft set: ${k} ${side} economy`);
+    const usual = MIX[side].econ, want = mix[side].econ; // more in every pack is enough, fewer lowers it as much
+    rule(k >= 10.8 * Math.min(1, want / usual) * n - 1e-6, `draft set: ${k} ${side} economy`);
   }
 
   // ICE to breaker ratio within 20%, as shares of the typed cards.

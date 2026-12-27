@@ -7,18 +7,32 @@ export const TYPES = {
 };
 export const TYPE_NAMES = { ice: 'Ice', operation: 'Operations', asset: 'Assets', upgrade: 'Upgrades', agenda: 'Agendas',
   program: 'Programs', hardware: 'Hardware', resource: 'Resources', event: 'Events' };
+/** The slots: name, a short one for the squares, what they take, and the colour. ICE, breakers and so on: see the glossary. */
+export const SLOTS = {
+  ice: { name: 'ICE', short: 'ICE', takes: 'All ICE', color: '#6fa0f5' },
+  operation: { name: 'Operations', short: 'Op', takes: 'All operations', color: '#e8b13a' },
+  asset: { name: 'Assets', short: 'Ast', takes: 'All assets', color: '#52c886' },
+  upgrade: { name: 'Upgrades', short: 'Upg', takes: 'All upgrades', color: '#c08cf0' },
+  agenda: { name: 'Agendas', short: 'Agd', takes: 'Only in agenda packs', color: '#e5798c' },
+  breaker: { name: 'Breakers', short: 'Brk', takes: 'Fracters, decoders and killers', color: '#f08a4b' },
+  program: { name: 'Programs', short: 'Prg', takes: 'All other programs', color: '#6fa0f5' },
+  hardware: { name: 'Hardware', short: 'Hw', takes: 'All hardware, consoles too', color: '#52c886' },
+  resource: { name: 'Resources', short: 'Res', takes: 'All resources', color: '#c08cf0' },
+  event: { name: 'Events', short: 'Ev', takes: 'All events', color: '#e8b13a' },
+  flex: { name: 'Flex', short: 'Flex', takes: { corp: 'Any operation, asset or upgrade', runner: 'Any event, resource or hardware' }, color: '#a9b1bf' },
+};
 /** Agenda points a 40-44 card Corp deck needs. */
 export const POINTS_NEEDED = 18;
 
 /**
- * What the Draft page knows about the cards: code -> { title, side, type, roles, points, printing }. file: the card file. facts:
+ * What the Draft page knows about the cards: code -> { title, side, type, slot, roles, points, printing }. file: the card file. facts:
  * the cards from withFacts(). Cards the device's card data doesn't have are in it too, without agenda points.
  */
 export function cardInfo(file, facts) {
   const known = new Map(facts.map(c => [c.code, c]));
   return Object.fromEntries(file.map(c => {
     const type = c.slot === 'breaker' ? 'program' : c.slot, side = TYPES.corp.includes(type) ? 'corp' : 'runner', k = known.get(c.code);
-    return [c.code, { title: c.title, side, type, roles: c.roles, points: k?.points || 0, printing: k?.printing || c.code }];
+    return [c.code, { title: c.title, side, type, slot: c.slot, roles: c.roles, points: k?.points || 0, printing: k?.printing || c.code }];
   }));
 }
 

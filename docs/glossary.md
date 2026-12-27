@@ -56,7 +56,8 @@ pack.
 | **Seed** | The text the random choices start from, such as `2af3d47k` | draft set number |
 | **Draft settings** | The rules for making a draft set. `config` in the code | |
 | **Card file** | `static/draft/cards.json`: our reviewed facts about each card, such as its roles and copy limit | |
-| **Slot** | A place in a pack for one type of card | |
+| **Slot** | A place in a pack for one type of card. Every card has one slot. Economy is a role, not a slot | |
+| **Slot settings** | The page where you change how many slots of each kind a pack has | |
 | **Flex slot** | A slot that takes any of several card types | |
 | **Without slots** | Corp and Runner packs of random cards. The option on the form is called *Slots* | |
 | **Full set** | As many copies of a card as a deck can hold, usually 3. Not a set, which is a product | playset |
