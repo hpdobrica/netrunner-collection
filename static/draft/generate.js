@@ -23,7 +23,7 @@ const ICE_TYPES = ['barrier', 'gate', 'sentry'];
 const BREAKERS = ['fracter', 'decoder', 'killer']; // each beats the ICE type at the same place above
 const FACTIONS = { corp: ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium'], runner: ['anarch', 'criminal', 'shaper'] };
 // A grid draft is for 2 players. It's sized for 3, because about a third of every grid is left over.
-const GRID = { players: 2, sizedFor: 3, packSize: 9 };
+export const GRID = { players: 2, sizedFor: 3, packSize: 9 };
 // Sets by NISEI whose cards are FFG's own, down to the print. FFG cards are never in drafts.
 const FFG_PRINT = ['sc19', 'sm'];
 const X_ADVANCEMENTS = 5; // Blood in the Water costs X, the cards in the Runner's grip: normally about 5
@@ -42,13 +42,13 @@ class Short extends Error {
   constructor(rules) { super(rules.join(', ')); this.rules = rules; }
 }
 
-const sum = list => { let n = 0; for (const v of list) n += v; return n; };
+export const sum = list => { let n = 0; for (const v of list) n += v; return n; };
 const outside = (n, lo, hi) => n < lo ? lo - n : n > hi ? n - hi : 0;
 
 /**
  * Adds NetrunnerDB's facts to the cards of the card file. file: cards.json. printings: NetrunnerDB's cards.
  * -> { cards, unknown }: the cards for makeDraftSet, in the same order, and the ones NetrunnerDB's data doesn't have.
- * canStart: it may be in a starter pack, also if it's never in packs. deckLimit: the copies a deck can hold.
+ * ffg: it has FFG's own print, so it's never in a draft. deckLimit: the copies a deck can hold.
  * printing: the code to look a card up by in that data. It only differs from code if the card was found by its title.
  */
 export function withFacts(file, printings) {
@@ -58,7 +58,7 @@ export function withFacts(file, printings) {
     const p = byCode.get(c.code) || byTitle.get(c.title);
     if (!p) { unknown.push(c); continue; }
     cards.push({ ...c, printing: p.code, side: p.side_code, faction: p.faction_code, points: p.agenda_points ?? 0,
-      advancements: p.advancement_cost ?? X_ADVANCEMENTS, canStart: !FFG_PRINT.includes(p.pack_code), deckLimit: p.deck_limit ?? 3 });
+      advancements: p.advancement_cost ?? X_ADVANCEMENTS, ffg: FFG_PRINT.includes(p.pack_code), deckLimit: p.deck_limit ?? 3 });
   }
   return { cards, unknown };
 }
@@ -128,7 +128,7 @@ export function fullSets({ config, cards, request }) {
 }
 
 /** Takes everyone's starter pack out of the collection. -> { rest, short }: Maps of what is left, and of the copies you don't have. */
-function setAside({ owned, request }, starter) {
+export function setAside({ owned, request }, starter) {
   const rest = new Map(owned), short = new Map(), players = request.type === 'grid' ? GRID.players : request.players;
   for (const code of starter) {
     const have = rest.get(code) || 0, take = Math.min(have, players);
@@ -136,41 +136,6 @@ function setAside({ owned, request }, starter) {
     if (take < players) short.set(code, (short.get(code) || 0) + players - take);
   }
   return { rest, short };
-}
-
-/**
- * How many cards you'd have to print at least, without making packs: { missing, total }. input: as for makeDraftSet, without a
- * seed and randomFrom. It leaves out the rules that depend on the exact mix, such as faction balance.
- */
-export function countMissing(input) {
-  const t = tableFor(input), starter = starterPack(input), { rest: have, short } = setAside(input, starter);
-  let missing = sum(short.values()), total = starter.length * (input.request.type === 'grid' ? GRID.players : t.players);
-  for (const part of t.parts) {
-    total += part.size * part.count;
-    const copies = supply(t, part, have, false), left = new Map([...part.slots].map(([sl, k]) => [sl, k - copies.filter(c => c.type === sl).length]));
-    // What a type has too much of can fill the flex slots.
-    const spare = sum(part.flexTypes.map(sl => Math.max(0, -left.get(sl))));
-    const types = sum([...left].map(([sl, k]) => Math.max(0, sl === 'flex' ? k - spare : k)));
-
-    const roles = [...part.limits].filter(([tag]) => !['points', 'heavy', 'power', ...part.slots.keys()].includes(tag))
-      .map(([role, [lo]]) => ({ role, short: lo - copies.filter(c => c.tags.includes(role)).length })).filter(r => r.short > 0);
-    // Shortages of two roles only add up if no card has both, such as a barrier and an economy card.
-    const together = (a, b) => t.cards.some(c => c.limit && c.side === part.side && c.roles.includes(a) && c.roles.includes(b));
-    const most = (from, used) => Math.max(0, ...from.map((r, i) => used.some(u => together(u, r.role)) ? 0
-      : r.short + most(from.slice(i + 1), [...used, r.role])));
-    // One card can fill both a type and a role.
-    missing += Math.max(types, most(roles, []));
-  }
-  return { missing, total };
-}
-
-/**
- * Whether there are enough cards for a draft set if you owned them all. Singleton packs for many players need more different cards
- * than there are. It only counts, like countMissing, so true doesn't prove that packs are possible. request: without a seed.
- */
-export function enoughCards({ config, cards, request }) {
-  const all = new Map(cards.map(c => [c.code, Infinity]));
-  return !countMissing({ config, cards, owned: all, request }).missing;
 }
 
 const printList = ({ cards }, prints) => cards.filter(c => prints.get(c.code) > 0).map(c => ({ code: c.code, n: prints.get(c.code) }));
@@ -184,7 +149,7 @@ const add = (owned, prints) => {
 /* ---------- what to make ---------- */
 
 /** Everything about a request that doesn't change while searching. */
-function tableFor({ config, cards, request, randomFrom }) {
+export function tableFor({ config, cards, request, randomFrom }) {
   const grid = request.type === 'grid';
   const players = grid ? GRID.sizedFor : request.players;
   if (!(Number.isInteger(players) && players >= 2)) throw new Error('A draft needs at least 2 players.');
@@ -276,7 +241,7 @@ function copyLimit({ config: { copies }, singleton }, card, players) {
  * The copies a part may use. tags: everything that is counted for the rules.
  * missing: what using a copy costs that still has to be printed, 0 if it's owned.
  */
-function supply(t, part, owned, printsOk) {
+export function supply(t, part, owned, printsOk) {
   const out = [];
   for (const card of t.cards) {
     const agenda = card.slot === 'agenda';

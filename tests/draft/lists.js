@@ -1,7 +1,7 @@
 // Tests of what the Draft page works out from a draft set: the count of what's missing, the print list, the pull list and the
 // pack labels.
 import { DEFAULTS } from '../../static/draft/config.js';
-import { countMissing } from '../../static/draft/generate.js';
+import { countMissing } from '../../static/draft/count.js';
 import { allCards, labelled, labelKey, packsText, pilesOf, pileText, printRows, printText, pullList, pullNotes, pullText, sourcesOf, starterPiles, starterText, toPrint } from '../../static/draft/lists.js';
 import { SAMPLES, cards, run, sample } from './data.js';
 

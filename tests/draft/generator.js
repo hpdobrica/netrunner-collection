@@ -1,9 +1,9 @@
 // Tests of the random numbers, the card file, the checker and the generator. Add ?seeds=20 to the address for a longer run.
 import { randomFrom } from '../../static/draft/random.js';
-import { configFrom, DEFAULTS, withStarter } from '../../static/draft/config.js';
-import { enoughCards, makeDraftSet } from '../../static/draft/generate.js';
+import { DEFAULTS } from '../../static/draft/config.js';
+import { makeDraftSet } from '../../static/draft/generate.js';
 import { check, checkerCards } from './check.js';
-import { cards, file, packs, printings, run, sample, unknown } from './data.js';
+import { cards, file, packOf, packs, printings, run, sample, unknown, withPack } from './data.js';
 
 const SEEDS = Number(new URLSearchParams(location.search).get('seeds')) || 3;
 const facts = checkerCards(file, printings);
@@ -189,11 +189,8 @@ export default function generatorTests(test, eq) {
       eq([set.prints.map(p => [p.code, p.n]).sort(), check(set, request, owned, facts)], [DEFAULTS.starter_pack.map(s => [s.code, 3]).sort(), []]);
     }
   });
-  // Starter packs other than the default one.
-  const byTitle = new Map(cards.map(c => [c.title, c])), packOf = o => Object.entries(o).map(([title, copies]) => ({ code: byTitle.get(title).code, title, copies }));
-  const withPack = o => ({ ...DEFAULTS, starter_pack: packOf(o) });
   test('every rule holds: other starter packs, and full sets aren\'t in the packs', async () => {
-    const never = cards.find(c => !c.limit && c.canStart).title, one = cards.find(c => c.limit && c.deckLimit === 1).title;
+    const never = cards.find(c => !c.limit && !c.ffg).title, one = cards.find(c => c.limit && c.deckLimit === 1).title;
     const list = [{ 'Sure Gamble': 3, 'Hedge Fund': 3, 'Spin Doctor': 1 }, { [never]: 2, [one]: 1, 'Daily Casts': 3 }, {}], out = [];
     for (const singleton of [false, true]) for (const pack of list) for (const name of ['NSG+NISEI x2', 'SG only']) {
       for (const r of requests([...small, ...(singleton ? [] : [{ type: 'normal', players: 6 }])])) out.push({ pack, name, request: { ...r, singleton, starter: true } });
@@ -208,40 +205,6 @@ export default function generatorTests(test, eq) {
     const inPacks = facts.get(set.packs[0].cards[0]).title;
     eq(check({ ...set, starter: [set.packs[0].cards[0]].flatMap(c => [c, c, c, c, c, c]) }, request, owned, facts, { [inPacks]: 6 }).some(b => b.includes('all they can use')), true);
     return `${out.length} draft sets, with ${never} and ${one}`;
-  });
-  test('full sets that leave too few cards for the packs are noticed by counting', () => {
-    const econ = cards.filter(c => c.side === 'corp' && c.slot !== 'agenda' && c.limit && c.roles.includes('econ')), most = {};
-    for (const singleton of [true, false]) {
-      const fits = k => enoughCards({ config: withPack(Object.fromEntries(econ.slice(0, k).map(c => [c.title, 3]))), cards, request: { type: 'grid', starter: true, singleton } });
-      most[singleton ? 'singleton' : 'normal'] = Array.from({ length: econ.length + 1 }, (_, k) => k).filter(fits).at(-1);
-    }
-    eq([most.singleton, most.normal > most.singleton, most.normal < econ.length], [econ.length - 33, true, true]);
-    return `of ${econ.length} Corp economy cards, at most ${most.singleton} in a singleton grid draft, ${most.normal} otherwise`;
-  });
-  test('stored draft settings: only what can be used counts, and the rest is named', () => {
-    const read = starter_pack => { const { config, problems } = configFrom({ version: 1, starter_pack }, cards); return [config.starter_pack.map(s => [s.title, s.copies]), problems.length]; };
-    const [casts] = packOf({ 'Daily Casts': 2 }), ffg = cards.find(c => !c.canStart), one = cards.find(c => c.deckLimit === 1);
-    const normal = DEFAULTS.starter_pack.map(s => [s.title, s.copies]);
-    eq(read([casts]), [[['Daily Casts', 2]], 0]);
-    eq(read([]), [[], 0], 'an empty one');
-    eq(read([{ ...casts, code: '99999' }]), [[['Daily Casts', 2]], 0], 'found by its title');
-    eq(read([{ ...casts, copies: 9 }, { code: one.code, title: one.title, copies: 3 }]), [[['Daily Casts', 3], [one.title, 1]], 0], 'at most what a deck can hold');
-    eq(read([casts, { code: ffg.code, title: ffg.title, copies: 1 }]), [[['Daily Casts', 2]], 1], 'an FFG card');
-    eq(read([null, 'x', { code: '1', title: '<b>', copies: 1 }, { ...casts, copies: 0 }, { ...casts, copies: '2' }]), [[], 5], 'rubbish');
-    eq(read({}), [normal, 1]);
-    for (const [stored, n] of [[undefined, 0], [null, 0], [{ version: 1 }, 0], [{ version: 2, starter_pack: [casts] }, 1], ['x', 1]]) {
-      const { config, problems } = configFrom(stored, cards);
-      eq([config.starter_pack.map(s => [s.title, s.copies]), problems.length], [normal, n], JSON.stringify(stored));
-    }
-    // Only changes are stored.
-    eq([withStarter(undefined, [casts]), withStarter({ version: 1, starter_pack: [casts] }, [...DEFAULTS.starter_pack].reverse()), withStarter({ version: 1, x: 1, starter_pack: [casts] }, DEFAULTS.starter_pack)],
-      [{ version: 1, starter_pack: [casts] }, null, { version: 1, x: 1 }]);
-  });
-  test('singleton: counting says for how many players there are enough cards', () => {
-    const enough = request => enoughCards({ config: DEFAULTS, cards, request });
-    const most = slots => [2, 3, 4, 5, 6, 7, 8, 9, 10].filter(players => enough({ type: 'normal', players, slots, singleton: true }));
-    // More with every set that is added to the card file. Then the changelog and this test change.
-    eq([most(true), most(false), enough({ type: 'grid', singleton: true }), enough({ type: 'normal', players: 10 })], [[2, 3], [2, 3], true, true]);
   });
   test('every rule holds: random parts of a collection', async () => {
     const jobs = [];

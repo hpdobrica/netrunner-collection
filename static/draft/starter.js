@@ -27,7 +27,7 @@ export function starterDialog(ctx, data, { starter, change }) {
   function matches() {
     const q = ctx.searchKey(search.value);
     if (!q) return [];
-    const found = data().facts.filter(c => c.canStart).map(c => ({ c, at: ctx.searchKey(c.title).indexOf(q) })).filter(x => x.at >= 0);
+    const found = data().facts.filter(c => !c.ffg).map(c => ({ c, at: ctx.searchKey(c.title).indexOf(q) })).filter(x => x.at >= 0);
     return found.sort((a, b) => (a.at > 0) - (b.at > 0) || a.c.title.localeCompare(b.c.title)).map(x => x.c);
   }
 

@@ -1,4 +1,4 @@
-// Tests for static/draft/. The ones for rules.js, pools.js and save.js are here, those for making draft sets in generator.js,
+// Tests for static/draft/. The ones for rules.js, pools.js and save.js are here, those for making draft sets in generator.js, for the settings in settings.js,
 // and those for the print list and pull list in lists.js. They run in a browser, so no Node is needed: see README, "Tests".
 import { createDraft, applyPick, currentTurn, isDone, firstOf, poolOf, lineSlots, packSlots, LINES } from '../../static/draft/rules.js';
 import { statsFor, cardInfo, cardList, byType, stagesOf } from '../../static/draft/pools.js';
@@ -6,6 +6,7 @@ import { createSaver, newRecord, readable, VERSION } from '../../static/draft/sa
 import { cards as facts, file, run, sample } from './data.js';
 import generatorTests from './generator.js';
 import listTests from './lists.js';
+import settingsTests from './settings.js';
 
 const tests = [], test = (name, fn) => tests.push([name, fn]);
 const eq = (a, b, what = '') => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error(`${what}\n  got      ${x}\n  expected ${y}`); };
@@ -304,12 +305,16 @@ test('a draft in the format before the release counts as none', async () => {
 });
 
 generatorTests(test, eq);
+settingsTests(test, eq);
 listTests(test, eq);
 
+// All at once: they share the workers in data.js, so the computer isn't busier, and the slow ones don't wait for each other.
+// The list keeps the order of the files.
 let failed = 0;
-for (const [name, fn] of tests) {
+await Promise.all(tests.map(async ([name, fn]) => {
   const li = document.createElement('li');
-  try { const note = await fn(); li.textContent = `✓ ${name}${note ? `: ${note}` : ''}`; } catch (e) { failed++; li.className = 'fail'; li.textContent = `✗ ${name}: ${e.message}`; }
+  li.textContent = `… ${name}`;
   document.getElementById('out').append(li);
-}
+  try { const note = await fn(); li.textContent = `✓ ${name}${note ? `: ${note}` : ''}`; } catch (e) { failed++; li.className = 'fail'; li.textContent = `✗ ${name}: ${e.message}`; }
+}));
 document.getElementById('sum').textContent = failed ? `${failed} of ${tests.length} failed` : `All ${tests.length} tests passed`;

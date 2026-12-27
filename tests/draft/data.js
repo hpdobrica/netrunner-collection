@@ -29,6 +29,11 @@ export function sample(name) {
   return owned;
 }
 
+const byTitle = new Map(cards.map(c => [c.title, c]));
+/** A starter pack as in the config, from title -> copies. withPack: the default settings with it. */
+export const packOf = o => Object.entries(o).map(([title, copies]) => ({ code: byTitle.get(title).code, title, copies }));
+export const withPack = o => ({ ...DEFAULTS, starter_pack: packOf(o) });
+
 // Several workers, so many draft sets don't take long. At most 3/4 of the processor, so the computer stays usable.
 const idle = [], waiting = [];
 let workers = 0;
