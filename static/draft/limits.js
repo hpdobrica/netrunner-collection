@@ -1,7 +1,7 @@
-// The Selected cards page (#draft/limits): how many copies of each card the packs can have. Every change counts and is saved at once.
+// The Curated cards page (#draft/limits): how many copies of each card the packs can have. Every change counts and is saved at once.
 import { DEFAULTS } from './config.js';
 import { remembered } from './choices.js';
-import { build, plural, setHtml } from './page.js';
+import { build, forgetHtml, plural, setHtml } from './page.js';
 import { zoom } from './pick.js';
 import { SLOTS, TYPES, TYPE_NAMES } from './pools.js';
 import { configFrom, withLimit, withoutLimits } from './settings.js';
@@ -20,9 +20,9 @@ export function limitsScreen(ctx, data) {
   const { esc } = ctx;
   const node = build(`<section class="dr-limits">
     <a href="#draft" class="back">← Draft</a>
-    <h1>Selected cards</h1>
+    <h1>Curated cards</h1>
     <p class="muted">The copy limit is the most copies of a card that the packs of one draft set can have. With 0, it's left out. Draft sets for 7 or more players can have more copies. With <i>Singleton</i>, they have at most 1 copy of each card with a limit above 0.</p>
-    ${remembered(ctx).limits ? '' : '<p class="banner"><i>Selected cards only</i> is turned off on the Draft page, so these limits aren\'t used.</p>'}
+    <p class="banner" data-part="off"><i>Curated cards</i> is turned off on the Draft page, so these limits aren't used.</p>
     <div class="dr-search"><input type="search" name="q" placeholder="Search titles…" aria-label="Search titles" autocomplete="off" value="${esc(filters.q)}"></div>
     <div class="toolbar">
       <select name="side" aria-label="Side">${options('Both sides', [['corp', 'Corp'], ['runner', 'Runner']], filters.side)}</select>
@@ -69,6 +69,7 @@ export function limitsScreen(ctx, data) {
     node.querySelector('[data-do="reset-all"]').disabled = !changed && !configFrom(ctx.draftConfig(), data().facts).problems.length;
   }
   function draw(all) {
+    part('off').hidden = remembered(ctx).limits;
     setHtml(part('rows'), shown.size ? `<table class="list"><thead><tr><th>Card</th><th>Type</th><th>Faction</th><th>Slot</th><th>Owned</th><th>Copy limit</th></tr></thead>
       <tbody>${all.filter(c => shown.has(c.code)).map(rowHtml).join('')}</tbody></table>` : '<p class="empty">No cards match these filters.</p>');
     drawCount(all);
@@ -100,6 +101,7 @@ export function limitsScreen(ctx, data) {
     next.innerHTML = rowHtml(all.find(c => c.code === card.code));
     const now = next.firstElementChild;
     row.replaceWith(now);
+    forgetHtml(part('rows')); // or Reset all would leave the old rows
     drawCount(all);
     (now.querySelector(`${focus}:not(:disabled)`) || now.querySelector('.stepper button:not(:disabled)')).focus({ preventScroll: true });
   }

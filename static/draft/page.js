@@ -14,6 +14,8 @@ export function setHtml(el, html) {
   filled.set(el, html);
   el.innerHTML = html;
 }
+/** After changing something inside el without setHtml: the next setHtml fills it again, even with the same HTML as last time. */
+export const forgetHtml = el => { filled.delete(el); };
 
 /** Copies text, or shows it where the browser blocks that (plain http on a phone). */
 export async function copy(ctx, title, text) {

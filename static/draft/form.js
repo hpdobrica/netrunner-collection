@@ -11,6 +11,7 @@ import { slotsWarning } from './slots.js';
 import { samePack, starterDialog } from './starter.js';
 
 const SEED_LENGTH = 40;
+const TICKS = ['starter', 'slots', 'limits', 'singleton', 'ignore', 'useDecks'];
 const MOSTLY_MISSING = 0.75; // from this share of the draft set, Use cards I don't own starts ticked
 
 /** 8 small letters and digits, without lookalikes such as 0 and o. */
@@ -40,7 +41,8 @@ function runJob(job, input) {
   return { result, cancel };
 }
 
-// What is on the form. ignore: Use cards I don't own, or null as long as the app chooses it. open: whether Customize your draft is.
+// What is on the form: the remembered choices, see choices.js, and more. stored: those choices as they were last saved or read. open: whether
+// Customize your draft is.
 let form = null;
 let making = null; // the running job, while a draft set is being made
 let failed = '';   // why the last one wasn't made: 'none' (no packs found), or an error
@@ -56,8 +58,10 @@ export function cancel() {
  * stored. onMade(record): a draft set was made. changed(): draw the changes. -> { node, update }
  */
 export function formScreen(ctx, data, { newer, onMade, changed }) {
-  form ||= { ...remembered(ctx), seed: '', ignore: null, open: false };
+  form ||= { ...remembered(ctx), stored: '', seed: '', open: false };
   const f = form, { esc } = ctx;
+  const storedNow = () => JSON.stringify(remembered(ctx));
+  const keep = change => { remember(ctx, change); f.stored = storedNow(); };
   const option = (name, title, text) => `<label class="dr-choice" data-part="${name}"><input type="checkbox" name="${name}" ${f[name] ? 'checked' : ''}>
     <span><b>${title}</b><small>${text}</small></span></label>`;
   const type = (value, title, text) => `<label class="dr-choice"><input type="radio" name="type" value="${value}" ${f.type === value ? 'checked' : ''}>
@@ -86,9 +90,9 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
       ${withGear(option('starter', 'Starter packs', '<span data-part="starter-text"></span>'), 'edit-starter', 'Edit the starter pack')}
       ${withGear(option('slots', 'Slots', 'Every pack has a fixed mix of card types, with enough ICE, breakers and economy. If this is off, Corp and Runner packs are random cards. Agenda packs stay the same. <span data-part="slots-text"></span>'),
         'edit-slots', 'Edit the slots')}
-      ${withGear(option('limits', 'Selected cards only', 'Uses the cards that suit a draft best: some are left out, and others have fewer copies. You can change them with the gear. If this is off, any available card can be in the packs, with every copy you own. <span data-part="limits-text"></span>'),
-        'edit-limits', 'Edit the selected cards')}
-      ${option('singleton', 'Singleton', 'The packs have at most 1 copy of each card. With <i>Selected cards only</i> on, only the selected cards are used. With it off, any available card can be.')}
+      ${withGear(option('limits', 'Curated cards', 'Cards picked to suit a draft: some are left out, and others have fewer copies. You can change them with the gear. If this is off, any available card can be in the packs, with every copy you own. <span data-part="limits-text"></span>'),
+        'edit-limits', 'Edit the curated cards')}
+      ${option('singleton', 'Singleton', 'The packs have at most 1 copy of each card. With <i>Curated cards</i> on, only the curated cards are used. With it off, any available card can be.')}
       <div data-part="warning" role="status"></div>
       ${option('ignore', 'Use cards I don\'t own', 'Use any card, whatever you own. You get more variety, and a list of what to print. If this is off, you only print what your collection is short of.')}
       ${option('useDecks', 'Use cards in built decks', 'If this is off, only free cards are used, so your built decks stay together.')}
@@ -112,9 +116,9 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   /** What isn't as it was at first, so that it's noticed while Customize your draft is closed. */
   function changedText(config) {
     const changed = [(!f.starter || !samePack(config.starter_pack, DEFAULTS.starter_pack)) && 'Starter packs', (!f.slots || config.changed_slots.length) && 'Slots',
-      (!f.limits || config.copies.changed_limits.length) && 'Selected cards only', f.singleton && 'Singleton', f.ignore !== null && 'Use cards I don\'t own',
+      (!f.limits || config.copies.changed_limits.length) && 'Curated cards', f.singleton && 'Singleton', f.ignore !== null && 'Use cards I don\'t own',
       f.useDecks && !part('useDecks').hidden && 'Use cards in built decks', f.seed.trim() && 'Seed'].filter(Boolean);
-    return changed.length ? `You changed: ${changed.join(', ')}.` : 'Starter packs, card choices and more.';
+    return changed.length ? `You changed: ${changed.join(', ')}.` : 'Starter packs, curated cards and more.';
   }
 
   /** What Singleton doesn't change. */
@@ -128,14 +132,17 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   /** The request, without a seed and Use cards I don't own. */
   const asked = () => ({ type: f.type, ...(f.type === 'normal' && { players: f.players }), starter: f.starter, slots: f.slots, singleton: f.singleton, limits: f.limits });
 
+  /** Whether so much is missing that Use cards I don't own is ticked, as long as you don't choose. */
+  const mostlyMissing = ({ missing, total }) => missing / total >= MOSTLY_MISSING;
+
   /** What's missing, and whether collection limits are ignored. */
   function count() {
     const { facts, copies } = data(), request = asked();
     const { config } = settings(), missing = (inDecks, queued) => countMissing({ config, cards: facts, owned: usable(copies, inDecks, queued), request });
-    const normal = missing(f.useDecks), ignore = f.ignore ?? normal.missing / normal.total >= MOSTLY_MISSING;
+    const auto = mostlyMissing(missing(f.useDecks)), ignore = f.ignore ?? auto;
     // Without collection limits, using cards in built decks is hidden and counts as off.
     const inDecks = !ignore && f.useDecks, now = missing(inDecks);
-    return { ignore, ...now, queued: now.missing - missing(inDecks, true).missing };
+    return { ignore, auto, ...now, queued: now.missing - missing(inDecks, true).missing };
   }
 
   function missingText({ missing, total, queued }) {
@@ -147,7 +154,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   /** What may be why no packs are found, if it isn't the seed. */
   function hintHtml() {
     const { config } = settings(), why = [fullSets({ config, cards: data().facts, request: asked() }).size > 3 && 'the starter pack',
-      f.limits && config.copies.changed_limits.length && 'your selected cards', f.slots && config.changed_slots.length && 'your slot settings'].filter(Boolean);
+      f.limits && config.copies.changed_limits.length && 'your curated cards', f.slots && config.changed_slots.length && 'your slot settings'].filter(Boolean);
     return why.length ? ` If it keeps happening, ${why.join(' or ')} may be the reason.` : '';
   }
 
@@ -165,7 +172,16 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
       <p><button type="button" class="primary" data-do="make">Make draft set</button></p>`;
   }
 
+  /** Takes over the choices if they were changed elsewhere: by restoring a backup, or in another tab. */
+  function takeStored() {
+    if (f.stored === storedNow()) return;
+    Object.assign(f, remembered(ctx), { stored: storedNow() });
+    node.elements.type.value = f.type;
+    for (const name of TICKS) node.elements[name].checked = f[name];
+  }
+
   function update() {
+    takeStored();
     const { config, problems } = settings();
     const now = count(), blocked = whyImpossible({ config, cards: data().facts, request: asked() }), players = part('players');
     players.hidden = f.type !== 'normal';
@@ -212,7 +228,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
 
   function setPlayers(n) {
     f.players = n;
-    remember(ctx, { players: n });
+    keep({ players: n });
     failed = '';
     update();
   }
@@ -232,8 +248,9 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   node.addEventListener('input', e => {
     const { name, value, checked } = e.target;
     if (name === 'seed') { f.seed = value; part('changed').textContent = changedText(settings().config); return; }
-    f[name] = name === 'type' ? value : checked;
-    if (['type', 'useDecks', 'starter', 'slots', 'singleton', 'limits'].includes(name)) remember(ctx, { [name]: f[name] });
+    // Ticked as the app would do it, it's the app's choice again, which follows the collection.
+    f[name] = name === 'type' ? value : name === 'ignore' && checked === count().auto ? null : checked;
+    keep({ [name]: f[name] });
     failed = '';
     update();
   });

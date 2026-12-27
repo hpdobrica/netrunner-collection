@@ -96,7 +96,7 @@ export function whyImpossible({ config, cards, request }) {
       : 'cards with a full set in the starter pack aren\'t in them. Lower the count of some.'}`;
   }
   if (config.copies.changed_limits.length && enough({}, { ...config, copies: { ...config.copies, changed_limits: [] } })) {
-    return `Too few ${what} are left for the packs, because of your copy limits. Raise some of them, or turn off Selected cards only.`;
+    return `Too few ${what} are left for the packs, because of your copy limits. Raise some of them, or turn off Curated cards.`;
   }
   if (config.changed_slots?.length && enough({}, { ...config, packs: DEFAULTS.packs, minimums: DEFAULTS.minimums })) {
     return `Too few ${what} for the packs, because of your slot settings. Change the slots${request.type === 'normal' && request.players > MIN_PLAYERS ? ', or draft with fewer players' : ''}.`;

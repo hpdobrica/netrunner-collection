@@ -5,6 +5,7 @@ import { SLOTS } from '../../static/draft/pools.js';
 import { configFrom, mixOf, mixProblems, sameMix, withLimit, withMix, withoutLimits, withSlots, withStarter } from '../../static/draft/settings.js';
 import { check, checkerCards } from './check.js';
 import { formScreen } from '../../static/draft/form.js';
+import { limitsScreen } from '../../static/draft/limits.js';
 import { starterDialog } from '../../static/draft/starter.js';
 import { cards, file, packOf, printings, run, sample, withPack } from './data.js';
 
@@ -55,16 +56,38 @@ export default function settingsTests(test, eq) {
     } finally { dialog.remove(); }
     return `${taps} taps`;
   });
+  test('Curated cards page: Reset and Reset all show in the list at once', () => {
+    let stored = null;
+    const ctx = { esc: s => s, searchKey: s => s.toLowerCase(), factionName: f => f, factionColor: () => '', draftConfig: () => stored, saveDraftConfig: v => { stored = v; }, draftChoices: () => null };
+    const byCode = Object.fromEntries(cards.map(c => [c.code, { type: c.slot === 'breaker' ? 'program' : c.slot }]));
+    const { node } = limitsScreen(ctx, () => ({ cards: byCode, facts: cards, copies: new Map() }));
+    const row = title => node.querySelector(`tr[data-code="${byTitle.get(title).code}"]`), shown = title => +row(title).querySelector('.n').textContent;
+    const tap = (title, what) => row(title).querySelector(what).click(), titles = ['Hedge Fund', 'Sure Gamble'], all = node.querySelector('[data-do="reset-all"]');
+    const ask = window.confirm;
+    window.confirm = () => true;
+    document.body.append(node);
+    try {
+      eq([titles.map(shown), all.disabled], [[3, 3], true]);
+      for (const again of [1, 2]) {
+        tap('Hedge Fund', '[data-by="-1"]'); tap('Hedge Fund', '[data-by="-1"]'); tap('Sure Gamble', '[data-by="1"]');
+        eq([titles.map(shown), all.disabled], [[1, 4], false], `changed, time ${again}`);
+        all.click();
+        eq([titles.map(shown), all.disabled, stored, node.querySelectorAll('.dr-changed').length], [[3, 3], true, null, 0], `Reset all, time ${again}`);
+      }
+      tap('Hedge Fund', '[data-by="-1"]'); tap('Hedge Fund', '[data-do="reset"]');
+      eq([shown('Hedge Fund'), stored], [3, null], 'Reset of one card');
+    } finally { node.remove(); window.confirm = ask; }
+  });
   test('the form: Customize your draft is closed at first, and says what was changed', () => {
     let choices = {};
-    const ctx = { esc: s => s, searchKey: s => s, isEmpty: () => true, draftConfig: () => null, saveDraftConfig() {}, store: { get: () => choices, set: (_, v) => { choices = v; } } };
+    const ctx = { esc: s => s, searchKey: s => s, isEmpty: () => true, draftConfig: () => null, saveDraftConfig() {}, draftChoices: () => choices, saveDraftChoices: v => { choices = v; } };
     const byCode = Object.fromEntries(cards.map(c => [c.code, { title: c.title, type: 'x' }]));
     const { node, update } = formScreen(ctx, () => ({ cards: byCode, facts: cards, unknown: [], copies: [] }), { newer: false, onMade() {}, changed() {} });
     document.body.append(node); // a checkbox tells about clicks only on the page
     try {
       update();
       const box = node.querySelector('details'), text = () => node.querySelector('[data-part="changed"]').textContent;
-      eq([box.open, text()], [false, 'Starter packs, card choices and more.']);
+      eq([box.open, text()], [false, 'Starter packs, curated cards and more.']);
       // Everything but the draft type and players is inside, and the button isn't.
       eq([...node.querySelectorAll('input[name]')].filter(i => !box.contains(i)).map(i => i.name), ['type', 'type']);
       eq(box.contains(node.querySelector('[data-do="make"]')), false);
@@ -73,7 +96,25 @@ export default function settingsTests(test, eq) {
       eq(text(), 'You changed: Slots, Singleton.');
       node.querySelector('[name="singleton"]').click();
       node.querySelector('[name="slots"]').click();
-      eq(text(), 'Starter packs, card choices and more.');
+      eq(text(), 'Starter packs, curated cards and more.');
+      // Every tick is saved, and read again when a backup is restored while the app is open.
+      const ticks = () => Object.fromEntries(['starter', 'slots', 'limits', 'singleton', 'ignore', 'useDecks'].map(n => [n, node.querySelector(`[name="${n}"]`).checked]));
+      eq([ticks().ignore, choices.ignore], [true, null], 'nothing owned: the app ticks Use cards I don\'t own');
+      for (const n of ['ignore', 'useDecks', 'starter', 'slots', 'limits', 'singleton']) node.querySelector(`[name="${n}"]`).click();
+      node.querySelector('[value="normal"]').click();
+      node.querySelector('[data-do="more"]').click();
+      const all = { type: 'normal', players: 3, useDecks: true, starter: false, slots: false, singleton: true, limits: false, ignore: false, place: 'device' }, backup = JSON.stringify(choices);
+      eq(choices, all);
+      const other = { starter: false, slots: false, limits: false, singleton: true, ignore: false, useDecks: true };
+      eq(ticks(), other);
+      choices = null; update();
+      eq([ticks(), node.querySelector('[value="grid"]').checked], [{ starter: true, slots: true, limits: true, singleton: false, ignore: true, useDecks: false }, true], 'a backup without them');
+      choices = JSON.parse(backup); update();
+      eq([ticks(), node.querySelector('[value="normal"]').checked, node.querySelector('.n').textContent], [other, true, '3'], 'restored');
+      node.querySelector('[name="ignore"]').click();
+      eq(choices.ignore, null, 'the app\'s choice again');
+      choices = { type: '<b>', players: 99, slots: 'x', ignore: 'yes', place: 5 }; update();
+      eq([ticks().ignore, node.querySelector('[value="grid"]').checked], [true, true], 'rubbish');
     } finally { node.remove(); }
   });
   test('full sets that leave too few cards for the packs are noticed by counting', () => {
@@ -124,7 +165,7 @@ export default function settingsTests(test, eq) {
   test('copy limits that can\'t work are noticed by counting, which names what is short', () => {
     const none = keep => Object.fromEntries(cards.filter(c => c.limit && !keep(c)).map(c => [c.title, 0]));
     const why = (keep, request = { type: 'grid' }) => whyImpossible({ config: withLimits(none(keep)), cards, request });
-    const reason = what => `Too few ${what} are left for the packs, because of your copy limits. Raise some of them, or turn off Selected cards only.`;
+    const reason = what => `Too few ${what} are left for the packs, because of your copy limits. Raise some of them, or turn off Curated cards.`;
     eq(why(() => true), '');
     eq(why(c => c.slot !== 'upgrade'), reason('Corp upgrades'));
     eq(why(c => c.slot !== 'agenda'), reason('agendas'));

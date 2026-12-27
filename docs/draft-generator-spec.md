@@ -55,7 +55,7 @@ In `static/draft/`:
 | `config.js` | The default settings |
 | `settings.js` | The user's changes to them: reads and checks what is stored, and gives what to store |
 | `limits.js`, `slots.js` | The copy limits page and the slot settings |
-| `choices.js` | The choices on the form, remembered on the device |
+| `choices.js` | The choices on the form, remembered with the collection |
 | `count.js` | Counts what a draft set would be short of, without making packs |
 | `cards.json` | The reviewed card file |
 | `generate.js` | The generator. No page, storage or network access |
@@ -239,7 +239,7 @@ Every card has a copy limit: the most copies of it the packs of one draft set ca
 | 1 to 4 (`highest_limit`) | The card can be in packs, at most that often. Tables of 7 or more players scale it up |
 | 0 | The card is never in packs |
 
-- **On the form, the copy limits are called *Selected cards only*.** Renamed on 2026-12-27. It decides which cards can be used, and *Singleton*, right below it,
+- **On the form, the copy limits are called *Curated cards*.** Named on 2026-12-27: someone picked them with care. Not "curated set", as a set is a product. It decides which cards can be used, and *Singleton*, right below it,
   makes that 1 of each. Its text on the form says so for both cases. The text below still says copy limits.
 - **Copy limits can be turned off** on the form. Then every card can be in the packs, also those with limit 0, but no FFG cards. Decided on
   2026-12-27: it's for drafting with the cards you have, so every copy you own can be used, not only a full set. A card you own fewer of
@@ -409,12 +409,12 @@ The settings never mention players or the draft type. Those are part of each req
 | Starter packs | On the first time, then your last choice |
 | Slots | On the first time, then your last choice |
 | Singleton | Off the first time, then your last choice |
-| Selected cards only | On the first time, then your last choice |
-| Use cards I don't own | Off, but on if you'd have to print at least three quarters of the draft set, see below |
+| Curated cards | On the first time, then your last choice |
+| Use cards I don't own | Off, but on if you'd have to print at least three quarters of the draft set, see below. Then your last choice, unless it's what the app would choose |
 | Seed | Random each time, shown with the draft set. You can type your own |
 
-**What's remembered**, on the device only and not in backups: the draft type, the players, *Use cards in built decks*, *Starter packs*, *Selected cards only*, *Slots*, *Singleton* and where you
-play. A new draft set starts fresh with everything else: "Player 1" and "Player 2" as names, player 1 picking first, and the print list's checkboxes
+**What's remembered**, with the collection and so in backups too: the draft type, the players, every checkbox on the form and where you play. So a
+backup takes the exact configuration to another device (since 2026-12-27; before, it stayed on the device). The seed isn't remembered. A new draft set starts fresh with everything else: "Player 1" and "Player 2" as names, player 1 picking first, and the print list's checkboxes
 at their starting values. While *Use cards in built decks* is hidden, your last choice is kept for when it's shown again.
 
 **Use cards I don't own** makes packs from any card the copy limits allow, whatever you own, so a draft set never fails because of what you own.
@@ -610,6 +610,12 @@ Changed settings go into the collection as one optional field, `draftConfig`, so
 - **Known gap:** a tab still running the previous app version drops the field if it saves the collection. This can only
   happen around the first update that adds it. Accepted.
 - Check results and the last working settings stay on the device, not in the backup.
+
+**The choices on the form** are another optional field of the collection, `draftChoices`. Same rules, with these differences:
+- They don't count as a change for the backup reminder, so trying options doesn't nag anyone to make a backup.
+- `remembered()` in `choices.js` checks every value, and uses the usual one instead of one it can't use.
+- They used to be in local storage. The app moves them into the collection when it starts.
+- A backup without them restores the usual choices, like one without `draftConfig`.
 
 ## Checking settings
 
