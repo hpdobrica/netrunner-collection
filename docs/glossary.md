@@ -48,6 +48,10 @@ pack.
 | **Grid** | 9 cards laid out 3×3, to pick rows and columns from | |
 | **Normal packs**, **grid draft** | The two draft types | |
 | **Round**, **seat** | Which pack a player opens, and which player opens it | |
+| **Online draft** | A draft where each player picks on their own device. Planned, see `draft-service-spec.md` | remote draft |
+| **Draft service** | The small server that passes the packs of an online draft | backend |
+| **Draft code** | The 8 letters and digits that let players join an online draft. Not the seed | room, game ID |
+| **Host** | The player who started an online draft | owner |
 | **Pool** | The cards one player has: their starter pack and what they picked | |
 | **Print list** | The cards of a draft set to print, with checkboxes for what to include. Not the print queue, which holds cards already in a PDF | |
 | **Planned print list** | The cards that make packs possible when a collection falls short, worked out before the packs are made. The print list comes from the packs themselves | |
