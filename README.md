@@ -187,7 +187,9 @@ They only use sample collections: this repository is public, so never put a real
   - *Normal packs* are for 2 to 10 players, in person: 15-card packs, 3 Corp, 4 Runner and 1 agenda pack per player.
   - The form says how many cards you'd have to print at least. If that's three quarters of the draft set or more, *Ignore collection
     limits* starts ticked: the packs then use any card, whatever you own. *Use cards in built decks* is off at first, so your decks
-    stay together. With *Starter packs*, on at first, every player starts with 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble. The same *seed*
+    stay together. With *Starter packs*, on at first, every player starts with 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble.
+    Without *Slots*, Corp and Runner packs are random cards instead of a fixed mix. With *Singleton*, the packs have at most 1 copy of
+    each card, which there are enough cards for up to 3 players and in a grid draft. The same *seed*
     gives the same packs, as long as your collection, the card data and the app stay the same.
   - The *print list* opens from a button, and can be copied as text. It has checkboxes for what goes into the PDF: cards you don't own, cards in built decks, free cards and cards that
     are already in the print queue. They never change the packs. The PDF goes into the print queue like any other.

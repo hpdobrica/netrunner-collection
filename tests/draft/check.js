@@ -72,7 +72,7 @@ export function check(set, request, owned, cards) {
   // Copies in the packs, without the starter packs.
   for (const [c, k] of copies) {
     const { limit } = cards.get(c);
-    rule(k <= Math.max(limit, Math.floor(limit * n / 6)), `${name(c)}: ${k} copies is over its limit`);
+    rule(k <= (request.singleton ? 1 : Math.max(limit, Math.floor(limit * n / 6))), `${name(c)}: ${k} copies is over its limit`);
   }
 
   const has = (c, role) => cards.get(c).roles.includes(role);
@@ -82,6 +82,11 @@ export function check(set, request, owned, cards) {
     const num = role => ts.filter(c => has(c, role)).length, slots = tally(ts.map(c => cards.get(c).slot)), slot = s => slots.get(s) || 0;
     rule(ts.every(c => cards.get(c).side === side), `${what}: wrong side`);
     rule(new Set(ts).size === ts.length, `${what}: a title twice`);
+    if (request.slots === false && p.kind !== 'agenda') { // random cards
+      rule(ts.length === size, `${what}: ${ts.length} cards`);
+      rule(!slot('agenda'), `${what}: an agenda`);
+      continue;
+    }
     rule(ts.filter(c => cards.get(c).tier === 'power').length <= 1, `${what}: more than one power card`);
     for (const f of MAIN[side]) {
       const k = ts.filter(c => cards.get(c).faction === f).length;
@@ -111,6 +116,8 @@ export function check(set, request, owned, cards) {
       rule(num('econ') >= lo(2), `${what}: ${num('econ')} economy`);
     }
   }
+
+  if (request.slots === false) return bad; // the rest is about the mix of cards
 
   // Minimums for the whole draft set, per player.
   const count = role => all.filter(c => has(c, role)).length;

@@ -1,6 +1,6 @@
 // The form for a new draft set, and making it in the background. What you typed and chose stays until a draft set is made.
 import { DEFAULTS } from './config.js';
-import { countMissing, starterPack } from './generate.js';
+import { countMissing, enoughCards, starterPack } from './generate.js';
 import { starterText } from './lists.js';
 import { newRecord } from './save.js';
 import { build, plural, setHtml } from './page.js';
@@ -9,7 +9,7 @@ const MIN = 2, MAX = 10, SEED_LENGTH = 40;
 const MOSTLY_MISSING = 0.75; // from this share of the draft set, Ignore collection limits starts ticked
 const CHOICES = 'draftChoices';
 
-/** The choices remembered on this device: { type, players, useDecks, starter, place: 'device' | 'person' }. */
+/** The choices remembered on this device: { type, players, useDecks, starter, slots, singleton, place: 'device' | 'person' }. */
 export function remembered(ctx) {
   const c = ctx.store.get(CHOICES, {}) || {};
   return {
@@ -17,6 +17,8 @@ export function remembered(ctx) {
     players: Number.isInteger(c.players) && c.players >= MIN && c.players <= MAX ? c.players : MIN,
     useDecks: c.useDecks === true,
     starter: c.starter !== false,
+    slots: c.slots !== false,
+    singleton: c.singleton === true,
     place: c.place === 'person' ? 'person' : 'device',
   };
 }
@@ -93,6 +95,8 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
       <div data-part="unknown"></div>
       <h2>Options</h2>
       ${option('starter', 'Starter packs', `Every player starts with ${inStarter}, and drafts the rest.`)}
+      ${option('slots', 'Slots', 'Every pack has a fixed mix of card types, with enough ICE, breakers and economy. If this is off, Corp and Runner packs are random cards. Agenda packs stay the same.')}
+      ${option('singleton', 'Singleton', 'The packs have at most 1 copy of each card. Starter packs don\'t count.')}
       ${option('ignore', 'Ignore collection limits', 'Use any card, whatever you own. You get more variety, and a list of what to print.')}
       ${option('useDecks', 'Use cards in built decks', 'If this is off, only free cards are used, so your built decks stay together.')}
       <label class="dr-seed"><b>Seed</b><small>The same seed gives the same packs, as long as your collection and the app stay the same.</small>
@@ -102,9 +106,22 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   </form>`);
   const part = name => node.querySelector(`[data-part="${name}"]`);
 
+  /** The request, without a seed and Ignore collection limits. */
+  const asked = () => ({ type: f.type, ...(f.type === 'normal' && { players: f.players }), starter: f.starter, slots: f.slots, singleton: f.singleton });
+
+  /** Why the chosen draft set can't be made whatever you own, or ''. */
+  function impossible() {
+    const enough = change => enoughCards({ config: DEFAULTS, cards: data().facts, request: { ...asked(), ...change } });
+    if (!f.singleton || enough()) return '';
+    let most = f.type === 'normal' ? f.players - 1 : 0;
+    while (most >= MIN && !enough({ players: most })) most--;
+    return most >= MIN ? `Singleton only works for up to ${most} players: there aren't enough different cards for ${f.players}.`
+      : 'There aren\'t enough different cards for a singleton draft set.';
+  }
+
   /** What's missing, and whether collection limits are ignored. */
   function count() {
-    const { facts, copies } = data(), request = { type: f.type, players: f.players, starter: f.starter };
+    const { facts, copies } = data(), request = asked();
     const missing = (inDecks, queued) => countMissing({ config: DEFAULTS, cards: facts, owned: owned(copies, inDecks, queued), request });
     const normal = missing(f.useDecks), ignore = f.ignore ?? normal.missing / normal.total >= MOSTLY_MISSING;
     // Without collection limits, using cards in built decks is hidden and counts as off.
@@ -118,11 +135,12 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     return `You'd need to print at least <b>${missing}</b> of ${total} cards.${queued ? ` ${inQueue}` : ''}`;
   }
 
-  function makeHtml() {
+  function makeHtml(blocked) {
     if (making) {
       return `<p role="status">Making the draft set…<br><small class="muted">This takes longer if you have to print many cards.</small></p>
         <progress aria-label="Making the draft set"></progress><p><button type="button" data-do="cancel">Cancel</button></p>`;
     }
+    if (blocked) return '<p><button type="button" class="primary" disabled>Make draft set</button></p>';
     if (failed === 'none') {
       return `<p class="banner print" role="alert"><b>No packs found this time.</b> Try again with another seed.</p>
         <p><button type="button" class="primary" data-do="again">Try again</button></p>`;
@@ -132,12 +150,12 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   }
 
   function update() {
-    const now = count(), players = part('players');
+    const now = count(), blocked = impossible(), players = part('players');
     players.hidden = f.type !== 'normal';
     players.querySelector('.n').textContent = f.players;
     players.querySelector('[data-do="fewer"]').disabled = f.players <= MIN;
     players.querySelector('[data-do="more"]').disabled = f.players >= MAX;
-    setHtml(part('missing'), missingText(now));
+    setHtml(part('missing'), blocked || missingText(now));
     part('empty').hidden = !ctx.isEmpty();
     const left = data().unknown.length;
     setHtml(part('unknown'), left ? `<p class="banner">${plural(left)} ${left === 1 ? 'is' : 'are'} left out of the packs, because the card data on this device doesn't have ${left === 1 ? 'it' : 'them'} yet.
@@ -145,12 +163,12 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     node.elements.ignore.checked = now.ignore;
     part('useDecks').hidden = now.ignore;
     node.querySelector('fieldset').disabled = !!making;
-    setHtml(part('make'), makeHtml());
+    setHtml(part('make'), makeHtml(blocked));
   }
 
   async function make(seed) {
     const { facts, copies } = data(), { ignore } = count(), useDecks = !ignore && f.useDecks;
-    const request = { type: f.type, ...(f.type === 'normal' && { players: f.players }), seed, starter: f.starter, ignoreLimits: ignore };
+    const request = { ...asked(), seed, ignoreLimits: ignore };
     const input = { config: DEFAULTS, cards: facts, owned: owned(copies, useDecks), request }, job = making = runJob('draftSet', input);
     failed = '';
     changed();
@@ -186,7 +204,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     const { name, value, checked } = e.target;
     if (name === 'seed') { f.seed = value; return; }
     f[name] = name === 'type' ? value : checked;
-    if (['type', 'useDecks', 'starter'].includes(name)) remember(ctx, { [name]: f[name] });
+    if (['type', 'useDecks', 'starter', 'slots', 'singleton'].includes(name)) remember(ctx, { [name]: f[name] });
     failed = '';
     update();
   });

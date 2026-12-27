@@ -24,7 +24,8 @@ export default function listTests(test, eq) {
   });
   test('what\'s missing: never more than what really has to be printed', async () => {
     const jobs = Object.keys(SAMPLES).flatMap(name => [{ type: 'grid' }, ...[2, 4, 6, 10].map(players => ({ type: 'normal', players }))]
-      .flatMap(r => [false, true].map(starter => ({ name, request: { ...r, starter, seed: '1' } }))));
+      .flatMap(r => [{}, { starter: true }, { slots: false }, ...(r.players > 3 ? [] : [{ singleton: true }, { singleton: true, slots: false, starter: true }])]
+        .map(more => ({ name, request: { ...r, ...more, seed: '1' } }))));
     let short = 0, most = 0;
     await Promise.all(jobs.map(async ({ name, request }) => {
       const owned = sample(name), { missing } = count(owned, request), set = await run('draftSet', { owned, request });

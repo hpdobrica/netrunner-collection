@@ -1,7 +1,7 @@
 # Spec: Make draft packs in the app
 
 Status: steps 1 to 3 are done, for the release of 2026-12-20. Steps 4 and 5 are planned. Starter packs replaced
-the staples on 2026-12-27, see "Starter packs" · 2026-12-27
+the staples on 2026-12-27, see "Starter packs". *Slots* and *Singleton* were added the same day, see their part · 2026-12-27
 
 ## Goal
 
@@ -260,6 +260,22 @@ popular Standard decks (NetrunnerDB, March to December 2026), Sure Gamble in 88%
 - They're stored with the draft set, so one made before there were starter packs, or by other settings, stays as it was.
 - The cards must be in the card file with a limit of at least 1, and at most 3 copies of each.
 
+### Slots and singleton
+
+Two options on the form, from players' feedback. Changing the slots themselves, or the starter pack, can come later (steps 4 and 5).
+
+**Slots**, on at first. Without them, Corp and Runner packs are random cards:
+- Every copy that may be used is as likely. No rule about card types, roles, factions or power cards counts, for a pack or the draft set.
+- What stays: Corp and Runner packs are separate, their size and number, the copy limits, and no title twice in a pack.
+- Agenda packs don't change, with their points and other rules. A Corp deck needs agendas, and they have only one slot anyway.
+
+**Singleton**, off at first: the packs have at most 1 copy of each card, at any number of players.
+- Starter packs don't count: with both options, a starter card can be in the packs once more.
+- The count of what's missing and the print list follow from it: at most 1 copy of a card for the packs, plus those for starter packs.
+- **There aren't enough different cards for 4 players or more:** they need 240 Runner cards, and 224 can be used. Then the form says for
+  how many players it works, and **Make draft set** is off. The app counts this, so it changes by itself when cards are added. It's
+  enough for a grid draft.
+
 ### What the loader rejects
 
 It returns all problems at once, each naming its setting:
@@ -296,10 +312,12 @@ The settings never mention players or the draft type. Those are part of each req
 | Players (normal packs, 2–10) | 2 the first time, then your last choice |
 | Use cards in built decks | Off the first time, then your last choice. Off means: packs only use cards that are free, so decks marked as built on the Decks page stay together. Python counts them by default. Not shown with *Ignore collection limits*, where the packs don't depend on the collection and it counts as off |
 | Starter packs | On the first time, then your last choice |
+| Slots | On the first time, then your last choice |
+| Singleton | Off the first time, then your last choice |
 | Ignore collection limits | Off, but on if you'd have to print at least three quarters of the draft set, see below |
 | Seed | Random each time, shown with the draft set. You can type your own |
 
-**What's remembered**, on the device only and not in backups: the draft type, the players, *Use cards in built decks*, *Starter packs* and where you
+**What's remembered**, on the device only and not in backups: the draft type, the players, *Use cards in built decks*, *Starter packs*, *Slots*, *Singleton* and where you
 play. A new draft set starts fresh with everything else: "Player 1" and "Player 2" as names, player 1 picking first, and the print list's checkboxes
 at their starting values. While *Use cards in built decks* is hidden, your last choice is kept for when it's shown again.
 

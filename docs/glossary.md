@@ -58,6 +58,8 @@ pack.
 | **Card file** | `static/draft/cards.json`: our reviewed facts about each card, such as its roles and copy limit | |
 | **Slot** | A place in a pack for one type of card | |
 | **Flex slot** | A slot that takes any of several card types | |
+| **Without slots** | Corp and Runner packs of random cards. The option on the form is called *Slots* | |
+| **Singleton** | Packs with at most 1 copy of each card. Starter packs don't count | highlander |
 | **Role** | What a card does in a deck, such as economy or killer | tag |
 | **Starter pack** | The cards every player starts with, before the first pick: 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble. Not opened or passed, and not a starter deck, which is a product | staples |
 | **Power card** | A very strong card. At most one per pack | bomb |

@@ -1,9 +1,11 @@
 {
-  "checked": "2026-12-27.2",
+  "checked": "2026-12-27.3",
   "entries": [
     {
       "date": "2026-12-27",
       "new": [
+        { "v": "2026-12-27.3", "text": "**Singleton drafts.** Make packs with at most 1 copy of each card. This works for grid drafts and for normal packs with up to 3 players." },
+        { "v": "2026-12-27.3", "text": "**Random draft packs.** Turn off Slots to fill Corp and Runner packs with random cards, without a fixed mix of card types." },
         { "v": "2026-12-27.1", "text": "**Starter packs for drafts.** Every player starts with 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble, instead of having to pick basic economy cards from the packs. You can turn it off under Options." }
       ],
       "improved": [],
