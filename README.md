@@ -105,7 +105,7 @@ The Draft page's rules, lists and saving have tests in `tests/draft/`. They run 
 serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
 The tests of the draft set generator are there too: the random numbers, the card file, and a separate checker of all pack rules.
 They get the card data from NetrunnerDB, so they need the internet, and take
-a few minutes. Add `?seeds=10` to the address to check more draft sets. `speed.html` measures how long making a draft set takes.
+a few minutes. Add `?seeds=10` to the address to check more draft sets, or `?only=copy limits` to run the tests with that in their name. `speed.html` measures how long making a draft set takes.
 They only use sample collections: this repository is public, so never put a real one there.
 
 ## Using it
@@ -189,6 +189,7 @@ They only use sample collections: this repository is public, so never put a real
     limits* starts ticked: the packs then use any card, whatever you own. *Use cards in built decks* is off at first, so your decks
     stay together. With *Starter packs*, on at first, every player starts with 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble.
     The gear beside it changes the cards and their counts. That's saved with the collection and in backups. Cards with a full set there aren't in the packs.
+    *Copy limits* has a page of its own, where you set how many copies of each card the packs can have, from 0 to 4. Only your changes are saved.
     Without *Slots*, Corp and Runner packs are random cards instead of a fixed mix. With *Singleton*, the packs have at most 1 copy of
     each card, which there are enough cards for up to 3 players and in a grid draft. The same *seed*
     gives the same packs, as long as your collection, the card data and the app stay the same.
@@ -202,10 +203,10 @@ They only use sample collections: this repository is public, so never put a real
   - There's one draft set at a time. It's saved in this browser with every pick, apart from the collection and its backups, until
     you choose *Abandon draft*, or *New draft set* when it's finished. If saving fails you can keep drafting: the next save that works includes every pick.
 
-  The code is in `static/draft/`: `view.js` (the four screens), `form.js` (the form, and making a draft set), `starter.js` (the starter pack editor), `pick.js` (picking),
+  The code is in `static/draft/`: `view.js` (the four screens), `form.js` (the form, and making a draft set), `starter.js` (the starter pack editor), `limits.js` (the copy limits page), `pick.js` (picking),
   `print.js` (the print list, pull list and pack contents), `save.js` (the saving rules), `rules.js` (the rules of a grid draft),
   `pools.js` (the drafted cards), `lists.js` (what the print list and pull list hold), `page.js` (helpers), `generate.js` (the
-  generator, run by `worker.js`), `random.js`, `config.js` (the default settings) and `cards.json` (the card file). See the
+  generator, run by `worker.js`), `random.js`, `count.js` (what a draft set would be short of), `config.js` (the default settings), `settings.js` (your changes to them) and `cards.json` (the card file). See the
   [plan](docs/draft-generator-spec.md).
 - **Several tabs**: a change in one tab shows up in the others. A tab that somehow missed it reloads instead
   of overwriting the newer data.

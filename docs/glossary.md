@@ -68,7 +68,7 @@ pack.
 | **Heavy agenda** | An agenda that needs 5 or more advancements | |
 | **Ignore collection limits** | The option to make packs from any card with a limit above 0, whatever you own | ideal packs |
 | **Quick check**, **longer check** | The two checks that run when you save draft settings | trial run |
-| **Copy limit** | How many copies of a card a draft set may hold at a 6-player table | |
+| **Copy limit** | The most copies of a card that the packs of a draft set can have, for up to 6 players. Larger tables scale it up | rarity |
 
 ## Not consistent yet
 

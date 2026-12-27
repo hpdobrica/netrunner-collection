@@ -1,17 +1,13 @@
 {
-  "checked": "2026-12-27.5",
+  "checked": "2026-12-27.6",
   "entries": [
     {
       "date": "2026-12-27",
       "new": [
-        { "v": "2026-12-27.3", "text": "**Singleton drafts.** Make packs with at most 1 copy of each card. This works for grid drafts and for normal packs with up to 3 players." },
-        { "v": "2026-12-27.3", "text": "**Random draft packs.** Turn off Slots to fill Corp and Runner packs with random cards, without a fixed mix of card types." },
-        { "v": "2026-12-27.1", "text": "**Starter packs for drafts.** Every player starts with 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble, instead of having to pick basic economy cards from the packs. You can turn it off under Options." }
+        { "v": "2026-12-27.6", "text": "**More ways to draft.** Every player now begins with a starter pack that you can change, and you can choose singleton packs, random packs, and how many copies of each card the packs can have. FFG cards are no longer in drafts." }
       ],
       "improved": [],
-      "fixed": [
-        { "v": "2026-12-27.2", "text": "Draft packs no longer contain FFG cards. That includes the ones in System Core 2019 and Salvaged Memories, also when you ignore collection limits." }
-      ]
+      "fixed": []
     },
     {
       "date": "2026-12-20",

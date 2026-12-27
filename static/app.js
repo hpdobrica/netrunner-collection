@@ -651,7 +651,7 @@ async function viewDraft(app) {
     if (!el.isConnected) return;
     await openDraft(el, { esc, imgUrl, imgLarge, bySet, copiesOf, toast, showText, store, printTools: draftPrintTools,
       printings: () => [...DB.byCode.values()].filter(p => p.pack.publisher === 'nsg'), refreshCards, isEmpty: () => !Object.keys(S.owned).length,
-      searchKey: loose, draftConfig: () => S.draftConfig, saveDraftConfig: v => { if (v) S.draftConfig = v; else delete S.draftConfig; save(); }, load: k => idb.get('settings', k),
+      page: UI.arg, factionName: fname, factionColor: fcolor, searchKey: loose, draftConfig: () => S.draftConfig, saveDraftConfig: v => { if (v) S.draftConfig = v; else delete S.draftConfig; save(); }, load: k => idb.get('settings', k),
       swap: (k, ok, v) => idb.swap('settings', k, ok, v), saveStatus: (...a) => saveStatus('draft', ...a) });
   } catch (e) {
     el.innerHTML = `<p class="error">Could not open the draft: ${esc(e.message)}</p><p><button class="primary" data-act="retry">Try again</button></p>`;

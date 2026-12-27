@@ -52,7 +52,9 @@ In `static/draft/`:
 
 | File | Holds |
 |---|---|
-| `config.js` | The default settings. From step 4 also the loader, which merges and checks changes |
+| `config.js` | The default settings |
+| `settings.js` | The user's changes to them: reads and checks what is stored, and gives what to store |
+| `count.js` | Counts what a draft set would be short of, without making packs |
 | `cards.json` | The reviewed card file |
 | `generate.js` | The generator. No page, storage or network access |
 | `random.js` | Repeatable random numbers from a seed (sfc32), see "Testing" |
@@ -227,17 +229,38 @@ Only changes are stored, with the `version`: `{"version": 1, "copies": {"changed
 
 ### Copy limits
 
+Every card has a copy limit: the most copies of it the packs of one draft set can hold. It's a maximum, not a promise.
+
 | Limit | What happens |
 |---|---|
-| 1 up to the highest limit | The card's new limit, also if the card file has 0. Not for FFG cards |
-| 0 | The card is never used |
-| Above the highest limit | Not allowed |
+| 1 to 4 (`highest_limit`) | The card can be in packs, at most that often. Tables of 7 or more players scale it up |
+| 0 | The card is never in packs |
 
-- The plus button always adds 1, so a card at 0 becomes 1.
-- Each card shows its limit next to the copies you own, such as "Limit 3, you own 1", because a higher limit does nothing without
-  more copies. If you changed it, it also shows "Default: 3", and the reason if the card file has one.
-- If the highest limit is below a reviewed limit, the card is lowered to it.
-- The copy limit is about the packs. Copies in starter packs don't count. The 3-copy limit for a deck is separate.
+- Singleton makes it 1 for every card above 0. Owning fewer copies also means fewer, unless collection limits are ignored.
+- Copies in starter packs don't count. The number of copies a deck can hold is separate.
+- FFG cards have no limit to change: they're never in packs.
+
+**The copy limits page** (decided and built on 2026-12-27) is where you change them. It opens with the gear beside *Copy limits* on
+the form, at `#draft/limits`, so the back button leaves it. It's a page and not a dialog, because it lists 579 cards.
+
+- **One row per card:** name, type, faction, copies you own, and the limit with minus and plus, from 0 to 4. A changed card has a mark and
+  a button with its default, such as "Reset to 3". Tapping the name shows the card.
+- **Filters:** search by title, side, faction, type, and the limit: any, each number, or *Changed*. The search stays in view when you scroll.
+  A row you change stays until you change a filter, also if it no longer matches, so the list doesn't jump.
+- **Reset all** puts every limit back, after asking.
+- **On phones** a row is the name with type, faction and owned copies under it, and the limit's buttons beside it, like the Cards list.
+- **The review's reasons aren't shown.** They're for us, in `cards.json`. The plan first wanted them on screen.
+- **Changes count and are saved at once**, for new draft sets only, like the starter pack.
+- **Only differences from the defaults are stored,** as `copies.changed_limits` in `draftConfig`: about 50 bytes per changed card, 30 kB
+  if all were changed. Cards you didn't change follow later improvements of the defaults.
+- `configFrom()` checks what is stored. Limits above 4 count as 4. An unknown card, an FFG card or an invalid number is left out and named on
+  the form. A change to a card this device doesn't know yet stays stored.
+
+**Limits that can't work.** The form counts, and names what is short: "Too few Corp economy cards are left for the packs". It covers card types,
+roles, and factions that can't reach their share. There are no trial drafts. What counting misses, such as agendas that can't reach the
+points, ends in "No packs found", which then says that your copy limits may be the reason.
+
+**In the code:** the generator applies the limits in one place (`tableFor()`), so the counts and the packs always agree.
 
 ### Starter packs
 
@@ -526,11 +549,12 @@ Changed settings go into the collection as one optional field, `draftConfig`, so
 
 ## Checking settings
 
-Needed only once settings can be changed.
+**Not built, and not needed for copy limits and the starter pack:** those have their own editors, count at once, and are only checked by
+counting, see "Copy limits". Decided on 2026-12-27. What follows is the earlier plan for all settings, kept for step 5.
 
 **The Draft settings page** opens from the form, where a line shows the state: "Default", "3 changes" or "3 changes, might not work".
 It's off by default and turned on in the **⋯** menu. Until then the form doesn't have the line. The page has two parts:
-- **Cards:** search for a card and change its limit. The starter pack has its own editor on the form.
+- **Cards:** replaced by the copy limits page and the starter pack editor.
 - **Advanced** (step 5), closed at first, with a note that changes here can easily make packs impossible: slots, minimums, agenda
   packs, balance and the rest.
 
@@ -701,9 +725,7 @@ the generator's saved grid draft set, which was also made from a backup.
    **Measure how long making a draft set takes on a phone**, with `tests/draft/speed.html`. Done, see "Risks". Moved here from step 2.
 
    **Then playtest**, because nothing has been playtested yet, **and release**.
-4. **Copy limits** (the starter pack is done), with the loader and its tests, the Draft settings page, storing the settings, the settings count, the checks on Save and their warnings, **Check now**,
-   the "settings can't make this" result, and the broken rules in "No packs found". Off by
-   default, turned on in the app's settings.
+4. **The starter pack editor and the copy limits page.** Done on 2026-12-27, on for everyone, with checks by counting only.
 5. **Advanced settings** (slots, minimums, balance and the rest) with finding the likely cause, if playtesting shows they're
    needed.
 

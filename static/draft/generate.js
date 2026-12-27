@@ -21,7 +21,7 @@
 
 const ICE_TYPES = ['barrier', 'gate', 'sentry'];
 const BREAKERS = ['fracter', 'decoder', 'killer']; // each beats the ICE type at the same place above
-const FACTIONS = { corp: ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium'], runner: ['anarch', 'criminal', 'shaper'] };
+export const FACTIONS = { corp: ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium'], runner: ['anarch', 'criminal', 'shaper'] };
 // A grid draft is for 2 players. It's sized for 3, because about a third of every grid is left over.
 export const GRID = { players: 2, sizedFor: 3, packSize: 9 };
 // Sets by NISEI whose cards are FFG's own, down to the print. FFG cards are never in drafts.
@@ -154,9 +154,12 @@ export function tableFor({ config, cards, request, randomFrom }) {
   const players = grid ? GRID.sizedFor : request.players;
   if (!(Number.isInteger(players) && players >= 2)) throw new Error('A draft needs at least 2 players.');
   const size = grid ? GRID.packSize : config.packs.standard_pack_size, slots = request.slots !== false;
-  const full = fullSets({ config, cards, request });
+  const full = fullSets({ config, cards, request }), limits = new Map(config.copies.changed_limits.map(c => [c.code, c.limit]));
   return {
-    config, cards: cards.filter(c => !full.has(c.code)), players, randomFrom, slots, singleton: !!request.singleton,
+    config,
+    // The only place where the user's copy limits are applied, so the counts and the packs always agree.
+    cards: cards.filter(c => !full.has(c.code)).map(c => limits.has(c.code) ? { ...c, limit: limits.get(c.code) } : c),
+    players, randomFrom, slots, singleton: !!request.singleton,
     // Runner first: breakers are scarcer than ICE, so the ICE is matched to them and not the other way round. Agendas are
     // always passed, one pack per player at the table, also in a grid draft.
     parts: [makePart(config, 'runner', players, size, slots), makePart(config, 'corp', players, size, slots),

@@ -8,7 +8,9 @@ import generatorTests from './generator.js';
 import listTests from './lists.js';
 import settingsTests from './settings.js';
 
-const tests = [], test = (name, fn) => tests.push([name, fn]);
+// ?only=text in the address runs the tests with that in their name.
+const only = new URLSearchParams(location.search).get('only') || '';
+const tests = [], test = (name, fn) => { if (name.includes(only)) tests.push([name, fn]); };
 const eq = (a, b, what = '') => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error(`${what}\n  got      ${x}\n  expected ${y}`); };
 const throws = (fn, re) => { try { fn(); } catch (e) { if (re.test(e.message)) return; throw new Error(`wrong error: ${e.message}`); } throw new Error(`no error, expected ${re}`); };
 // States are frozen before every pick, so a rule that changes its input fails.

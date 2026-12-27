@@ -36,6 +36,18 @@
 .dr-add input { margin-top: 6px; }
 .dr-starter .dr-bar { margin-top: 14px; }
 
+/* The copy limits. The search stays under the top bar. */
+.dr-limits { max-width: 900px; margin: 0 auto; }
+.dr-search { position: sticky; top: 52px; z-index: 5; padding: 8px 0; background: var(--bg); }
+.dr-search input { width: 100%; }
+.dr-link { min-height: 30px; padding: 0; border: none; background: none; color: var(--accent); text-align: left; overflow-wrap: anywhere; }
+.dr-limits .unowned .dr-link { color: var(--muted); }
+.dr-limits td.card small { display: none; }
+.dr-limits td:last-child, .dr-limits th:last-child { width: 1%; white-space: nowrap; }
+.dr-limits .dr-changed { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.dr-limits .dr-changed .n { color: var(--accent); }
+.dr-reset { min-height: 30px; margin-left: 6px; padding: 0 8px; font-size: 12px; }
+
 .dr-print-open { display: block; width: 100%; margin: 16px 0; }
 /* The print list's dialog: the list of cards scrolls, so the Download button stays in view. */
 .modal-box.dr-print { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
@@ -137,6 +149,10 @@
 .dr-big button { display: block; width: 100%; margin-top: 8px; }
 
 @media (max-width: 640px) {
+  .dr-limits :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4)) { display: none; }
+  .dr-limits td.card small { display: block; margin-left: 16px; }
+  .dr-limits td:last-child { text-align: right; }
+  .dr-reset { display: block; margin: 4px 0 2px auto; }
   .dr-cols, .dr-kinds { grid-template-columns: 1fr; }
   .dr-cols { gap: 0; }
   .dr-grid { grid-template-columns: 40px repeat(3, minmax(0, 1fr)); grid-template-rows: 40px; gap: 4px; margin-left: -8px; }

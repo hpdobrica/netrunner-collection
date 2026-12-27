@@ -99,6 +99,8 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
       ${option('slots', 'Slots', 'Every pack has a fixed mix of card types, with enough ICE, breakers and economy. If this is off, Corp and Runner packs are random cards. Agenda packs stay the same.')}
       ${option('singleton', 'Singleton', 'The packs have at most 1 copy of each card.')}
       <div data-part="warning" role="status"></div>
+      <div class="dr-with-gear"><div class="dr-choice"><span><b>Copy limits</b><small>How many copies of each card the packs can have. <span data-part="limits-text"></span></small></span></div>
+        <button type="button" class="dr-gear" data-do="edit-limits" aria-label="Edit the copy limits" title="Edit the copy limits">${GEAR}</button></div>
       ${option('ignore', 'Ignore collection limits', 'Use any card, whatever you own. You get more variety, and a list of what to print.')}
       ${option('useDecks', 'Use cards in built decks', 'If this is off, only free cards are used, so your built decks stay together.')}
       <label class="dr-seed"><b>Seed</b><small>The same seed gives the same packs, as long as your collection and the app stay the same.</small>
@@ -143,6 +145,13 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     return `You'd need to print at least <b>${missing}</b> of ${total} cards.${queued ? ` ${inQueue}` : ''}`;
   }
 
+  /** What may be why no packs are found, if it isn't the seed. */
+  function hintHtml() {
+    const { config } = settings(), why = [fullSets({ config, cards: data().facts, request: asked() }).size > 3 && 'the starter pack',
+      config.copies.changed_limits.length && 'your copy limits'].filter(Boolean);
+    return why.length ? ` If it keeps happening, ${why.join(' or ')} may leave too few cards for the packs.` : '';
+  }
+
   function makeHtml(blocked) {
     if (making) {
       return `<p role="status">Making the draft set…<br><small class="muted">This takes longer if you have to print many cards.</small></p>
@@ -150,8 +159,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     }
     if (blocked) return '<p><button type="button" class="primary" disabled>Make draft set</button></p>';
     if (failed === 'none') {
-      return `<p class="banner print" role="alert"><b>No packs found this time.</b> Try again with another seed.${fullSets({ config: settings().config, cards: data().facts, request: asked() }).size > 3
-        ? ' If it keeps happening, the starter pack may leave too few cards for the packs.' : ''}</p>
+      return `<p class="banner print" role="alert"><b>No packs found this time.</b> Try again with another seed.${hintHtml()}</p>
         <p><button type="button" class="primary" data-do="again">Try again</button></p>`;
     }
     return `${failed ? `<p class="banner print" role="alert">Could not make the draft set: ${esc(failed)}</p>` : ''}
@@ -168,6 +176,8 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     setHtml(part('missing'), blocked || missingText(now));
     setHtml(part('starter-text'), starterHtml(config));
     setHtml(part('warning'), warningHtml(config));
+    const limits = config.copies.changed_limits.length;
+    part('limits-text').textContent = limits ? `You changed ${plural(limits)}.` : '';
     setHtml(part('config'), problems.length ? `<p class="banner print">Some of your draft settings can't be used: ${esc(problems.join('; '))}.</p>` : '');
     editor.update();
     part('empty').hidden = !ctx.isEmpty();
@@ -212,6 +222,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     again: () => { f.seed = node.elements.seed.value = ''; make(randomSeed()); },
     cancel: () => { cancel(); update(); },
     'edit-starter': b => editor.open(b),
+    'edit-limits': () => { location.hash = '#draft/limits'; },
   };
   node.addEventListener('click', e => { const b = e.target.closest('[data-do]'); acts[b?.dataset.do]?.(b); });
   node.addEventListener('submit', e => e.preventDefault());
