@@ -10,7 +10,7 @@ import { slotsWarning } from './slots.js';
 import { starterDialog } from './starter.js';
 
 const SEED_LENGTH = 40;
-const MOSTLY_MISSING = 0.75; // from this share of the draft set, Ignore collection limits starts ticked
+const MOSTLY_MISSING = 0.75; // from this share of the draft set, Use cards I don't own starts ticked
 
 /** 8 small letters and digits, without lookalikes such as 0 and o. */
 function randomSeed() {
@@ -39,7 +39,7 @@ function runJob(job, input) {
   return { result, cancel };
 }
 
-// What is on the form. ignore: Ignore collection limits, or null as long as the app chooses it.
+// What is on the form. ignore: Use cards I don't own, or null as long as the app chooses it.
 let form = null;
 let making = null; // the running job, while a draft set is being made
 let failed = '';   // why the last one wasn't made: 'none' (no packs found), or an error
@@ -85,11 +85,11 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
       <div data-part="config"></div>
       ${withGear(option('slots', 'Slots', 'Every pack has a fixed mix of card types, with enough ICE, breakers and economy. If this is off, Corp and Runner packs are random cards. Agenda packs stay the same. <span data-part="slots-text"></span>'),
         'edit-slots', 'Edit the slots')}
-      ${option('singleton', 'Singleton', 'The packs have at most 1 copy of each card.')}
+      ${withGear(option('limits', 'Selected cards only', 'Uses the cards that suit a draft best: some are left out, and others have fewer copies. You can change them with the gear. If this is off, any available card can be in the packs, with every copy you own. <span data-part="limits-text"></span>'),
+        'edit-limits', 'Edit the selected cards')}
+      ${option('singleton', 'One copy of each card', 'Also called singleton. No card is in the packs more than once.')}
       <div data-part="warning" role="status"></div>
-      ${withGear('<div class="dr-choice"><span><b>Copy limits</b><small>How many copies of each card the packs can have. <span data-part="limits-text"></span></small></span></div>',
-        'edit-limits', 'Edit the copy limits')}
-      ${option('ignore', 'Ignore collection limits', 'Use any card, whatever you own. You get more variety, and a list of what to print.')}
+      ${option('ignore', 'Use cards I don\'t own', 'Use any card, whatever you own. You get more variety, and a list of what to print. If this is off, you only print what your collection is short of.')}
       ${option('useDecks', 'Use cards in built decks', 'If this is off, only free cards are used, so your built decks stay together.')}
       <label class="dr-seed"><b>Seed</b><small>The same seed gives the same packs, as long as your collection and the app stay the same.</small>
         <input type="text" name="seed" maxlength="${SEED_LENGTH}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Random" value="${esc(f.seed)}"></label>
@@ -107,7 +107,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     return text ? `Every player starts with ${esc(text)}, and drafts the rest.` : 'The starter pack is empty. Add cards to it with the gear.';
   }
 
-  /** What Singleton doesn't change. */
+  /** What One copy of each card doesn't change. */
   function warningHtml(config) {
     const more = config.starter_pack.filter(s => s.copies > 1);
     if (!f.singleton || !f.starter || !more.length) return '';
@@ -115,8 +115,8 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
       <span class="row"><button type="button" data-do="edit-starter">Edit starter pack</button></span></div>`;
   }
 
-  /** The request, without a seed and Ignore collection limits. */
-  const asked = () => ({ type: f.type, ...(f.type === 'normal' && { players: f.players }), starter: f.starter, slots: f.slots, singleton: f.singleton });
+  /** The request, without a seed and Use cards I don't own. */
+  const asked = () => ({ type: f.type, ...(f.type === 'normal' && { players: f.players }), starter: f.starter, slots: f.slots, singleton: f.singleton, limits: f.limits });
 
   /** What's missing, and whether collection limits are ignored. */
   function count() {
@@ -137,7 +137,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   /** What may be why no packs are found, if it isn't the seed. */
   function hintHtml() {
     const { config } = settings(), why = [fullSets({ config, cards: data().facts, request: asked() }).size > 3 && 'the starter pack',
-      config.copies.changed_limits.length && 'your copy limits', f.slots && config.changed_slots.length && 'your slot settings'].filter(Boolean);
+      f.limits && config.copies.changed_limits.length && 'your selected cards', f.slots && config.changed_slots.length && 'your slot settings'].filter(Boolean);
     return why.length ? ` If it keeps happening, ${why.join(' or ')} may be the reason.` : '';
   }
 
@@ -221,7 +221,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     const { name, value, checked } = e.target;
     if (name === 'seed') { f.seed = value; return; }
     f[name] = name === 'type' ? value : checked;
-    if (['type', 'useDecks', 'starter', 'slots', 'singleton'].includes(name)) remember(ctx, { [name]: f[name] });
+    if (['type', 'useDecks', 'starter', 'slots', 'singleton', 'limits'].includes(name)) remember(ctx, { [name]: f[name] });
     failed = '';
     update();
   });

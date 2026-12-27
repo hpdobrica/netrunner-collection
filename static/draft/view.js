@@ -155,7 +155,7 @@ function setPage(r) {
   const node = build(`<section class="dr-set">
     <div class="dr-head"><h1>${titleOf(r)}</h1><button class="danger" data-do="abandon">Abandon draft</button></div>
     <p>${n('corp')} Corp ${what}, ${n('agenda')} agenda packs and ${n('runner')} Runner ${what}.${r.starter?.length ? ` Each player also gets a starter pack: ${esc(starterText(r.starter, data().cards))}.` : ''}<br>
-      <span class="muted">Made on ${dateOf(r)} · Seed <b>${esc(r.seed)}</b>${r.slots === false ? ' · Without slots' : ''}${r.singleton ? ' · Singleton' : ''}${r.askedToIgnore ? ' · Ignores collection limits' : ''}</span></p>
+      <span class="muted">Made on ${dateOf(r)} · Seed <b>${esc(r.seed)}</b>${r.slots === false ? ' · Without slots' : ''}${r.singleton ? ' · One copy of each card' : ''}${r.limits === false ? ' · All cards' : ''}${r.askedToIgnore ? ' · Also cards you don\'t own' : ''}</span></p>
     ${r.ignoredLimits && !r.askedToIgnore ? '<p class="banner">No short print list was found for your collection, so these packs ignore what you own. The print list may be longer than needed.</p>' : ''}
     <section class="dr-part"><h2>Where you play</h2>
       <div class="dr-mode">

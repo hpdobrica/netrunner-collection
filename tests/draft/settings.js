@@ -81,14 +81,14 @@ export default function settingsTests(test, eq) {
   test('copy limits that can\'t work are noticed by counting, which names what is short', () => {
     const none = keep => Object.fromEntries(cards.filter(c => c.limit && !keep(c)).map(c => [c.title, 0]));
     const why = (keep, request = { type: 'grid' }) => whyImpossible({ config: withLimits(none(keep)), cards, request });
-    const reason = what => `Too few ${what} are left for the packs, because of your copy limits. Raise some of them.`;
+    const reason = what => `Too few ${what} are left for the packs, because of your copy limits. Raise some of them, or turn off Selected cards only.`;
     eq(why(() => true), '');
     eq(why(c => c.slot !== 'upgrade'), reason('Corp upgrades'));
     eq(why(c => c.slot !== 'agenda'), reason('agendas'));
     eq(why(c => !(c.side === 'corp' && c.roles.includes('econ'))), reason('Corp economy cards'));
     eq(why(c => c.faction !== 'nbn' || c.slot === 'agenda'), reason('NBN cards'));
     eq(why(c => c.faction !== 'nbn' || c.slot === 'agenda', { type: 'grid', slots: false }), '', 'without slots, factions don\'t matter');
-    eq(why(() => true, { type: 'normal', players: 4, singleton: true }).startsWith('Singleton only works for up to 3 players'), true);
+    eq(why(() => true, { type: 'normal', players: 4, singleton: true }).startsWith('One copy of each card only works for up to 3 players'), true);
   });
   test('stored copy limits: only what can be used counts, and only changes are stored', () => {
     const read = changed_limits => { const { config, problems } = configFrom({ version: 1, copies: { changed_limits } }, cards); return [config.copies.changed_limits.map(c => [c.title, c.limit]), problems.length]; };
@@ -112,6 +112,36 @@ export default function settingsTests(test, eq) {
     const size = JSON.stringify(all).length;
     eq([configFrom(all, cards).config.copies.changed_limits.length, size < 100000], [cards.filter(x => !x.ffg).length, true]);
     return `${Math.round(size / 1000)} kB with every card changed`;
+  });
+
+  test('without copy limits: every card with every copy you own, but no FFG cards', async () => {
+    const zero = new Set(cards.filter(c => !c.limit && !c.ffg).map(c => c.code)), hedge = byTitle.get('Hedge Fund').code;
+    const many = new Map(cards.map(c => [c.code, 2])); // FFG cards too
+    many.set(hedge, 12);
+    const tables = [{ type: 'grid' }, { type: 'grid', starter: true }, { type: 'grid', slots: false }, { type: 'grid', singleton: true, starter: true },
+      { type: 'normal', players: 2 }, { type: 'normal', players: 4 }, { type: 'normal', players: 3, singleton: true, starter: true }, { type: 'normal', players: 8 }];
+    const collections = [['2 of each', many], ['NSG+NISEI x2', sample('NSG+NISEI x2')], ['SG only', sample('SG only')], ['any', new Map()]];
+    const out = await Promise.all(tables.flatMap(t => collections.flatMap(([name, owned]) => [1, 2, 3].map(seed => ({ name, owned, request: { ...t, limits: false, seed: String(seed), ignoreLimits: name === 'any' } })))).map(async j => {
+      const set = await run('draftSet', { owned: j.owned, request: j.request });
+      return { ...j, set, bad: (set.result === 'packs' ? check(set, j.request, j.owned, facts) : ['no packs']).map(b => `${j.name} ${JSON.stringify(j.request)}: ${b}`) };
+    }));
+    eq(out.flatMap(j => j.bad), []);
+    const inPacks = j => j.set.packs.flatMap(p => p.cards);
+    eq([out.some(j => inPacks(j).some(c => zero.has(c))), Math.max(...out.filter(j => j.name === 'any').map(j => inPacks(j).filter(c => c === hedge).length)) <= 4], [true, true]);
+    // With only 45 Corp cards per player to choose from, all 12 Hedge Funds can be used.
+    const corp = cards.filter(c => c.side === 'corp' && c.slot !== 'agenda' && !c.ffg && c.code !== hedge), own = new Map(cards.filter(c => c.side === 'runner' || c.slot === 'agenda').map(c => [c.code, 3]));
+    corp.slice(0, 41).forEach(c => own.set(c.code, 3));
+    own.set(hedge, 12);
+    const request = { type: 'grid', slots: false, limits: false, seed: '1' }, set = await run('draftSet', { owned: own, request });
+    eq([inPacks({ set }).filter(c => c === hedge).length, set.prints, check(set, request, own, facts)], [12, [], []]);
+    // Changed limits don't matter then.
+    const same = { type: 'grid', limits: false, seed: '1', ignoreLimits: true };
+    eq((await run('draftSet', { config: withLimits({ 'Hedge Fund': 0 }), owned: new Map(), request: same })).packs, (await run('draftSet', { owned: new Map(), request: same })).packs);
+    return `${out.length + 1} draft sets`;
+  });
+  test('without copy limits: singleton still works for up to 3 players, as 4 need more economy and agenda points', () => {
+    const short = (players, slots) => whatsShort({ config: DEFAULTS, cards, request: { type: 'normal', players, singleton: true, starter: true, limits: false, slots } });
+    eq([short(3, true), short(3, false), short(4, true), short(4, false)], [[], [], ['Runner economy cards', 'Corp economy cards', 'agenda points'], ['agenda points']]);
   });
 
   /* ---------- slots ---------- */

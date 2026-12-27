@@ -185,13 +185,14 @@ They only use sample collections: this repository is public, so never put a real
     agendas, then Runner grids. First pick alternates. The agendas are 2 packs of 15: each player takes 2 from the pack they hold, then
     the packs are swapped, until both are empty. Draft on one device, or in person with real cards.
   - *Normal packs* are for 2 to 10 players, in person: 15-card packs, 3 Corp, 4 Runner and 1 agenda pack per player.
-  - The form says how many cards you'd have to print at least. If that's three quarters of the draft set or more, *Ignore collection
-    limits* starts ticked: the packs then use any card, whatever you own. *Use cards in built decks* is off at first, so your decks
+  - The form says how many cards you'd have to print at least. If that's three quarters of the draft set or more, *Use cards I
+    don't own* starts ticked: the packs then use any card, whatever you own. *Use cards in built decks* is off at first, so your decks
     stay together. With *Starter packs*, on at first, every player starts with 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble.
     The gear beside it changes the cards and their counts. That's saved with the collection and in backups. Cards with a full set there aren't in the packs.
     The gear beside *Slots* opens the slot settings: how many slots of each kind Corp and Runner packs have.
-    *Copy limits* has a page of its own, where you set how many copies of each card the packs can have, from 0 to 4. Only your changes are saved.
-    Without *Slots*, Corp and Runner packs are random cards instead of a fixed mix. With *Singleton*, the packs have at most 1 copy of
+    With *Selected cards only*, on at first, some cards are left out and others have fewer copies. Its gear opens a page where you set how many
+    copies of each card the packs can have, from 0 to 4. Only your changes are saved. Without it, the packs can have every copy of every card you own, except FFG cards.
+    Without *Slots*, Corp and Runner packs are random cards instead of a fixed mix. With *One copy of each card* (singleton), the packs have at most 1 copy of
     each card, which there are enough cards for up to 3 players and in a grid draft. The same *seed*
     gives the same packs, as long as your collection, the card data and the app stay the same.
   - The *print list* opens from a button, and can be copied as text. It has checkboxes for what goes into the PDF: cards you don't own, cards in built decks, free cards and cards that
@@ -204,7 +205,7 @@ They only use sample collections: this repository is public, so never put a real
   - There's one draft set at a time. It's saved in this browser with every pick, apart from the collection and its backups, until
     you choose *Abandon draft*, or *New draft set* when it's finished. If saving fails you can keep drafting: the next save that works includes every pick.
 
-  The code is in `static/draft/`: `view.js` (the four screens), `form.js` (the form, and making a draft set), `starter.js` (the starter pack editor), `limits.js` (the copy limits page), `slots.js` (the slot settings), `choices.js` (the choices remembered on the device), `pick.js` (picking),
+  The code is in `static/draft/`: `view.js` (the four screens), `form.js` (the form, and making a draft set), `starter.js` (the starter pack editor), `limits.js` (the *Selected cards* page), `slots.js` (the slot settings), `choices.js` (the choices remembered on the device), `pick.js` (picking),
   `print.js` (the print list, pull list and pack contents), `save.js` (the saving rules), `rules.js` (the rules of a grid draft),
   `pools.js` (the drafted cards), `lists.js` (what the print list and pull list hold), `page.js` (helpers), `generate.js` (the
   generator, run by `worker.js`), `random.js`, `count.js` (what a draft set would be short of), `config.js` (the default settings), `settings.js` (your changes to them) and `cards.json` (the card file). See the

@@ -68,10 +68,13 @@ export function withFacts(file, printings) {
  *   config      the draft settings
  *   cards       from withFacts()
  *   owned       Map: code in the card file -> copies that may be used
- *   request     { type: 'normal' | 'grid', players (normal packs only), seed, starter, slots, singleton, ignoreLimits }
+ *   request     { type: 'normal' | 'grid', players (normal packs only), seed, starter, slots, singleton, limits, ignoreLimits }
  *               starter: every player gets a starter pack
  *               slots: false for packs of random cards. On if it's left out
  *               singleton: the packs have at most 1 copy of each card, and none of those in the starter pack
+ *               limits: false to use every card but FFG cards, with all the copies you own. On if it's left out. A card you own
+ *               fewer of can be printed up to a full set
+ *               ignoreLimits: use any card, whatever is in owned
  *   randomFrom  text -> random numbers, see random.js
  * Returns one of:
  *   { result: 'packs', packs, starter, prints, planned, ignoredLimits }
@@ -155,10 +158,12 @@ export function tableFor({ config, cards, request, randomFrom }) {
   if (!(Number.isInteger(players) && players >= 2)) throw new Error('A draft needs at least 2 players.');
   const size = grid ? GRID.packSize : config.packs.standard_pack_size, slots = request.slots !== false;
   const full = fullSets({ config, cards, request }), limits = new Map(config.copies.changed_limits.map(c => [c.code, c.limit]));
+  const useLimits = request.limits !== false, limitOf = c => !useLimits ? (c.ffg ? 0 : c.deckLimit) : limits.has(c.code) ? limits.get(c.code) : c.limit;
   return {
     config,
-    // The only place where the user's copy limits are applied, so the counts and the packs always agree.
-    cards: cards.filter(c => !full.has(c.code)).map(c => limits.has(c.code) ? { ...c, limit: limits.get(c.code) } : c),
+    // The only place where the copy limits are changed or left out, so the counts and the packs always agree.
+    cards: cards.filter(c => !full.has(c.code)).map(c => limitOf(c) === c.limit ? c : { ...c, limit: limitOf(c) }),
+    useLimits,
     players, randomFrom, slots, singleton: !!request.singleton,
     // Runner first: breakers are scarcer than ICE, so the ICE is matched to them and not the other way round. Agendas are
     // always passed, one pack per player at the table, also in a grid draft.
@@ -234,11 +239,12 @@ function makePart(config, kind, players, size, useSlots) {
   return part;
 }
 
-/** How many copies of a card the packs may hold, for a number of players. */
-function copyLimit({ config: { copies }, singleton }, card, players) {
+/** How many copies of a card the packs may hold, for a number of players. owned: Infinity if it doesn't matter what you own. */
+function copyLimit({ config: { copies }, singleton, useLimits }, card, players, owned) {
   if (singleton) return Math.min(card.limit, 1);
-  const limit = Math.min(card.limit, copies.highest_limit);
-  return Math.max(limit, Math.floor(limit * players / copies.limits_written_for_players));
+  const limit = useLimits ? Math.min(card.limit, copies.highest_limit) : card.limit;
+  const most = Math.max(limit, Math.floor(limit * players / copies.limits_written_for_players));
+  return useLimits || owned === Infinity ? most : Math.max(most, owned);
 }
 
 /* ---------- 1. choosing the cards ---------- */
@@ -257,7 +263,7 @@ export function supply(t, part, owned, printsOk) {
     if (agenda && card.advancements >= part.heavyMin) tags.push('heavy');
     const copies = (n, missing) => Array.from({ length: n }, () => ({ code: card.code, type: agenda || t.slots ? card.slot : ANY, points: card.points, tags, missing }));
     // No title is twice in a pack, so never more copies than packs.
-    const most = Math.min(copyLimit(t, card, part.players), part.count), have = Math.min(owned.get(card.code) || 0, most);
+    const own = owned.get(card.code) || 0, most = Math.min(copyLimit(t, card, part.players, own), part.count), have = Math.min(own, most);
     out.push(...copies(have, 0));
     // Each print costs 1. The small extra prefers better cards between those that fill the same gap.
     if (printsOk) out.push(...copies(most - have, 1 + 0.02 * (3 - card.limit) + (card.stimhack ? 0 : 0.04)));

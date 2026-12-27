@@ -41,7 +41,7 @@ export function check(set, request, owned, cards, starterPack = STARTER, mix = M
   const name = code => cards.get(code)?.title ?? code;
   const all = set.packs.flatMap(p => p.cards), copies = tally(all);
 
-  const unknown = [...copies.keys()].filter(c => !cards.get(c)?.limit);
+  const unknown = [...copies.keys()].filter(c => request.limits === false ? !cards.has(c) || cards.get(c).ffg : !cards.get(c)?.limit);
   if (unknown.length) return [`not allowed in packs: ${unknown.map(name)}`];
   const ffg = [...copies.keys()].filter(c => cards.get(c).ffg);
   rule(!ffg.length, `FFG cards: ${ffg.map(name)}`);
@@ -78,8 +78,10 @@ export function check(set, request, owned, cards, starterPack = STARTER, mix = M
 
   // Copies in the packs, without the starter packs.
   for (const [c, k] of copies) {
-    const { limit } = cards.get(c);
-    rule(k <= (request.singleton ? 1 : Math.max(limit, Math.floor(limit * n / 6))), `${name(c)}: ${k} copies is over its limit`);
+    // Without copy limits, a full set, or as many as you own after the starter packs.
+    const any = request.limits === false, limit = any ? cards.get(c).inDeck : cards.get(c).limit;
+    const own = any && !free ? Math.max(0, (owned.get(c) || 0) - (starter.get(c) || 0) * at) : 0;
+    rule(k <= (request.singleton ? 1 : Math.max(limit, Math.floor(limit * n / 6), own)), `${name(c)}: ${k} copies is over its limit`);
   }
 
   const has = (c, role) => cards.get(c).roles.includes(role);

@@ -62,8 +62,15 @@ export function whatsShort(input, kind) {
   const t = tableFor(input), all = new Map(input.cards.map(c => [c.code, Infinity]));
   return t.parts.filter(part => !kind || part.kind === kind).flatMap(part => {
     const { copies, types, roles } = shortOf(t, part, all), side = part.kind === 'agenda' ? '' : part.kind === 'corp' ? 'Corp ' : 'Runner ';
-    return [...types, ...roles].sort((a, b) => b.short - a.short).map(x => side + NAMES[x.what]).concat(shortFactions(part, copies).map(f => NAMES[f]));
+    return [...types, ...roles].sort((a, b) => b.short - a.short).map(x => side + NAMES[x.what]).concat(shortFactions(part, copies).map(f => NAMES[f]), shortPoints(part, copies));
   });
+}
+
+/** Whether the agenda packs can't reach their points, even with the agendas that have the most. */
+function shortPoints(part, copies) {
+  if (part.kind !== 'agenda') return [];
+  const best = copies.map(c => c.points).sort((a, b) => b - a).slice(0, part.size * part.count);
+  return sum(best) < part.limits.get('points')[0] ? ['agenda points'] : [];
 }
 
 /** The factions that can't reach their share. Even if every neutral card is used, the rest of the packs must be faction cards. */
@@ -89,7 +96,7 @@ export function whyImpossible({ config, cards, request }) {
       : 'cards with a full set in the starter pack aren\'t in them. Lower the count of some.'}`;
   }
   if (config.copies.changed_limits.length && enough({}, { ...config, copies: { ...config.copies, changed_limits: [] } })) {
-    return `Too few ${what} are left for the packs, because of your copy limits. Raise some of them.`;
+    return `Too few ${what} are left for the packs, because of your copy limits. Raise some of them, or turn off Selected cards only.`;
   }
   if (config.changed_slots?.length && enough({}, { ...config, packs: DEFAULTS.packs, minimums: DEFAULTS.minimums })) {
     return `Too few ${what} for the packs, because of your slot settings. Change the slots${request.type === 'normal' && request.players > MIN_PLAYERS ? ', or draft with fewer players' : ''}.`;
@@ -97,6 +104,6 @@ export function whyImpossible({ config, cards, request }) {
   if (!request.singleton) return `There aren't enough ${what} for this draft set.`;
   let most = request.type === 'normal' ? request.players - 1 : 0;
   while (most >= MIN_PLAYERS && !enough({ players: most })) most--;
-  return most >= MIN_PLAYERS ? `Singleton only works for up to ${most} players: there aren't enough different cards for ${request.players}.`
-    : 'There aren\'t enough different cards for a singleton draft set.';
+  return most >= MIN_PLAYERS ? `One copy of each card only works for up to ${most} players: there aren't enough different cards for ${request.players}.`
+    : 'There aren\'t enough different cards for a draft set with one copy of each.';
 }

@@ -3,7 +3,7 @@ export const MIN = 2, MAX = 10; // players for normal packs
 export const TABLE_SIZES = Array.from({ length: MAX - MIN + 1 }, (_, i) => MIN + i);
 const CHOICES = 'draftChoices';
 
-/** The choices remembered on this device: { type, players, useDecks, starter, slots, singleton, place: 'device' | 'person' }. */
+/** The choices remembered on this device: { type, players, useDecks, starter, slots, singleton, limits, place: 'device' | 'person' }. */
 export function remembered(ctx) {
   const c = ctx.store.get(CHOICES, {}) || {};
   return {
@@ -13,6 +13,7 @@ export function remembered(ctx) {
     starter: c.starter !== false,
     slots: c.slots !== false,
     singleton: c.singleton === true,
+    limits: c.limits !== false,
     place: c.place === 'person' ? 'person' : 'device',
   };
 }

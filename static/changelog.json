@@ -1,10 +1,10 @@
 {
-  "checked": "2026-12-27.8",
+  "checked": "2026-12-27.9",
   "entries": [
     {
       "date": "2026-12-27",
       "new": [
-        { "v": "2026-12-27.7", "text": "**More ways to draft.** Every player now begins with a starter pack that you can change. You can also draft singleton or random packs, and choose the slots of a pack and how many copies of each card there can be. FFG cards are no longer in drafts." }
+        { "v": "2026-12-27.9", "text": "**More ways to draft.** Every player now begins with a starter pack that you can change. You can also draft singleton or random packs, choose the slots of a pack, and set how many copies of each card there can be or simply use every card you own. FFG cards are no longer in drafts." }
       ],
       "improved": [],
       "fixed": []

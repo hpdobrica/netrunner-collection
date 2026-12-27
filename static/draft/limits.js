@@ -1,5 +1,6 @@
-// The copy limits page (#draft/limits): how many copies of each card the packs can have. Every change counts and is saved at once.
+// The Selected cards page (#draft/limits): how many copies of each card the packs can have. Every change counts and is saved at once.
 import { DEFAULTS } from './config.js';
+import { remembered } from './choices.js';
 import { build, plural, setHtml } from './page.js';
 import { zoom } from './pick.js';
 import { SLOTS, TYPES, TYPE_NAMES } from './pools.js';
@@ -19,8 +20,9 @@ export function limitsScreen(ctx, data) {
   const { esc } = ctx;
   const node = build(`<section class="dr-limits">
     <a href="#draft" class="back">← Draft</a>
-    <h1>Copy limits</h1>
-    <p class="muted">The most copies of each card that the packs of one draft set can have. There can be fewer. Draft sets for 7 or more players can have more, and with Singleton it's always 1 at most.</p>
+    <h1>Selected cards</h1>
+    <p class="muted">The copy limit is the most copies of a card that the packs of one draft set can have. With 0, it's left out. Draft sets for 7 or more players can have more copies, and with <i>One copy of each card</i> it's always 1 at most.</p>
+    ${remembered(ctx).limits ? '' : '<p class="banner"><i>Selected cards only</i> is turned off on the Draft page, so these limits aren\'t used.</p>'}
     <div class="dr-search"><input type="search" name="q" placeholder="Search titles…" aria-label="Search titles" autocomplete="off" value="${esc(filters.q)}"></div>
     <div class="toolbar">
       <select name="side" aria-label="Side">${options('Both sides', [['corp', 'Corp'], ['runner', 'Runner']], filters.side)}</select>

@@ -239,7 +239,13 @@ Every card has a copy limit: the most copies of it the packs of one draft set ca
 | 1 to 4 (`highest_limit`) | The card can be in packs, at most that often. Tables of 7 or more players scale it up |
 | 0 | The card is never in packs |
 
-- Singleton makes it 1 for every card above 0. Owning fewer copies also means fewer, unless collection limits are ignored.
+- **On the form, the copy limits are called *Selected cards only*,** and singleton *One copy of each card*. Renamed on 2026-12-27, so the two read well
+  together: the first decides which cards can be used, the second how many of each. The text below still says copy limits and singleton.
+- **Copy limits can be turned off** on the form. Then every card can be in the packs, also those with limit 0, but no FFG cards. Decided on
+  2026-12-27: it's for drafting with the cards you have, so every copy you own can be used, not only a full set. A card you own fewer of
+  can be printed up to a full set, and that's also the most with *Use cards I don't own*. Your changed limits stay stored.
+  Singleton still works for up to 3 players then: 4 need more economy cards and agenda points than there are.
+- Singleton makes it 1 for every card above 0, or for every card without copy limits. Owning fewer copies also means fewer, unless collection limits are ignored.
 - Copies in starter packs don't count. The number of copies a deck can hold is separate.
 - FFG cards have no limit to change: they're never in packs.
 
@@ -391,18 +397,19 @@ The settings never mention players or the draft type. Those are part of each req
 |---|---|
 | Draft type | Grid draft the first time, then your last choice |
 | Players (normal packs, 2–10) | 2 the first time, then your last choice |
-| Use cards in built decks | Off the first time, then your last choice. Off means: packs only use cards that are free, so decks marked as built on the Decks page stay together. Python counts them by default. Not shown with *Ignore collection limits*, where the packs don't depend on the collection and it counts as off |
+| Use cards in built decks | Off the first time, then your last choice. Off means: packs only use cards that are free, so decks marked as built on the Decks page stay together. Python counts them by default. Not shown with *Use cards I don't own*, where the packs don't depend on the collection and it counts as off |
 | Starter packs | On the first time, then your last choice |
 | Slots | On the first time, then your last choice |
-| Singleton | Off the first time, then your last choice |
-| Ignore collection limits | Off, but on if you'd have to print at least three quarters of the draft set, see below |
+| One copy of each card | Off the first time, then your last choice |
+| Selected cards only | On the first time, then your last choice |
+| Use cards I don't own | Off, but on if you'd have to print at least three quarters of the draft set, see below |
 | Seed | Random each time, shown with the draft set. You can type your own |
 
-**What's remembered**, on the device only and not in backups: the draft type, the players, *Use cards in built decks*, *Starter packs*, *Slots*, *Singleton* and where you
+**What's remembered**, on the device only and not in backups: the draft type, the players, *Use cards in built decks*, *Starter packs*, *Selected cards only*, *Slots*, *One copy of each card* and where you
 play. A new draft set starts fresh with everything else: "Player 1" and "Player 2" as names, player 1 picking first, and the print list's checkboxes
 at their starting values. While *Use cards in built decks* is hidden, your last choice is kept for when it's shown again.
 
-**Ignore collection limits** makes packs from any card with a limit above 0, in any number, so a draft set never fails because of what you own.
+**Use cards I don't own** makes packs from any card the copy limits allow, whatever you own, so a draft set never fails because of what you own.
 The result lists the whole draft set, and which of its cards you still need to print (see "The print list"). The copy limits still apply. Python calls this "ideal packs" and has it only for normal
 packs; here it works for grid drafts too, so those are tested with the checker.
 
@@ -413,7 +420,7 @@ shows "You'd need to print at least 78 of 240 cards". It counts without making p
 - One card can fill both a type and a role, so the larger of the two shortages counts, not their sum. Missing copies for the starter packs are added.
 - It skips rules that depend on the exact mix, such as faction balance, so it says "at least". In 27 tests the planned list was
   at most 9 cards longer.
-- **At three quarters of the draft set or more, *Ignore collection limits* is on by default.** In those tests that meant at most
+- **At three quarters of the draft set or more, *Use cards I don't own* is on by default.** In those tests that meant at most
   18% more cards to print, for more variety and no wait. The share is used and not the size of the collection, because the same
   collection can be fine for 2 players and far too small for 6: System Gateway only is 32% and 76%.
 - Once you've set the option yourself, the app leaves it alone.
@@ -424,7 +431,7 @@ shows "You'd need to print at least 78 of 240 cards". It counts without making p
 
 **The seed** can be any text of up to 40 characters, such as `masquerade`. A random one has 8 small letters and digits, without
 lookalikes such as 0 and o. Capitals, and spaces at the start and end, don't matter. The same seed gives the same packs only with
-the same settings, collection, card data and app version. With *Ignore collection limits*, the collection doesn't matter.
+the same settings, collection, card data and app version. With *Use cards I don't own*, the collection doesn't matter.
 
 **The result names cards by code**, the one in the card file. Titles are looked up when they're shown.
 
@@ -445,7 +452,7 @@ the same settings, collection, card data and app version. With *Ignore collectio
 
 | Screen | Updates by itself | Stays as it is |
 |---|---|---|
-| 1. Form | The count of what's missing, and *Ignore collection limits* unless you've set it yourself | Seed, draft type, players and the other choices |
+| 1. Form | The count of what's missing, and *Use cards I don't own* unless you've set it yourself | Seed, draft type, players and the other choices |
 | 2. Draft set | Print list, pull list and PDF progress | Names, who picks first, where you play, and the ticked checkboxes |
 | 3. Picking | Nothing, as now | Everything, including a selected row or column |
 | 4. Finished | Print list, pull list, PDF progress, and the sets you own the cards from | The ticked checkboxes, and the view |
@@ -755,7 +762,7 @@ the generator's saved grid draft set, which was also made from a backup.
    - The four screens, both draft types, and where you play
    - Storing the draft set, names and picks as one record
    - *Use cards in built decks*, and the staple fallback, which went with the staples on 2026-12-27
-   - *Ignore collection limits*, and the count of what's missing
+   - *Use cards I don't own*, and the count of what's missing
    - Progress while packs are made, and cancelling
    - **Add your cards**, for an empty collection
    - "No packs found" with **Try again**, and the long print list when planning the prints fails

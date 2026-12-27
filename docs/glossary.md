@@ -61,15 +61,16 @@ pack.
 | **Flex slot** | A slot that takes any of several card types | |
 | **Without slots** | Corp and Runner packs of random cards. The option on the form is called *Slots* | |
 | **Full set** | As many copies of a card as a deck can hold, usually 3. Not a set, which is a product | playset |
-| **Singleton** | Packs with at most 1 copy of each card, and none of those in the starter pack | highlander |
+| **Singleton** | Packs with at most 1 copy of each card, and none of those in the starter pack. The option on the form is called *One copy of each card* | highlander |
 | **Role** | What a card does in a deck, such as economy or killer | tag |
 | **Starter pack** | The cards every player starts with, before the first pick: 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble, unless you change it. Not opened or passed, and not a starter deck, which is a product | staples |
 | **Power card** | A very strong card. At most one per pack | bomb |
 | **Playable card** | Any other reviewed card | |
 | **Heavy agenda** | An agenda that needs 5 or more advancements | |
-| **Ignore collection limits** | The option to make packs from any card with a limit above 0, whatever you own | ideal packs |
+| **Use cards I don't own** | The option to make packs from any card the copy limits allow, whatever you own | ideal packs, ignore collection limits |
 | **Quick check**, **longer check** | The two checks that run when you save draft settings | trial run |
 | **Copy limit** | The most copies of a card that the packs of a draft set can have, for up to 6 players. Larger tables scale it up | rarity |
+| **Selected cards** | The cards with a copy limit above 0. The option *Selected cards only* applies the copy limits, and its gear opens the page where you change them. Without it, any card but FFG cards can be in the packs | card pool, cards used |
 
 ## Not consistent yet
 

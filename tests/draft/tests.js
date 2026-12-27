@@ -212,7 +212,7 @@ const drafting = async (s, n = 1) => { const t = await opened(s); await t.commit
 test('a new record has the packs, what was asked for, the names to start with and no picks', () => {
   const packs = [{ kind: 'corp', round: 1, seat: 1, cards: ['x'] }];
   const { id, made, ...r } = newRecord({ packs, starter: ['y', 'y'], ignoredLimits: true }, { type: 'normal', players: 6, seed: 's', ignoreLimits: false }, true);
-  eq(r, { version: VERSION, rev: 0, type: 'normal', players: 6, seed: 's', useDecks: true, slots: true, singleton: false, askedToIgnore: false, ignoredLimits: true, packs, starter: ['y', 'y'], names: ['Player 1', 'Player 2'], first: 0, draft: null });
+  eq(r, { version: VERSION, rev: 0, type: 'normal', players: 6, seed: 's', useDecks: true, slots: true, singleton: false, limits: true, askedToIgnore: false, ignoredLimits: true, packs, starter: ['y', 'y'], names: ['Player 1', 'Player 2'], first: 0, draft: null });
   eq([/^\d+-\d+$/.test(id), Date.now() - Date.parse(made) < 1000, newSet().players], [true, true, 2]);
 });
 test('a pick that can\'t be saved counts, and the next save that works includes it', async () => {
