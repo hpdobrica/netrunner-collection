@@ -11,7 +11,8 @@ export const DEFAULTS = {
         {slot: 'ice', count: 6},
         {slot: 'operation', count: 4},
         {slot: 'asset', count: 4},
-        {slot: 'upgrade', count: 1}
+        {slot: 'upgrade', count: 1},
+        {slot: 'flex', count: 0, accepts: ['operation', 'asset', 'upgrade']}
       ]
     },
     runner: {
@@ -73,27 +74,11 @@ export const DEFAULTS = {
       max_power_cards: 1
     }
   },
-  staples: {
-    titles: 2,
-    copies_per_player: 2,
-    order: {
-      corp: [
-        {code: '30075', title: 'Hedge Fund'},
-        {code: '35081', title: 'Petty Cash'},
-        {code: '25147', title: 'IPO'},
-        {code: '31080', title: 'PAD Campaign'},
-        {code: '30071', title: 'Regolith Mining License'}
-      ],
-      runner: [
-        {code: '30030', title: 'Sure Gamble'},
-        {code: '31037', title: 'Dirty Laundry'},
-        {code: '26094', title: 'Daily Casts'},
-        {code: '29007', title: 'Lucky Find'},
-        {code: '30033', title: 'Smartware Distributor'},
-        {code: '25062', title: 'Armitage Codebusting'}
-      ]
-    }
-  },
+  starter_pack: [
+    {code: '30075', title: 'Hedge Fund', copies: 2},
+    {code: '30053', title: 'Spin Doctor', copies: 2},
+    {code: '30030', title: 'Sure Gamble', copies: 2}
+  ],
   copies: {
     limits_written_for_players: 6,
     highest_limit: 4,

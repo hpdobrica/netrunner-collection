@@ -1,14 +1,16 @@
-// Tests for static/draft/. The ones for rules.js, pools.js and save.js are here, those for making draft sets in generator.js and
-// python.js, and those for the print list and pull list in lists.js. They run in a browser, so no Node is needed: see README, "Tests".
+// Tests for static/draft/. The ones for rules.js, pools.js and save.js are here, those for making draft sets in generator.js, for the settings in settings.js,
+// and those for the print list and pull list in lists.js. They run in a browser, so no Node is needed: see README, "Tests".
 import { createDraft, applyPick, currentTurn, isDone, firstOf, poolOf, lineSlots, packSlots, LINES } from '../../static/draft/rules.js';
 import { statsFor, cardInfo, cardList, byType, stagesOf } from '../../static/draft/pools.js';
 import { createSaver, newRecord, readable, VERSION } from '../../static/draft/save.js';
 import { cards as facts, file, run, sample } from './data.js';
 import generatorTests from './generator.js';
 import listTests from './lists.js';
-import pythonTests from './python.js';
+import settingsTests from './settings.js';
 
-const tests = [], test = (name, fn) => tests.push([name, fn]);
+// ?only=text in the address runs the tests with that in their name.
+const only = new URLSearchParams(location.search).get('only') || '';
+const tests = [], test = (name, fn) => { if (name.includes(only)) tests.push([name, fn]); };
 const eq = (a, b, what = '') => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error(`${what}\n  got      ${x}\n  expected ${y}`); };
 const throws = (fn, re) => { try { fn(); } catch (e) { if (re.test(e.message)) return; throw new Error(`wrong error: ${e.message}`); } throw new Error(`no error, expected ${re}`); };
 // States are frozen before every pick, so a rule that changes its input fails.
@@ -170,6 +172,13 @@ test('a full draft of generated draft sets', async () => {
     for (const c of s.picks.flatMap(p => p.cards)) { const i = left.indexOf(c); eq(i >= 0, true, c); left.splice(i, 1); }
   }
 });
+test('both players start with the starter pack, which is no pick', () => {
+  const s = play(createDraft({ stages: [grid(), grid()], starter: ['x', 'x'] }), row(0));
+  eq([poolOf(s, 0), poolOf(s, 1), poolOf(s, 0, ['corp'])], [['x', 'x', 'c0', 'c1', 'c2'], ['x', 'x'], ['c0', 'c1', 'c2']]);
+  // A draft saved before there were starter packs.
+  const { starter, ...old } = s;
+  eq(poolOf(JSON.parse(JSON.stringify(old)), 0), ['c0', 'c1', 'c2']);
+});
 test('stats count roles, agenda points and types', () => {
   const c = (side, type, roles = [], points) => ({ title: type + roles, side, type, roles, points });
   const cards = { b: c('corp', 'ice', ['barrier', 'etr']), x: c('corp', 'ice', ['etr']), e: c('corp', 'asset', ['econ']), g: c('corp', 'agenda', [], 3), f: c('runner', 'program', ['fracter']) };
@@ -190,7 +199,7 @@ const tab = s => createSaver({
     return true;
   },
 });
-const newSet = () => newRecord({ packs: [], ignoredLimits: false }, { type: 'grid', seed: 'abc' }, false);
+const newSet = () => newRecord({ packs: [], starter: [], ignoredLimits: false }, { type: 'grid', seed: 'abc' }, false);
 const start = r => ({ ...r, draft: createDraft({ stages: [grid(), grid(), grid()] }) });
 const pick = r => ({ ...r, draft: play(r.draft, currentTurn(r.draft).lines[0]) });
 const named = (r, name) => ({ ...r, names: [name, ''] });
@@ -202,8 +211,8 @@ const drafting = async (s, n = 1) => { const t = await opened(s); await t.commit
 
 test('a new record has the packs, what was asked for, the names to start with and no picks', () => {
   const packs = [{ kind: 'corp', round: 1, seat: 1, cards: ['x'] }];
-  const { id, made, ...r } = newRecord({ packs, ignoredLimits: true }, { type: 'normal', players: 6, seed: 's', ignoreLimits: false }, true);
-  eq(r, { version: VERSION, rev: 0, type: 'normal', players: 6, seed: 's', useDecks: true, askedToIgnore: false, ignoredLimits: true, packs, names: ['Player 1', 'Player 2'], first: 0, draft: null });
+  const { id, made, ...r } = newRecord({ packs, starter: ['y', 'y'], ignoredLimits: true }, { type: 'normal', players: 6, seed: 's', ignoreLimits: false }, true);
+  eq(r, { version: VERSION, rev: 0, type: 'normal', players: 6, seed: 's', useDecks: true, slots: true, singleton: false, limits: true, askedToIgnore: false, ignoredLimits: true, packs, starter: ['y', 'y'], names: ['Player 1', 'Player 2'], first: 0, draft: null });
   eq([/^\d+-\d+$/.test(id), Date.now() - Date.parse(made) < 1000, newSet().players], [true, true, 2]);
 });
 test('a pick that can\'t be saved counts, and the next save that works includes it', async () => {
@@ -298,13 +307,16 @@ test('a draft in the format before the release counts as none', async () => {
 });
 
 generatorTests(test, eq);
+settingsTests(test, eq);
 listTests(test, eq);
-await pythonTests(test);
 
+// All at once: they share the workers in data.js, so the computer isn't busier, and the slow ones don't wait for each other.
+// The list keeps the order of the files.
 let failed = 0;
-for (const [name, fn] of tests) {
+await Promise.all(tests.map(async ([name, fn]) => {
   const li = document.createElement('li');
-  try { const note = await fn(); li.textContent = `✓ ${name}${note ? `: ${note}` : ''}`; } catch (e) { failed++; li.className = 'fail'; li.textContent = `✗ ${name}: ${e.message}`; }
+  li.textContent = `… ${name}`;
   document.getElementById('out').append(li);
-}
+  try { const note = await fn(); li.textContent = `✓ ${name}${note ? `: ${note}` : ''}`; } catch (e) { failed++; li.className = 'fail'; li.textContent = `✗ ${name}: ${e.message}`; }
+}));
 document.getElementById('sum').textContent = failed ? `${failed} of ${tests.length} failed` : `All ${tests.length} tests passed`;

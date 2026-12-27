@@ -1,6 +1,18 @@
 {
-  "checked": "2026-12-20.8",
+  "checked": "2026-12-27.12",
   "entries": [
+    {
+      "date": "2026-12-27",
+      "new": [
+        { "v": "2026-12-27.12", "text": "**Starter packs.** Every player begins a draft with 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble. You can choose other cards, or turn it off." },
+        { "v": "2026-12-27.12", "text": "**Customize your draft.** Draft singleton or random packs, choose the slots of a pack, and set how many copies of each card there can be. You can also use every card you own." }
+      ],
+      "improved": [
+        { "v": "2026-12-27.12", "text": "**Draft options in backups.** Restore a backup on another device to draft there with the same options." },
+        { "v": "2026-12-27.12", "text": "**No FFG cards in drafts.** Packs now only have cards from Null Signal Games." }
+      ],
+      "fixed": []
+    },
     {
       "date": "2026-12-20",
       "new": [

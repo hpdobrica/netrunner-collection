@@ -44,29 +44,34 @@ pack.
 |---|---|---|
 | **Draft** | Players picking cards, from the first pick to the last | |
 | **Draft set** | All the packs or grids made for one draft. Always both words | set, cube |
-| **Pack** | Cards that are opened together and passed around | booster |
+| **Pack** | Cards that are opened together and passed around. Not a starter pack, which always has both words | booster |
 | **Grid** | 9 cards laid out 3×3, to pick rows and columns from | |
 | **Normal packs**, **grid draft** | The two draft types | |
 | **Round**, **seat** | Which pack a player opens, and which player opens it | |
-| **Pool** | The cards one player has picked | |
+| **Pool** | The cards one player has: their starter pack and what they picked | |
 | **Print list** | The cards of a draft set to print, with checkboxes for what to include. Not the print queue, which holds cards already in a PDF | |
 | **Planned print list** | The cards that make packs possible when a collection falls short, worked out before the packs are made. The print list comes from the packs themselves | |
 | **Pull list** | The cards of a draft set, or the ones both players drafted, in the order to take them out of the collection | |
-| **Pack label** | The short name of a pack in a draft set: C1 for Corp, A1 for agendas, R1 for Runner | |
+| **Pack label** | The short name of a pack in a draft set: C1 for Corp, A1 for agendas, R1 for Runner, S1 for a starter pack | |
 | **Seed** | The text the random choices start from, such as `2af3d47k` | draft set number |
 | **Draft settings** | The rules for making a draft set. `config` in the code | |
+| **Customize your draft** | The part of the form with every choice but the draft type and players. Closed at first | options, advanced settings |
 | **Card file** | `static/draft/cards.json`: our reviewed facts about each card, such as its roles and copy limit | |
-| **Slot** | A place in a pack for one type of card | |
+| **Slot** | A place in a pack for one type of card. Every card has one slot. Economy is a role, not a slot | |
+| **Slot settings** | The page where you change how many slots of each kind a pack has | |
 | **Flex slot** | A slot that takes any of several card types | |
+| **Without slots** | Corp and Runner packs of random cards. The option on the form is called *Slots* | |
+| **Full set** | As many copies of a card as a deck can hold, usually 3. Not a set, which is a product | playset |
+| **Singleton** | Packs with at most 1 copy of each card, and none of those in the starter pack. With *Curated cards*, that's 1 of each curated card, otherwise 1 of any available card | highlander |
 | **Role** | What a card does in a deck, such as economy or killer | tag |
-| **Staple** | A basic economy card that every draft set has a fixed number of | |
-| **Staple fallback** | The option to use staples further down the list when you don't have enough of the top ones | |
+| **Starter pack** | The cards every player starts with, before the first pick: 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble, unless you change it. Not opened or passed, and not a starter deck, which is a product | staples |
 | **Power card** | A very strong card. At most one per pack | bomb |
 | **Playable card** | Any other reviewed card | |
 | **Heavy agenda** | An agenda that needs 5 or more advancements | |
-| **Ignore collection limits** | The option to make packs from any card with a limit above 0, whatever you own | ideal packs |
+| **Use cards I don't own** | The option to make packs from any card the copy limits allow, whatever you own | ideal packs, ignore collection limits |
 | **Quick check**, **longer check** | The two checks that run when you save draft settings | trial run |
-| **Copy limit** | How many copies of a card a draft set may hold at a 6-player table | |
+| **Copy limit** | The most copies of a card that the packs of a draft set can have, for up to 6 players. Larger tables scale it up | rarity |
+| **Curated cards** | The cards with a copy limit above 0, picked to suit a draft. The option with this name applies the copy limits, and its gear opens the page where you change them. Without it, any card but FFG cards can be in the packs | card pool, cards used, selected cards |
 
 ## Not consistent yet
 

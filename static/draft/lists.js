@@ -22,6 +22,22 @@ export function labelKey(packs) {
   return key;
 }
 
+/** How many starter packs a draft set has: one per player. r: its record. */
+const starters = r => r.starter?.length ? r.players : 0;
+
+/** Every card of a draft set, the starter packs included. */
+export const allCards = r => [...Array.from({ length: starters(r) }, () => r.starter).flat(), ...r.packs.flatMap(p => p.cards)];
+
+/** The starter packs as piles: S1 for player or seat 1, S2… Each has a Corp and a Runner part, as the lists can show one side. */
+export const starterPiles = (r, cards) => Array.from({ length: starters(r) }, (_, i) => ['corp', 'runner'].map(side =>
+  ({ kind: 'starter', side, label: `S${i + 1}`, counted: true, cards: r.starter.filter(c => cards[c].side === side) }))).flat().filter(p => p.cards.length);
+
+/** What a starter pack holds: "2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble". starter: its codes. */
+export function starterText(starter, cards) {
+  const list = [...tally(starter)].map(([code, n]) => `${n} ${cards[code].title}`);
+  return list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
+}
+
 /** Code -> how often it's in the list. */
 export function tally(codes) {
   const n = new Map();
@@ -74,7 +90,7 @@ export function pullList(piles, copies, bySet) {
   }) }));
 }
 
-/** A pile on a line of the pull list: "C1", or "Ana Corp 2×". A pack never has two copies of a card. */
+/** A pile on a line of the pull list: "C1", "S1 2×" or "Ana Corp 2×". Only starter packs and players' piles have a card twice. */
 export const pileText = ({ pile, n }) => pile.counted ? `${pile.label} ${n}×` : pile.label;
 
 /** What a line of the pull list says about copies you can't just take: "1 to print", "2 from Reg Kit". */
@@ -87,5 +103,8 @@ export const pullText = (groups, cards) => groups.map(g => [g.name, ...g.cards.m
   return `${c.number} ${cards[c.code].title}${also} ${c.n}× → ${c.to.map(pileText).join(', ')}${notes.length ? ` [${notes.join(', ')}]` : ''}`;
 })].join('\n')).join('\n\n');
 
+/** The name of a pack above its contents. The two parts of a starter pack have the same label. */
+export const packName = p => p.kind === 'starter' ? `${p.label} ${p.side === 'corp' ? 'Corp' : 'Runner'}` : p.label;
+
 /** The contents of packs as text. */
-export const packsText = (packs, cards) => packs.map(p => [p.label, ...p.cards.map(c => cards[c].title).sort((a, b) => a.localeCompare(b))].join('\n')).join('\n\n');
+export const packsText = (packs, cards) => packs.map(p => [packName(p), ...p.cards.map(c => cards[c].title).sort((a, b) => a.localeCompare(b))].join('\n')).join('\n\n');

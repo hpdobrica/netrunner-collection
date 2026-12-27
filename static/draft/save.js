@@ -8,11 +8,14 @@ export const VERSION = 2;
 /** The names to start with. An empty name counts as this too. */
 export const defaultName = p => `Player ${p + 1}`;
 
-/** A new record. result: from makeDraftSet. request: what was asked for. useDecks: cards in built decks could be used. */
+/**
+ * A new record. result: from makeDraftSet. request: what was asked for. useDecks: cards in built decks could be used. Older records
+ * don't have starter (each player's starter pack), slots, singleton and limits: they have no starter packs, slots, no singleton, and copy limits.
+ */
 export const newRecord = (result, request, useDecks, made = new Date().toISOString()) => ({
   version: VERSION, id: crypto.getRandomValues(new Uint32Array(2)).join('-'), rev: 0, made,
   type: request.type, players: request.type === 'grid' ? 2 : request.players, seed: request.seed, useDecks,
-  askedToIgnore: !!request.ignoreLimits, ignoredLimits: result.ignoredLimits, packs: result.packs, names: [0, 1].map(defaultName), first: 0, draft: null,
+  slots: request.slots !== false, singleton: !!request.singleton, limits: request.limits !== false, askedToIgnore: !!request.ignoreLimits, ignoredLimits: result.ignoredLimits, packs: result.packs, starter: result.starter, names: [0, 1].map(defaultName), first: 0, draft: null,
 });
 
 /** 'ok', 'none', or 'newer': made by a newer version of the app, so it can't be read and must be left alone. */

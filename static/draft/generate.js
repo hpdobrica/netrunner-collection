@@ -1,28 +1,33 @@
 // Makes draft sets. No page, storage or network access: everything comes in as input, and there are no globals to change.
 //
-// Changing the pack rules on purpose? Then delete the comparison with Python (tests/draft/python.js and python-packs.json),
-// and the rules for matching its order, see "Testing" in docs/draft-generator-spec.md.
-//
 // The order of things decides which packs a seed gives:
 // - Cards are always gone through in the order of cards.json, never sorted by code or name. This stays, so that a seed
 //   gives the same packs on every device.
 // - Use a Map or a list wherever order matters. A plain object with card codes as keys gives them back sorted by number.
-// - To match Python: the order of the rules and slots, shuffling the slots by name, and adding up decimals one by one.
 //
 // How it works, for the Runner packs, the Corp packs and the agenda packs:
-//   1. Choose the cards. Place the staples, fill every slot with random copies, then swap chosen copies for unused ones of the
-//      same slot until every rule for the whole draft set holds.
+//   1. Choose the cards. Fill every slot with random copies, then swap chosen copies for unused ones of the same slot until
+//      every rule for the whole draft set holds.
 //   2. Deal them. At random first, then swap cards of the same slot between packs until every rule for a pack holds, and
 //      scarce cards are spread evenly over rounds and seats.
 // If the collection falls short, step 1 runs again with missing copies allowed at a cost. The missing copies it still uses are
 // the ones to print.
+//
+// The starter packs are set aside before that: the packs are made from what is left, and no pack rule counts them.
+// Cards of which a player already has all they can use are left out of the packs, see fullSets().
+//
+// Without slots, Corp and Runner packs have one slot for any card (ANY) and no rules but the copy limits and no title twice in a
+// pack. Agenda packs stay as they are.
 
 const ICE_TYPES = ['barrier', 'gate', 'sentry'];
 const BREAKERS = ['fracter', 'decoder', 'killer']; // each beats the ICE type at the same place above
-const FACTIONS = { corp: ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium'], runner: ['anarch', 'criminal', 'shaper'] };
+export const FACTIONS = { corp: ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium'], runner: ['anarch', 'criminal', 'shaper'] };
 // A grid draft is for 2 players. It's sized for 3, because about a third of every grid is left over.
-const GRID = { players: 2, sizedFor: 3, packSize: 9 };
+export const GRID = { players: 2, sizedFor: 3, packSize: 9 };
+// Sets by NISEI whose cards are FFG's own, down to the print. FFG cards are never in drafts.
+const FFG_PRINT = ['sc19', 'sm'];
 const X_ADVANCEMENTS = 5; // Blood in the Water costs X, the cards in the Runner's grip: normally about 5
+const ANY = 'any'; // the slot of every Corp and Runner card in packs without slots
 const EPS = 1e-9;
 
 // How long the search tries.
@@ -37,12 +42,13 @@ class Short extends Error {
   constructor(rules) { super(rules.join(', ')); this.rules = rules; }
 }
 
-const sum = list => { let n = 0; for (const v of list) n += v; return n; };
+export const sum = list => { let n = 0; for (const v of list) n += v; return n; };
 const outside = (n, lo, hi) => n < lo ? lo - n : n > hi ? n - hi : 0;
 
 /**
  * Adds NetrunnerDB's facts to the cards of the card file. file: cards.json. printings: NetrunnerDB's cards.
  * -> { cards, unknown }: the cards for makeDraftSet, in the same order, and the ones NetrunnerDB's data doesn't have.
+ * ffg: it has FFG's own print, so it's never in a draft. deckLimit: the copies a deck can hold.
  * printing: the code to look a card up by in that data. It only differs from code if the card was found by its title.
  */
 export function withFacts(file, printings) {
@@ -52,7 +58,7 @@ export function withFacts(file, printings) {
     const p = byCode.get(c.code) || byTitle.get(c.title);
     if (!p) { unknown.push(c); continue; }
     cards.push({ ...c, printing: p.code, side: p.side_code, faction: p.faction_code, points: p.agenda_points ?? 0,
-      advancements: p.advancement_cost ?? X_ADVANCEMENTS });
+      advancements: p.advancement_cost ?? X_ADVANCEMENTS, ffg: FFG_PRINT.includes(p.pack_code), deckLimit: p.deck_limit ?? 3 });
   }
   return { cards, unknown };
 }
@@ -62,29 +68,38 @@ export function withFacts(file, printings) {
  *   config      the draft settings
  *   cards       from withFacts()
  *   owned       Map: code in the card file -> copies that may be used
- *   request     { type: 'normal' | 'grid', players (normal packs only), seed, fallback, ignoreLimits }
+ *   request     { type: 'normal' | 'grid', players (normal packs only), seed, starter, slots, singleton, limits, ignoreLimits }
+ *               starter: every player gets a starter pack
+ *               slots: false for packs of random cards. On if it's left out
+ *               singleton: the packs have at most 1 copy of each card, and none of those in the starter pack
+ *               limits: false to use every card but FFG cards, with all the copies you own. On if it's left out. A card you own
+ *               fewer of can be printed up to a full set
+ *               ignoreLimits: use any card, whatever is in owned
  *   randomFrom  text -> random numbers, see random.js
  * Returns one of:
- *   { result: 'packs', packs, prints, planned, ignoredLimits }
+ *   { result: 'packs', packs, starter, prints, planned, ignoredLimits }
  *     packs: [{ kind: 'corp' | 'agenda' | 'runner', round, seat, cards: [code] }]
- *     prints: [{ code, n }], the copies in these packs that aren't in owned
- *     planned: the same for the planned print list, or null if nothing was planned. It can have a few copies more
+ *     starter: [code], the starter pack each player gets, with a code for every copy. Empty without starter packs
+ *     prints: [{ code, n }], the copies in these packs and the starter packs that aren't in owned
+ *     planned: the same for the planned print list, or null if nothing had to be planned for the packs. It can have a few copies
+ *       more
  *     ignoredLimits: the packs ignore collection limits, because you asked or because planning the prints failed
  *   { result: 'none' }: the search ran out of tries. That doesn't prove that packs are impossible
  */
 export function makeDraftSet(input) {
-  const { request, owned } = input, { seed } = request;
+  const { request } = input, { seed } = request, table = tableFor(input);
+  const starter = starterPack(input), { rest: owned, short } = setAside(input, starter);
   const done = (packs, planned = null, ignoredLimits = false) => {
     const missing = new Map();
     for (const p of packs) for (const code of p.cards) missing.set(code, (missing.get(code) ?? -(owned.get(code) || 0)) + 1);
-    return { result: 'packs', packs, prints: printList(input, missing), planned: planned && printList(input, planned), ignoredLimits };
+    for (const [code, n] of short) missing.set(code, Math.max(0, missing.get(code) || 0) + n);
+    return { result: 'packs', packs, starter, prints: printList(input, missing), planned: planned && printList(input, add(planned, short)), ignoredLimits };
   };
 
   if (!request.ignoreLimits) {
-    const table = tableFor(input, request.fallback);
     const first = tryPacks(table, owned, seed, TRIES);
     if (first) return done(first);
-    const prints = planPrints(table, owned, MAX_PLAN_TRIES);
+    const prints = planPrints(table, owned);
     if (prints) {
       const have = add(owned, prints);
       // With nothing to print, packs are possible, so this seed was only unlucky.
@@ -92,43 +107,38 @@ export function makeDraftSet(input) {
       return packs ? done(packs, prints) : { result: 'none' };
     }
   }
-  // Any card, in any number. The top staples are always there then, so the staple fallback doesn't apply.
-  const all = new Map(input.cards.map(c => [c.code, Infinity])), table = tableFor(input, false);
+  // Any card, in any number.
+  const all = new Map(input.cards.map(c => [c.code, Infinity]));
   const packs = tryPacks(table, all, seed, TRIES) || tryPacks(table, all, `${seed}/more`, MORE_TRIES);
   return packs ? done(packs, null, true) : { result: 'none' };
 }
 
-/** How many cards you'd have to print with the staple fallback on, or null if planning that fails. For the tip. */
-export function fallbackPrints(input) {
-  const prints = planPrints(tableFor(input, true), input.owned, PLAN_TRIES);
-  return prints && sum(prints.values());
+/** The starter pack each player gets: a code for every copy. Cards the device doesn't know are left out, as in the packs. */
+export function starterPack({ config, cards, request }) {
+  if (!request.starter) return [];
+  const known = new Set(cards.map(c => c.code));
+  return config.starter_pack.filter(c => known.has(c.code)).flatMap(c => Array(c.copies).fill(c.code));
 }
 
 /**
- * How many cards you'd have to print at least, without making packs: { missing, total }. input: as for makeDraftSet, without a
- * seed and randomFrom. It leaves out the rules that depend on the exact mix, such as faction balance.
+ * The cards of the starter pack that aren't in the packs: a player starts with as many as a deck can hold. In a singleton draft
+ * that's every card of it, as there 1 copy is all a player should get.
  */
-export function countMissing(input) {
-  const t = tableFor(input, input.request.fallback), staplesShort = missingStaples(t, input.owned), have = add(input.owned, staplesShort);
-  let missing = sum(staplesShort.values()), total = 0;
-  for (const part of t.parts) {
-    total += part.size * part.count;
-    const { fixed, loose } = supply(t, part, have, part.kind === 'agenda' ? new Map() : staplesFor(t, part.side, have), false);
-    const copies = [...fixed, ...loose], left = new Map([...part.slots].map(([sl, k]) => [sl, k - copies.filter(c => c.type === sl).length]));
-    // What a type has too much of can fill the flex slots.
-    const spare = sum(part.flexTypes.map(sl => Math.max(0, -left.get(sl))));
-    const types = sum([...left].map(([sl, k]) => Math.max(0, sl === 'flex' ? k - spare : k)));
+export function fullSets({ config, cards, request }) {
+  if (!request.starter) return new Set();
+  const limit = new Map(cards.map(c => [c.code, c.deckLimit]));
+  return new Set(config.starter_pack.filter(s => request.singleton || s.copies >= limit.get(s.code)).map(s => s.code));
+}
 
-    const roles = [...part.limits].filter(([tag]) => !['points', 'heavy', 'power', ...part.slots.keys()].includes(tag))
-      .map(([role, [lo]]) => ({ role, short: lo - copies.filter(c => c.tags.includes(role)).length })).filter(r => r.short > 0);
-    // Shortages of two roles only add up if no card has both, such as a barrier and an economy card.
-    const together = (a, b) => t.cards.some(c => c.limit && c.side === part.side && c.roles.includes(a) && c.roles.includes(b));
-    const most = (from, used) => Math.max(0, ...from.map((r, i) => used.some(u => together(u, r.role)) ? 0
-      : r.short + most(from.slice(i + 1), [...used, r.role])));
-    // One card can fill both a type and a role.
-    missing += Math.max(types, most(roles, []));
+/** Takes everyone's starter pack out of the collection. -> { rest, short }: Maps of what is left, and of the copies you don't have. */
+export function setAside({ owned, request }, starter) {
+  const rest = new Map(owned), short = new Map(), players = request.type === 'grid' ? GRID.players : request.players;
+  for (const code of starter) {
+    const have = rest.get(code) || 0, take = Math.min(have, players);
+    rest.set(code, have - take);
+    if (take < players) short.set(code, (short.get(code) || 0) + players - take);
   }
-  return { missing, total };
+  return { rest, short };
 }
 
 const printList = ({ cards }, prints) => cards.filter(c => prints.get(c.code) > 0).map(c => ({ code: c.code, n: prints.get(c.code) }));
@@ -142,45 +152,51 @@ const add = (owned, prints) => {
 /* ---------- what to make ---------- */
 
 /** Everything about a request that doesn't change while searching. */
-function tableFor({ config, cards, request, randomFrom }, fallback) {
+export function tableFor({ config, cards, request, randomFrom }) {
   const grid = request.type === 'grid';
   const players = grid ? GRID.sizedFor : request.players;
   if (!(Number.isInteger(players) && players >= 2)) throw new Error('A draft needs at least 2 players.');
-  const size = grid ? GRID.packSize : config.packs.standard_pack_size;
+  const size = grid ? GRID.packSize : config.packs.standard_pack_size, slots = request.slots !== false;
+  const full = fullSets({ config, cards, request }), limits = new Map(config.copies.changed_limits.map(c => [c.code, c.limit]));
+  const useLimits = request.limits !== false, limitOf = c => !useLimits ? (c.ffg ? 0 : c.deckLimit) : limits.has(c.code) ? limits.get(c.code) : c.limit;
   return {
-    config, cards, players, fallback, randomFrom, byCode: new Map(cards.map(c => [c.code, c])),
+    config,
+    // The only place where the copy limits are changed or left out, so the counts and the packs always agree.
+    cards: cards.filter(c => !full.has(c.code)).map(c => limitOf(c) === c.limit ? c : { ...c, limit: limitOf(c) }),
+    useLimits,
+    players, randomFrom, slots, singleton: !!request.singleton,
     // Runner first: breakers are scarcer than ICE, so the ICE is matched to them and not the other way round. Agendas are
     // always passed, one pack per player at the table, also in a grid draft.
-    parts: [makePart(config, 'runner', players, size), makePart(config, 'corp', players, size),
-      makePart(config, 'agenda', grid ? GRID.players : players, config.agendas.cards_per_pack)],
+    parts: [makePart(config, 'runner', players, size, slots), makePart(config, 'corp', players, size, slots),
+      makePart(config, 'agenda', grid ? GRID.players : players, config.agendas.cards_per_pack, true)],
   };
 }
 
 /** The Corp, agenda or Runner packs of one draft set: their slots and rules. Rules are Maps: what is counted -> [least, most]. */
-function makePart(config, kind, players, size) {
+function makePart(config, kind, players, size, useSlots) {
   const { agendas, balance, minimums } = config, standard = config.packs.standard_pack_size, agenda = kind === 'agenda';
   const side = kind === 'runner' ? 'runner' : 'corp', packs = config.packs[side];
   const rounds = agenda ? 1 : Math.max(1, Math.round(packs.packs_per_player * standard / size));
   const count = rounds * players;
 
   // The slot of every place in a pack, the same for all seats in a round.
-  const recipe = new Map(agenda ? [['agenda', size]] : packs.slots.map(s => [s.slot, s.count * size / standard]));
-  const flexTypes = agenda ? [] : packs.slots.find(s => s.accepts)?.accepts || [];
+  const recipe = new Map(agenda ? [['agenda', size]] : !useSlots ? [[ANY, size]] : packs.slots.map(s => [s.slot, s.count * size / standard]));
+  const flexTypes = agenda || !useSlots ? [] : packs.slots.find(s => s.accepts)?.accepts || [];
   const layout = [], given = new Map([...recipe.keys()].map(sl => [sl, 0]));
   for (let r = 1; r <= rounds; r++) {
     const n = new Map([...recipe].map(([sl, k]) => [sl, Math.floor(k + EPS)]));
     // Places left over by rounding down go to the slots that are furthest behind.
-    const behind = [...recipe].map(([sl, k]) => [sl, given.get(sl) + n.get(sl) - k * r]).sort((a, b) => a[1] - b[1]);
+    const behind = [...recipe].filter(([, k]) => k).map(([sl, k]) => [sl, given.get(sl) + n.get(sl) - k * r]).sort((a, b) => a[1] - b[1]);
     for (const [sl] of behind.slice(0, size - sum(n.values()))) n.set(sl, n.get(sl) + 1);
     for (const [sl, k] of n) given.set(sl, given.get(sl) + k);
     layout.push([...n].flatMap(([sl, k]) => Array(k).fill(sl)));
   }
   const slots = new Map([...given].map(([sl, k]) => [sl, k * players]));
 
-  const factions = FACTIONS[side], factionCap = Math.floor(balance.per_pack.max_faction_share * size + EPS);
+  const factions = useSlots ? FACTIONS[side] : [], factionCap = Math.floor(balance.per_pack.max_faction_share * size + EPS);
   const power = balance.per_pack.max_power_cards;
   // limits: for the whole draft set. packLimits: for each pack.
-  const limits = new Map([['power', [0, power * count]]]), packLimits = new Map();
+  const limits = new Map(useSlots ? [['power', [0, power * count]]] : []), packLimits = new Map();
   const part = { kind, side, size, players, rounds, count, layout, slots, flexTypes, factions, factionCap, limits, packLimits,
     balance: balance.whole_draft_set, heavyMin: agendas.heavy_agenda_min_advancements, spread: [], even: [] };
   if (agenda) {
@@ -190,13 +206,17 @@ function makePart(config, kind, players, size) {
     packLimits.set('points', [min, max]).set('heavy', [0, heavy]);
     return part;
   }
+  if (!useSlots) return part;
   for (const { role, min } of minimums.per_player[side]) limits.set(role, [Math.ceil(min * players - EPS), Infinity]);
+  // The three types share the slots. Rounding up can ask for more than fit, if there are few slots. It never does with the usual ones.
+  const [types, home] = kind === 'corp' ? [ICE_TYPES, 'ice'] : [BREAKERS, 'breaker'], fit = Math.floor(slots.get(home) / types.length);
+  for (const type of types) if (limits.has(type)) limits.set(type, [Math.min(limits.get(type)[0], fit), Infinity]);
   for (const sl of flexTypes) limits.set(sl, [slots.get(sl), Infinity]);
 
-  // The numbers per pack are for a pack of the standard size. Grids get them rounded down, as in Python, which makes some
+  // The numbers per pack are for a pack of the standard size. Grids get them rounded down, which makes some
   // rules weaker: "at least 1 barrier" becomes 0.6 and then 0, so about 1 in 10 Corp grids lacks an ICE type. The draft set as
   // a whole still has enough. Look at it again after playtesting, see "Risks" in the plan.
-  const scaled = k => Math.floor(k * size / standard);
+  const scaled = k => Math.floor(k * size / standard + EPS);
   for (const { role, min, max } of minimums.per_pack[side]) {
     packLimits.set(role, [scaled(min ?? 0), max == null ? Infinity : max && Math.max(1, scaled(max))]);
   }
@@ -209,8 +229,8 @@ function makePart(config, kind, players, size) {
   }
   packLimits.set('power', [0, power]);
   // spread: even over rounds and over seats, give or take 1. even: also the same number in every pack, give or take 1.
-  part.spread = kind === 'corp' ? [...ICE_TYPES, 'staple', 'power'] : [...BREAKERS, 'console', 'staple', 'power'];
-  part.even = kind === 'corp' ? [...ICE_TYPES, 'staple'] : ['staple'];
+  part.spread = kind === 'corp' ? [...ICE_TYPES, 'power'] : [...BREAKERS, 'console', 'power'];
+  part.even = kind === 'corp' ? ICE_TYPES : [];
   // What the packs can hold also limits the draft set.
   for (const [tag, [lo, hi]] of packLimits) {
     const [a, b] = limits.get(tag) || [0, Infinity];
@@ -219,63 +239,36 @@ function makePart(config, kind, players, size) {
   return part;
 }
 
-/** How many copies of a card the packs may hold, for a number of players. */
-function copyLimit({ config: { copies } }, card, players) {
-  const limit = Math.min(card.limit, copies.highest_limit);
-  return Math.max(limit, Math.floor(limit * players / copies.limits_written_for_players));
-}
-
-/** The side's staples that can be used, best first. */
-const stapleOrder = (t, side) => t.config.staples.order[side].map(s => t.byCode.get(s.code)).filter(c => c?.limit > 0);
-
-/** The staples to use, down the list: code -> copies. */
-function staplesFor(t, side, owned) {
-  const { titles, copies_per_player } = t.config.staples, each = copies_per_player * t.players, used = new Map();
-  let need = titles * each;
-  for (const { code } of t.fallback ? stapleOrder(t, side) : stapleOrder(t, side).slice(0, titles)) {
-    const take = Math.min(owned.get(code) || 0, each, need);
-    if (take > 0) { used.set(code, take); need -= take; }
-  }
-  return used;
-}
-
-/** The staples to print before packs can be made: code -> copies. */
-function missingStaples(t, owned) {
-  const { titles, copies_per_player } = t.config.staples, each = copies_per_player * t.players, out = new Map();
-  for (const side of ['corp', 'runner']) {
-    let short = titles * each - sum(staplesFor(t, side, owned).values());
-    for (const { code } of stapleOrder(t, side).slice(0, titles)) {
-      const n = Math.min(short, Math.max(0, each - (owned.get(code) || 0)));
-      if (n) { out.set(code, n); short -= n; }
-    }
-  }
-  return out;
+/** How many copies of a card the packs may hold, for a number of players. owned: Infinity if it doesn't matter what you own. */
+function copyLimit({ config: { copies }, singleton, useLimits }, card, players, owned) {
+  if (singleton) return Math.min(card.limit, 1);
+  const limit = useLimits ? Math.min(card.limit, copies.highest_limit) : card.limit;
+  const most = Math.max(limit, Math.floor(limit * players / copies.limits_written_for_players));
+  return useLimits || owned === Infinity ? most : Math.max(most, owned);
 }
 
 /* ---------- 1. choosing the cards ---------- */
 
 /**
- * The copies a part may use: the staples, and every other copy. tags: everything that is counted for the rules.
+ * The copies a part may use. tags: everything that is counted for the rules.
  * missing: what using a copy costs that still has to be printed, 0 if it's owned.
  */
-function supply(t, part, owned, staples, printsOk) {
-  const fixed = [], loose = [];
+export function supply(t, part, owned, printsOk) {
+  const out = [];
   for (const card of t.cards) {
     const agenda = card.slot === 'agenda';
     if (card.side !== part.side || agenda !== (part.kind === 'agenda') || !card.limit) continue;
-    const staple = staples.has(card.code), tags = [card.slot, card.faction, ...card.roles];
-    if (staple) tags.push('staple');
+    const tags = [card.slot, card.faction, ...card.roles];
     if (card.tier === 'power') tags.push('power');
     if (agenda && card.advancements >= part.heavyMin) tags.push('heavy');
-    const copies = (n, missing) => Array.from({ length: n }, () => ({ code: card.code, type: card.slot, points: card.points, tags, missing }));
-    if (staple) { fixed.push(...copies(staples.get(card.code), 0)); continue; }
+    const copies = (n, missing) => Array.from({ length: n }, () => ({ code: card.code, type: agenda || t.slots ? card.slot : ANY, points: card.points, tags, missing }));
     // No title is twice in a pack, so never more copies than packs.
-    const most = Math.min(copyLimit(t, card, part.players), part.count), have = Math.min(owned.get(card.code) || 0, most);
-    loose.push(...copies(have, 0));
+    const own = owned.get(card.code) || 0, most = Math.min(copyLimit(t, card, part.players, own), part.count), have = Math.min(own, most);
+    out.push(...copies(have, 0));
     // Each print costs 1. The small extra prefers better cards between those that fill the same gap.
-    if (printsOk) loose.push(...copies(most - have, 1 + 0.02 * (3 - card.limit) + (card.stimhack ? 0 : 0.04)));
+    if (printsOk) out.push(...copies(most - have, 1 + 0.02 * (3 - card.limit) + (card.stimhack ? 0 : 0.04)));
   }
-  return { fixed, loose };
+  return out;
 }
 
 /** The broken rules for the whole draft set: [rule, by how many cards]. n: Map of tag -> cards. */
@@ -303,18 +296,17 @@ function brokenRules(part, n, breakerShares) {
 }
 
 /** The cards of one part: slot -> copies. Throws Short. */
-function choose(t, part, owned, staples, rng, breakerShares, printsOk = false) {
-  const { fixed, loose } = supply(t, part, owned, staples, printsOk);
+function choose(t, part, owned, rng, breakerShares, printsOk = false) {
+  const loose = supply(t, part, owned, printsOk);
   rng.shuffle(loose);
   if (printsOk) loose.sort((a, b) => (a.missing > 0) - (b.missing > 0)); // owned copies first, otherwise in the same order
   const most = new Map();
-  for (const c of [...fixed, ...loose]) for (const tag of c.tags) most.set(tag, (most.get(tag) || 0) + 1);
+  for (const c of loose) for (const tag of c.tags) most.set(tag, (most.get(tag) || 0) + 1);
   for (const [tag, [lo]] of part.limits) if (tag !== 'points' && (most.get(tag) || 0) < lo) throw new Short([tag]);
 
   // Fill the slots for one type, then the flex slots from what is left.
   const chosen = new Map([...part.slots.keys()].map(sl => [sl, []])), left = new Map(part.slots);
   const place = (sl, c) => { chosen.get(sl).push(c); left.set(sl, left.get(sl) - 1); };
-  for (const c of fixed) place(c.type, c);
   let unused = [];
   for (const c of loose) if (left.get(c.type) > 0) place(c.type, c); else unused.push(c);
   if (part.flexTypes.length) {
@@ -324,7 +316,6 @@ function choose(t, part, owned, staples, rng, breakerShares, printsOk = false) {
   }
   const open = [...left].filter(([, k]) => k > 0).map(([sl]) => sl);
   if (open.length) throw new Short(open);
-  if ([...left.values()].some(k => k < 0)) throw new Error('There are more staples than their slots can hold.');
 
   let n;
   const count = (c, k) => {
@@ -339,7 +330,7 @@ function choose(t, part, owned, staples, rng, breakerShares, printsOk = false) {
   const cost = () => 10 * sum(brokenRules(part, n, breakerShares).map(([, v]) => v)) + n.get('missing');
   const copy = () => new Map([...chosen].map(([sl, cards]) => [sl, [...cards]]));
 
-  const spots = [...chosen].flatMap(([sl, cards]) => cards.flatMap((c, i) => c.tags.includes('staple') ? [] : [[sl, i]]));
+  const spots = [...chosen].flatMap(([sl, cards]) => cards.map((_, i) => [sl, i]));
   // The places in unused, by the slot they can fill.
   const options = new Map([...part.slots.keys()].map(sl => [sl, []]));
   unused.forEach((c, i) => {
@@ -500,16 +491,14 @@ function dealOnce(part, chosen, rng) {
 
 /** The packs, Corp first, or null if no try works. Each part and try has random numbers of its own. */
 function tryPacks(t, owned, seed, tries) {
-  if (missingStaples(t, owned).size) return null;
   for (let attempt = 0; attempt < tries; attempt++) {
     try {
       const out = {};
       let shares = null;
       for (const part of t.parts) {
         const rng = t.randomFrom(`${seed}/${part.kind}/${attempt}`);
-        const staples = part.kind === 'agenda' ? new Map() : staplesFor(t, part.side, owned);
-        const chosen = choose(t, part, owned, staples, rng, part.kind === 'corp' ? shares : null);
-        if (part.kind === 'runner') shares = sharesOf(chosen);
+        const chosen = choose(t, part, owned, rng, part.kind === 'corp' ? shares : null);
+        if (part.kind === 'runner' && t.slots) shares = sharesOf(chosen);
         const packs = deal(part, chosen, rng);
         if (!packs) throw new Short([`dealing the ${part.kind} packs`]);
         out[part.kind] = packs.map((pack, p) => ({ kind: part.kind, round: Math.floor(p / part.players) + 1, seat: p % part.players + 1,
@@ -526,10 +515,10 @@ function tryPacks(t, owned, seed, tries) {
 /**
  * The prints that make packs possible: code -> copies, empty if packs are possible without any, or null if planning fails. It
  * doesn't depend on the seed, so the same collection and table always get the same list. Takes the shortest list of PLAN_TRIES
- * tries. If they all fail, it goes on until one works, up to maxTries.
+ * tries. If they all fail, it goes on until one works, up to MAX_PLAN_TRIES.
  */
-function planPrints(t, owned, maxTries) {
-  let prints = missingStaples(t, owned);
+function planPrints(t, owned) {
+  let prints = new Map();
   for (let round = 0; round < PLAN_ROUNDS; round++) {
     const have = add(owned, prints);
     // Enough already? Several seeds, so it's no lucky hit.
@@ -537,13 +526,12 @@ function planPrints(t, owned, maxTries) {
     const before = sum(prints.values());
     let shares = null;
     for (const part of t.parts) {
-      const staples = part.kind === 'agenda' ? new Map() : staplesFor(t, part.side, have);
       let best = null;
-      for (let attempt = 0; attempt < (best ? PLAN_TRIES : maxTries); attempt++) {
+      for (let attempt = 0; attempt < (best ? PLAN_TRIES : MAX_PLAN_TRIES); attempt++) {
         const rng = t.randomFrom(`plan/${round}/${part.kind}/${attempt}`);
         let chosen;
         try {
-          chosen = choose(t, part, have, staples, rng, part.kind === 'corp' ? shares : null, true);
+          chosen = choose(t, part, have, rng, part.kind === 'corp' ? shares : null, true);
         } catch (e) {
           if (e instanceof Short) continue;
           throw e;
@@ -555,13 +543,12 @@ function planPrints(t, owned, maxTries) {
       }
       if (!best) return null;
       prints = add(prints, best.missing.map(c => [c.code, 1]));
-      if (part.kind === 'runner') shares = sharesOf(best.chosen);
+      if (part.kind === 'runner' && t.slots) shares = sharesOf(best.chosen);
     }
     if (sum(prints.values()) > before) continue;
     // Packs are possible but too hard to find again. Add some slack: one copy of the best missing card per slot.
     for (const part of t.parts) {
-      const staples = part.kind === 'agenda' ? new Map() : staplesFor(t, part.side, have);
-      const spare = supply(t, part, have, staples, true).loose.filter(c => c.missing);
+      const spare = supply(t, part, have, true).filter(c => c.missing);
       for (const sl of part.slots.keys()) {
         const of = spare.filter(c => c.type === sl);
         if (of.length) prints = add(prints, [[of.reduce((a, b) => b.missing < a.missing ? b : a).code, 1]]);

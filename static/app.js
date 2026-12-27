@@ -17,6 +17,7 @@ const sel = key => `[data-key="${CSS.escape(key)}"]`;
 const store = {
   get(k, d) { try { const v = localStorage.getItem('nrc:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('nrc:' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
+  remove(k) { try { localStorage.removeItem('nrc:' + k); } catch { /* storage unavailable */ } },
 };
 
 const FACTIONS = {
@@ -227,6 +228,11 @@ function migrate(s) {
   for (const [code, v] of ownEntries(s.packStatus)) if (v === 'partial' || v === 'done') out.packStatus[code] = v;
   if (s.locked === true) out.locked = true;
   if (['all', 'nsg', 'ffg'].includes(s.publisher)) out.publisher = s.publisher;
+  // The changed draft settings. Kept as they are, whatever is in them, so that a newer version's settings survive. The Draft page
+  // checks them when it uses them (configFrom() in draft/config.js).
+  if (isObj(s.draftConfig) && JSON.stringify(s.draftConfig).length <= 100000) out.draftConfig = s.draftConfig;
+  // The choices on the Draft page's form. That page checks them too (remembered() in draft/choices.js).
+  if (isObj(s.draftChoices) && JSON.stringify(s.draftChoices).length <= 1000) out.draftChoices = s.draftChoices;
   const m = isObj(s.meta) ? s.meta : {};
   for (const k of ['updated', 'changed', 'lastBackup', 'firstUnbackedChange']) if (isoDate(m[k])) out.meta[k] = m[k];
   if (count(m.changesSinceBackup)) out.meta.changesSinceBackup = count(m.changesSinceBackup);
@@ -647,7 +653,9 @@ async function viewDraft(app) {
     const { openDraft } = await import('./draft/view.js');
     if (!el.isConnected) return;
     await openDraft(el, { esc, imgUrl, imgLarge, bySet, copiesOf, toast, showText, store, printTools: draftPrintTools,
-      printings: () => DB.byCode.values(), refreshCards, isEmpty: () => !Object.keys(S.owned).length, load: k => idb.get('settings', k),
+      printings: () => [...DB.byCode.values()].filter(p => p.pack.publisher === 'nsg'), refreshCards, isEmpty: () => !Object.keys(S.owned).length,
+      page: UI.arg, factionName: fname, factionColor: fcolor, searchKey: loose, draftConfig: () => S.draftConfig, saveDraftConfig: v => { if (v) S.draftConfig = v; else delete S.draftConfig; save(); },
+      draftChoices: () => S.draftChoices, saveDraftChoices: v => { S.draftChoices = v; save(false); }, load: k => idb.get('settings', k),
       swap: (k, ok, v) => idb.swap('settings', k, ok, v), saveStatus: (...a) => saveStatus('draft', ...a) });
   } catch (e) {
     el.innerHTML = `<p class="error">Could not open the draft: ${esc(e.message)}</p><p><button class="primary" data-act="retry">Try again</button></p>`;
@@ -3052,6 +3060,12 @@ window.addEventListener('appinstalled', () => checkStorage());
     if (UI.filters.show === 'short') { UI.filters.show = 'all'; saveFilters(); }
     S = migrate(await idb.get('state', 'collection'));
     base = S.meta.updated ?? null;
+    // The choices for a draft were only kept on the device before; now they're part of the collection and its backups.
+    const choices = store.get('draftChoices');
+    if (choices) {
+      if (!S.draftChoices && isObj(choices)) { S.draftChoices = choices; save(false); await flush(); }
+      if (!dirty) store.remove('draftChoices');
+    }
     route();
     registerWorker().catch(e => console.warn('Service worker not registered:', e));
     checkStorage().catch(() => {});

@@ -1,22 +1,25 @@
 // The Draft page (#draft). It has four screens: the form for a new draft set (form.js), the draft set, picking (pick.js), and the
-// finished draft. There is one draft set at a time, and the page opens where you left off.
+// finished draft. There is one draft set at a time, and the page opens where you left off. The copy limits (limits.js) and
+// slot settings (slots.js) are pages of their own, #draft/limits and #draft/slots.
 import { createDraft, applyPick, isDone, poolOf } from './rules.js';
 import { cardInfo, cardList, stagesOf } from './pools.js';
 import { showPick, poolHtml, setList, zoom } from './pick.js';
 import { createSaver, defaultName } from './save.js';
 import { withFacts } from './generate.js';
-import { cancel, fillWithFallback, formScreen, remember, remembered, runJob } from './form.js';
+import { limitsScreen } from './limits.js';
+import { slotsScreen } from './slots.js';
+import { remember, remembered } from './choices.js';
+import { cancel, formScreen } from './form.js';
 import { inPersonSection, printDialog, pullSection, viewSwitch } from './print.js';
-import { pilesOf } from './lists.js';
+import { allCards, pilesOf, starterText } from './lists.js';
 import { build, copy, setHtml } from './page.js';
 
 const KEY = 'draft';
 let host = null;   // { el, ctx } of the page as last opened
 let file = null;   // the card file
-// The screen: { key, node, update }, and start for the form. It's kept while you're on another tab, so nothing typed or selected is lost. update() draws
+// The screen: { key, node, update }. It's kept while you're on another tab, so nothing typed or selected is lost. update() draws
 // only what depends on the collection, the print queue and the PDF.
 let screen = null;
-let tip = null;    // { id, text }: the tip about the staple fallback, for the draft set with this id
 
 const saver = createSaver({ load: () => host.ctx.load(KEY), swap: (isSame, record) => host.ctx.swap(KEY, isSame, record) });
 
@@ -84,9 +87,13 @@ function takeOver() {
 /** Draws the screen if it's another one than before, and updates it. */
 function show() {
   const { el } = host, r = saver.record;
-  const [key, draw] = !r ? ['form', formPage] : !r.draft ? [`set/${r.id}`, setPage] : isDone(r.draft) ? [`done/${r.id}`, donePage]
+  const [key, draw] = PAGES[host.ctx.page] ? [host.ctx.page, PAGES[host.ctx.page]] : !r ? ['form', formPage] : !r.draft ? [`set/${r.id}`, setPage] : isDone(r.draft) ? [`done/${r.id}`, donePage]
     : [`pick/${r.id}/${r.draft.picks.length}`, pickPage];
-  if (screen?.key !== key) screen = { key, ...draw(r) };
+  if (screen?.key !== key) {
+    const other = screen && (PAGES[screen.key] || PAGES[key]);
+    screen = { key, ...draw(r) };
+    if (other) window.scrollTo(0, 0);
+  }
   if (screen.node.parentElement !== el) el.replaceChildren(screen.node);
   screen.update?.();
 }
@@ -119,13 +126,11 @@ const titleOf = r => r.type === 'grid' ? 'Grid draft' : `Normal packs for ${r.pl
 const dateOf = r => new Date(r.made).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
 const playersOf = r => r.names.map((name, p) => ({ name: name.trim() || defaultName(p) }));
 
-/** Deletes the draft set after asking, which leads to the form. before(): what to do first. Returns whether it was deleted. */
-function deleteDraftSet(r, question, before) {
+/** Deletes the draft set after asking, which leads to the form. */
+function deleteDraftSet(r, question) {
   const picked = r.draft ? '\n\nBoth players\' cards are deleted too.' : '';
-  if (!confirm(`${question}\n\n${titleOf(r)}, made on ${dateOf(r)}.${picked}`)) return false;
-  before?.();
+  if (!confirm(`${question}\n\n${titleOf(r)}, made on ${dateOf(r)}.${picked}`)) return;
   commit(null);
-  return true;
 }
 
 const REPLACE = 'Delete this draft set to make a new one?';
@@ -135,21 +140,11 @@ const REPLACE = 'Delete this draft set to make a new one?';
 const formPage = () => formScreen(host.ctx, data, {
   newer: saver.newer,
   changed: show,
-  onMade(record, { input, prints }) {
-    commit(record, MADE);
-    findTip(record, input, prints);
-  },
+  onMade: record => commit(record, MADE),
 });
 
-// With the staple fallback you may need fewer prints. That's worked out afterwards, so the packs don't have to wait for it.
-async function findTip({ id }, input, prints) {
-  const { request } = input, needed = prints.reduce((n, p) => n + p.n, 0);
-  if (!needed || request.fallback || request.ignoreLimits) return;
-  const n = await runJob('fallbackPrints', input).result.catch(() => null);
-  if (n === null || n >= needed || saver.record?.id !== id) return;
-  tip = { id, text: `With the staple fallback, you'd need to print about ${n} cards instead of ${needed}.` };
-  show();
-}
+/** The pages with settings, by their part of the address: #draft/limits. */
+const PAGES = { limits: () => limitsScreen(host.ctx, data), slots: () => slotsScreen(host.ctx, data) };
 
 /* ---------- 2. the draft set ---------- */
 
@@ -159,10 +154,9 @@ function setPage(r) {
   let place = grid ? remembered(ctx).place : 'person';
   const node = build(`<section class="dr-set">
     <div class="dr-head"><h1>${titleOf(r)}</h1><button class="danger" data-do="abandon">Abandon draft</button></div>
-    <p>${n('corp')} Corp ${what}, ${n('agenda')} agenda packs and ${n('runner')} Runner ${what}.<br>
-      <span class="muted">Made on ${dateOf(r)} · Seed <b>${esc(r.seed)}</b>${r.askedToIgnore ? ' · Ignores collection limits' : ''}</span></p>
+    <p>${n('corp')} Corp ${what}, ${n('agenda')} agenda packs and ${n('runner')} Runner ${what}.${r.starter?.length ? ` Each player also gets a starter pack: ${esc(starterText(r.starter, data().cards))}.` : ''}<br>
+      <span class="muted">Made on ${dateOf(r)} · Seed <b>${esc(r.seed)}</b>${r.slots === false ? ' · Without slots' : ''}${r.singleton ? ' · Singleton' : ''}${r.limits === false ? ' · All cards' : ''}${r.askedToIgnore ? ' · Also cards you don\'t own' : ''}</span></p>
     ${r.ignoredLimits && !r.askedToIgnore ? '<p class="banner">No short print list was found for your collection, so these packs ignore what you own. The print list may be longer than needed.</p>' : ''}
-    <div data-part="tip"></div>
     <section class="dr-part"><h2>Where you play</h2>
       <div class="dr-mode">
         <label class="check ${grid ? '' : 'muted'}"><input type="radio" name="place" value="device" ${place === 'device' ? 'checked' : ''} ${grid ? '' : 'disabled'}> On this device${grid ? '' : ' (Not available yet)'}</label>
@@ -175,11 +169,10 @@ function setPage(r) {
       </div>
     </section>
   </section>`);
-  const print = printDialog(ctx, r, data, () => r.packs.flatMap(p => p.cards)), person = inPersonSection(ctx, r, data);
+  const print = printDialog(ctx, r, data, () => allCards(r)), person = inPersonSection(ctx, r, data);
   node.append(print.button, person.node, print.dialog);
 
   function update() {
-    setHtml(node.querySelector('[data-part="tip"]'), tip?.id === r.id ? `<div class="banner">${tip.text}<div class="row"><button data-do="fallback">Use the staple fallback</button></div></div>` : '');
     node.querySelector('[data-part="start"]').hidden = place !== 'device';
     person.node.hidden = place !== 'person';
     print.update();
@@ -200,10 +193,8 @@ function setPage(r) {
   });
   node.addEventListener('click', e => {
     const what = e.target.closest('[data-do]')?.dataset.do, now = saver.record;
-    if (what === 'start') commit({ ...now, draft: createDraft({ stages: stagesOf(now.packs), first: now.first }) });
+    if (what === 'start') commit({ ...now, draft: createDraft({ stages: stagesOf(now.packs), first: now.first, starter: now.starter }) });
     if (what === 'abandon') deleteDraftSet(now, 'Abandon this draft? Its packs are deleted.');
-    // Makes it again with the same choices and the staple fallback, on the form.
-    if (what === 'fallback' && deleteDraftSet(now, REPLACE, () => fillWithFallback(ctx, now))) screen.start();
   });
   return { node, update };
 }
@@ -233,7 +224,7 @@ function donePage(r) {
       <div class="dr-cols">${'<div><div data-pool></div><div data-pool></div></div>'.repeat(2)}</div>
     </div>
   </section>`);
-  const print = printDialog(ctx, r, data, whole => whole ? r.packs.flatMap(p => p.cards) : [0, 1].flatMap(p => poolOf(r.draft, p)), true);
+  const print = printDialog(ctx, r, data, whole => whole ? allCards(r) : [0, 1].flatMap(p => poolOf(r.draft, p)), true);
   const pull = pullSection(ctx, r, data, { piles: pilesOf([0, 1].map(p => poolOf(r.draft, p)), playersOf(r), data().cards),
     intro: 'Go through your collection once, and make four piles: a Corp and a Runner pile for each player.' });
   const byPlayer = node.querySelector('[data-part="players"]');
