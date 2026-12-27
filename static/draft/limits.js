@@ -50,7 +50,7 @@ export function limitsScreen(ctx, data) {
     && (!filters.limit || (filters.limit === 'changed' ? c.now !== c.limit : c.now === +filters.limit)) && ctx.searchKey(c.title).includes(ctx.searchKey(filters.q));
 
   function rowHtml(c) {
-    const slot = `<span class="dr-slotname" style="--sc:${SLOTS[c.slot].color}">${SLOTS[c.slot].name}</span>${FLEX.includes(c.slot) ? ' <span class="muted">+ Flex</span>' : ''}${c.roles.includes('econ') ? ' <span class="dr-tag">Economy</span>' : ''}`;
+    const slot = `<span class="dr-slotname" style="--sc:${SLOTS[c.slot].color}">${SLOTS[c.slot].name}</span>${c.roles.includes('econ') ? ' <span class="dr-tag">Economy</span>' : ''}`;
     const title = esc(c.title), type = capital(c.type), faction = esc(ctx.factionName(c.faction));
     const step = (by, sign, word) => `<button type="button" data-do="step" data-by="${by}" aria-label="${word} ${title}" ${c.now + by < 0 || c.now + by > HIGHEST ? 'disabled' : ''}>${sign}</button>`;
     return `<tr data-code="${c.code}" class="${c.now ? '' : 'unowned'} ${c.now === c.limit ? '' : 'dr-changed'}">

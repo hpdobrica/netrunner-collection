@@ -350,7 +350,7 @@ gave packs. It's a test now. Bigger changes can still fail without counting seei
 
 **On the copy limits page,** each card shows its slot, with a filter. A card has exactly one, which follows from its type; fracters, decoders and
 killers have the breaker slot instead of the program slot. Events, resources and hardware can also fill a Runner flex slot, and operations, assets and
-upgrades a Corp one, shown as "Resources + Flex". Economy cards are marked, and can be
+upgrades a Corp one. The cards don't say so, as it's true of most, but the filter has *Flex*. Economy cards are marked, and can be
 filtered too.
 
 **Stored** as in "Merging your changes", but a changed side stores all its slots, since they have to add up to 15:
