@@ -103,6 +103,7 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 
 The Draft page's rules, lists and saving have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
 serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
+`online.js` there tests the rules of online drafts, which are in `service/` and not part of the app yet, see `docs/draft-service-spec.md`.
 The tests of the draft set generator are there too: the random numbers, the card file, and a separate checker of all pack rules.
 They get the card data from NetrunnerDB, so they need the internet, and take
 a few minutes. Add `?seeds=10` to the address to check more draft sets, or `?only=copy limits` to run the tests with that in their name. `speed.html` measures how long making a draft set takes.

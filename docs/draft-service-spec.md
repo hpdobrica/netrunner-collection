@@ -1,6 +1,6 @@
 # Spec: Draft online with a small service
 
-Status: design agreed, nothing is built · 2026-12-28
+Status: design agreed, step 1 (the rules of grid drafts and their tests) is built · 2026-12-28
 
 ## Goal
 
@@ -142,7 +142,7 @@ gaps don't count, or a phone that keeps reconnecting would never be away. Two ca
 connections. The host still has to decide to turn on random picks for them.
 
 A connection counts as lost when it closes, or when its phone hasn't sent a ping for 90 seconds. The 5 minutes start when it closed, or at the last ping if
-that was more than 90 seconds earlier. Before the first ping, the time of connecting counts instead. The time is saved when a connection closes, and cleared
+that was more than 90 seconds earlier. Before the first ping, the time of connecting counts instead. Any other message counts as much as a ping. The time is saved when a connection closes, and cleared
 when the player comes back. If someone isn't connected when the draft starts, it's the time of the start. The time when a pack or turn came to a player is saved
 together with the pick that brought it there.
 
@@ -239,7 +239,7 @@ This opens the WebSocket. The first message has to be `join`.
 ### The device ID
 
 **Each device makes one ID, once, and uses it in all its drafts.** It's how the service knows a phone again after a lost connection.
-- It's 128 random bits, made before the first online draft.
+- It's 128 random bits, made before the first online draft, written as 32 small letters and digits (0–9, a–f). The draft key looks the same.
 - **It's secret,** because whoever has it can take that player's place. Only the service gets it, and the other players never see it.
 - **It isn't in backups,** and restoring one doesn't change it. So two devices with the same collection are two players, and can draft together.
 - The browser and the installed app on an iPhone don't share their storage, so they count as two devices.
@@ -326,7 +326,7 @@ anything else. Somebody who took it over completely would get card numbers, firs
 |---|---|
 | Starting thousands of drafts | The limits below. Beyond them nothing is stored |
 | Huge or odd input | Size limit before reading, strict checks, unknown fields refused |
-| Script in a player's name | At most 20 characters, no control characters, and the app escapes it like all other text |
+| Script in a player's name | At most 20 characters, no control characters or ones that turn the text around, and the app escapes it like all other text |
 | Guessing codes | 8 characters from 32 give about a trillion codes. With 350 drafts open and 100,000 guesses a day, one hit takes about 85 years on average |
 | Picking for someone else | A seat belongs to a device ID: 128 random bits, known only to that device and the service |
 | Seeing other players' packs, or grids still to come | They're never sent |
@@ -352,7 +352,7 @@ away.
 | Lost connections that are saved, per seat | 30, counted from the start. After that the time of the last one stays. It then counts only for moving the host role, and random picks need a pack that has waited for 5 minutes. So a short gap never leads to random picks. Coming back always works |
 | Moving the host role | 10 times a draft, then once an hour |
 | Continue picking, per player | 10 times a draft |
-| New players | 20 a draft, counting everyone who ever took a seat |
+| New players | 20 a draft, counting everyone who ever took a seat. After that the draft answers *closed to new players* |
 | Opening a draft to new players | 10 times. Closing it always works |
 | Requests per address | 60 a minute, with Cloudflare's rate limiter. Enough for 10 phones on one network that reconnect together |
 | Life of a draft | 3 days without a pick, 7 days in all. So a draft that ends on its sixth day keeps the pools for a day |
@@ -469,6 +469,7 @@ A folder `service/` beside `static/`, so nothing in it is published with the app
 **How `rules.js` is used for a draft online:**
 - Only the service calls `createDraft()` and `applyPick()`, because they need all cards. `state` keeps the picks without the cards of the grids, which are in `packs` already.
 - The app uses the view as its state and never makes one itself. The view has the kind and type of every stage, for texts such as "3 of 15", but cards only for the current one.
+- After the last pick the view has no cards but those in the picks.
 - Both agenda packs are in one stage. A player gets the one that's being picked from, and `null` for the cards of the other.
 
 `rules.js` is then used in two places: after a change to it, the service has to be published again. The service always decides whether a pick counts.

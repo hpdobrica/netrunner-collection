@@ -1,11 +1,12 @@
 // Tests for static/draft/. The ones for rules.js, pools.js and save.js are here, those for making draft sets in generator.js, for the settings in settings.js,
-// and those for the print list and pull list in lists.js. They run in a browser, so no Node is needed: see README, "Tests".
+// those for the print list and pull list in lists.js, and those for online drafts in online.js. They run in a browser, so no Node is needed: see README, "Tests".
 import { createDraft, applyPick, currentTurn, isDone, firstOf, poolOf, lineSlots, packSlots, LINES } from '../../static/draft/rules.js';
 import { statsFor, cardInfo, cardList, byType, stagesOf } from '../../static/draft/pools.js';
 import { createSaver, newRecord, readable, VERSION } from '../../static/draft/save.js';
 import { cards as facts, file, run, sample } from './data.js';
 import generatorTests from './generator.js';
 import listTests from './lists.js';
+import onlineTests from './online.js';
 import settingsTests from './settings.js';
 
 // ?only=text in the address runs the tests with that in their name.
@@ -309,6 +310,7 @@ test('a draft in the format before the release counts as none', async () => {
 generatorTests(test, eq);
 settingsTests(test, eq);
 listTests(test, eq);
+onlineTests(test, eq);
 
 // All at once: they share the workers in data.js, so the computer isn't busier, and the slow ones don't wait for each other.
 // The list keeps the order of the files.
