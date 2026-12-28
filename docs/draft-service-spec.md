@@ -1,6 +1,6 @@
 # Spec: Draft online with a small service
 
-Status: design agreed, steps 1 to 3 are built: the rules of grid drafts, the service, and the app's screens. It only runs on our own computer so far · 2026-12-28
+Status: design agreed, steps 1 to 4 are built: the service with both kinds of drafts, and the app's screens for grid drafts. It only runs on our own computer so far · 2026-12-28
 
 ## Goal
 
@@ -15,7 +15,7 @@ The app is only static files, so something has to hold the packs or grids and pa
 
 The [draft generator's spec](draft-generator-spec.md) left out drafting normal packs in the app and remote drafting. This would add both.
 
-**Two kinds of drafts, one after the other:**
+**Two kinds of drafts, built one after the other:**
 1. **Grid draft**, for 2 players. It comes first: the app already has its rules and its pick screen, and two phones are enough to try it. Codes, reconnecting and
    moving the host are then tested before the harder kind.
 2. **Normal packs**, for 2–10 players: everyone opens a 15-card pack, picks a card and passes the rest.
@@ -193,12 +193,12 @@ Two addresses, and one open connection (WebSocket) per device during the draft.
 ```
 
 The example is shortened. `packs` is what `makeDraftSet()` already returns, in the order that `stagesOf()` puts grids in. For normal packs, rounds are counted for each kind there. The service
-numbers them 1–8 when it stores them, and uses only those numbers from then on. The answer is `201` with `{ "code": "k7mf2xqp" }`.
+sorts them into rounds 1–8 when it stores them, and goes only by that order from then on. The answer is `201` with `{ "code": "k7mf2xqp" }`.
 
 **It has to be exactly right**, or nothing is stored:
 - The body is at most 32 KB. The largest draft set, 1,200 cards for 10 players, is about 14 KB.
 - Only the fields above, and nothing else.
-- `type` is `grid` or `normal`, the app's names. The service refuses `normal` until it's built.
+- `type` is `grid` or `normal`, the app's names.
 - `draftKey` is 128 random bits, new for every draft. The code is made from it, see [Lost answers](#lost-answers).
 - `host` is the host's device ID and name. They have a seat from the beginning, so nobody else can take the last one before them.
 - `players` is 2 for a grid draft and 2–10 for normal packs.
@@ -232,7 +232,7 @@ This opens the WebSocket. The first message has to be `join`.
 | From the device | |
 |---|---|
 | `join` | The device ID. With a name to take a free seat, without one to come back |
-| `pick` | In a grid draft: the turn's number (1–88), and a row, a column or the places of the agendas. With normal packs: the round (1–8), pick number and card |
+| `pick` | In a grid draft: the turn's number (1–88), and a row, a column or the places of the agendas. With normal packs: the number of the player's pick (1–120) and the card |
 | `continue` | Ends random picks for the player who sends it |
 | `saved` | The pool is stored on this device |
 | `look` | Asks for the current view. Changes and writes nothing |
@@ -403,7 +403,7 @@ Past the limit no draft in the account can start or go on until midnight UTC. No
 **A draft has to be able to sleep,** or 14 drafts of two hours would use up the running time. So connections use `ctx.acceptWebSocket()`, what belongs to a
 connection is kept with `serializeAttachment()`, and the object never uses `setTimeout` or `setInterval`.
 
-Whether answered pings count as requests isn't clear from Cloudflare's documentation. If they do, 10 phones for 3 hours are about 180 requests. To be measured in step 4: it can't be seen on our own computer.
+Whether answered pings count as requests isn't clear from Cloudflare's documentation. If they do, 10 phones for 3 hours are about 180 requests. To be measured in step 6: it can't be seen on our own computer.
 Their `look` messages are 90 at most. They wake the object, but it only counts as running while it answers.
 
 **The worst case is a flood of requests, or drafts that use up the rows.** Refused requests count towards the 100,000 too, and no code of ours can change that. Then:
@@ -429,7 +429,7 @@ flood but doesn't stop a patient one.
 - **The publishing key** (an API token) is used only on our own PC, by `wrangler`, to upload a new version. It isn't in the project, on GitHub, in the app or in the
   service. **It can do more than change this service:** the app's address runs through Cloudflare too, so whoever has the key could put their own code in front of
   the app. So it gets only the permissions that publishing needs, and an expiry date, and it's cancelled in the dashboard if it may have leaked. Which permissions
-  are enough is to be tried in step 4.
+  are enough is to be tried in step 6.
 - The account needs two-factor sign-in.
 
 ### Privacy
@@ -454,7 +454,7 @@ flood but doesn't stop a patient one.
 - **Unknown cards:** the pick and finished screens need an "Unknown card" for codes the app doesn't know, on the side of the pack it's in. Today they would fail.
 - **The host's own draft set** shows no pack contents, print list or pull list while it's drafted online, and can't be started on this device. That ends with the last pick or when the draft ends.
 - **Normal packs:** a new pick screen, which can reuse the cards and the enlarged card, and a finished screen with one pool.
-- **The app offers online drafts only if it knows a service.** The published address goes into `static/draft/connection.js` in step 5, and until then nothing shows.
+- **The app offers online drafts only if it knows a service.** The published address goes into `static/draft/connection.js` in step 7, and until then nothing shows.
 - The Content Security Policy in `index.html` has to allow the service's address, for both `https:` and `wss:`. For a local service, our own server (`main.go` with
   `-draft-service`) adds its address to the page and to the policy, so that exception can't be published.
 - **Leave draft** forgets the draft on this device. The others go on, and the same code leads back to it.
@@ -476,12 +476,12 @@ The service is in a folder `service/` beside `static/`, so nothing in it is publ
 | `static/draft/names.js` | Which names and draft codes are valid. The service uses it too |
 | `service/table.js` | What all drafts share: seats, who is away, random picks on and off, the host, saving pools. No network or storage, so it's testable on its own, like the next two |
 | `service/grid.js` | Grid drafts: checking the draft set, a random pick, and what a player may see. The rules come from the app's own `static/draft/rules.js` |
-| `service/normal.js` | Normal packs: the same, and picks, passing and rounds. Written second |
+| `service/normal.js` | Normal packs: the same, and picks, passing and rounds |
 | `service/draft.js` | The Durable Object for one draft: connections, storage, alarm |
 | `service/gate.js` | The Durable Object that counts new drafts |
 | `service/worker.js` | Addresses, allowed origins, size limits |
 | `service/wrangler.jsonc` | The setup for Cloudflare, with the limit of requests and the switch for new drafts |
-| `tests/draft/online.js`, `service.js`, `connection.js` | Tests of the rules, of the service with a small stand-in for Cloudflare (`fake-cloudflare.js`), and of the app's connection, with a clock the test sets |
+| `tests/draft/online.js`, `normal.js`, `service.js`, `connection.js` | Tests of the rules of both kinds, of the service with a small stand-in for Cloudflare (`fake-cloudflare.js`), and of the app's connection, with a clock the test sets |
 | `service/package.json`, `package-lock.json` | Only for `wrangler`, with its exact version |
 | `tests/service/` | A page with two phones side by side for the real service, with checks that run against it, and `crash.mjs`, which kills it during a draft and tries its limits |
 
@@ -529,20 +529,19 @@ older than the service: a change that would break them gets `/v2`.
 
 ## Steps
 
-**Grid draft:**
+**The order was changed on 2026-12-28:** normal packs are built before anything is published, and both kinds are released together.
+
 1. **What all drafts share, grid drafts, and their tests.** No Cloudflare account needed.
 2. **The service, running locally,** with a simple test page. Try crashes and limits.
 3. **The screens in the app,** against the local service.
-4. **Publish the service** in the existing Cloudflare account, and try it with two real phones.
-5. **Release it in the app,** with a changelog line.
+4. **The rules of normal packs and their tests,** then the service locally with 10 connections.
+5. **The screens for normal packs,** against the local service.
+6. **Publish the service** in the existing Cloudflare account, and try both kinds with real phones.
+7. **Release both in the app,** with a changelog line, after a real draft with several players.
 
-**Normal packs:**
+After that come [saved drafts](saved-drafts-spec.md).
 
-6. **Their rules and tests,** then the service locally with 10 connections.
-7. **Their pick screen.**
-8. **Publish and release,** after a real draft with several players.
-
-Until step 4 nothing is public, and it can be dropped without a trace.
+Until step 6 nothing is public, and it can be dropped without a trace.
 
 ## Other kinds of drafts
 
@@ -556,7 +555,7 @@ We don't build a general system for more than these two now.
 
 ## Decided
 
-- Grid draft is built first, normal packs second (2026-12-28).
+- Grid draft is built first, normal packs second (2026-12-28). Both are released together (changed on 2026-12-28).
 - In an online grid draft, the shuffled seats decide who picks first, and the players take turns with the agendas too (2026-12-28).
 - Passing alternates every round, as in other booster drafts.
 - If someone leaves for good, random picks finish for them. Only the host can turn them on, once the player has been away for 5 minutes. They

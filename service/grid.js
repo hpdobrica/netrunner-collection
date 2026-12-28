@@ -15,6 +15,9 @@ export function problem(packs) {
   return right ? null : 'A grid draft has 15 Corp grids, 2 agenda packs and 21 Runner grids, in this order.';
 }
 
+/** The packs in the order they're stored: they came in the order they're played. */
+export const arranged = packs => packs;
+
 /** The state for rules.js, with all cards. It never leaves the service. */
 const full = (packs, game) => ({ ...game, stages: stagesOf(packs) });
 const stored = ({ stages, starter, ...game }) => game;

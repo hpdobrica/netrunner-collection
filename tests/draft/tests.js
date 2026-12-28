@@ -7,6 +7,7 @@ import { cards as facts, file, run, sample } from './data.js';
 import generatorTests from './generator.js';
 import listTests from './lists.js';
 import onlineTests from './online.js';
+import normalTests from './normal.js';
 import connectionTests from './connection.js';
 import serviceTests from './service.js';
 import settingsTests from './settings.js';
@@ -313,6 +314,7 @@ generatorTests(test, eq);
 settingsTests(test, eq);
 listTests(test, eq);
 onlineTests(test, eq);
+normalTests(test, eq);
 serviceTests(test, eq);
 connectionTests(test, eq);
 

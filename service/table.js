@@ -11,9 +11,10 @@
 //   random  () -> from 0 up to, but not including, 1
 import { isName } from '../static/draft/names.js';
 import * as grid from './grid.js';
+import * as normal from './normal.js';
 
 /** The kinds of drafts, by the `type` of a request. */
-export const KINDS = { grid };
+export const KINDS = { grid, normal };
 
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 export const AWAY = 5 * MINUTE;       // without a connection, or with something to pick
@@ -58,7 +59,7 @@ const newPlayer = (no, { id, name }) => ({ no, id, name,
 /** A new draft from a request that was checked. key: the hash of its draft key. -> { draft, state } */
 export function newDraft(body, key, now) {
   return {
-    draft: { type: body.type, key, players: body.players, packs: body.packs.map(({ kind, cards }) => ({ kind, cards })), starter: body.starter },
+    draft: { type: body.type, key, players: body.players, packs: KINDS[body.type].arranged(body.packs).map(({ kind, cards }) => ({ kind, cards })), starter: body.starter },
     state: {
       phase: 'open', // 'open' or 'closed' to new players, then 'drafting', then 'finished'
       host: 1,       // the player's number

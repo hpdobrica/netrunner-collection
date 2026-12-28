@@ -1,4 +1,5 @@
 // Runs the draft service on this computer, kills it in the middle of a draft, and tries its limits. From this folder: node crash.mjs
+// With "whole" behind it, the draft with 10 players is played to the end, which takes about a minute more.
 // It uses a port and a storage folder of its own, so it doesn't touch a service that's already running, or its drafts. About a minute.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
@@ -27,6 +28,9 @@ let code = 10000;
 const packs = [...Array(15).fill(['corp', 9]), ...Array(2).fill(['agenda', 15]), ...Array(21).fill(['runner', 9])]
   .map(([kind, n]) => ({ kind, round: 1, seat: 1, cards: Array.from({ length: n }, () => String(code++)) }));
 const request = (id, draftKey = hex()) => ({ type: 'grid', draftKey, host: { id, name: 'Ana' }, players: 2, packs, starter: [] });
+/** Normal packs for 10 players, every card different. */
+const normalRequest = id => ({ ...request(id), type: 'normal', players: 10, packs: [['corp', 3], ['agenda', 1], ['runner', 4]].flatMap(([kind, rounds]) => Array.from({ length: rounds * 10 },
+  (_, i) => ({ kind, round: Math.floor(i / 10) + 1, seat: i % 10 + 1, cards: Array.from({ length: 15 }, () => String(code++)) }))) });
 async function post(body, more = {}) {
   const r = await fetch(`${BASE}/v1/drafts`, { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', ...more }, body: typeof body === 'string' ? body : JSON.stringify(body) });
   return { status: r.status, ...await r.json() };
@@ -42,7 +46,7 @@ class Phone {
     ws.onclose = e => { if (ws === this.ws) this.closed = e.code; };
     await this.until(() => this.view || this.closed);
   }
-  async until(done) { for (let i = 0; i < 500; i++) { if (done()) return; await sleep(10); } throw new Error('no answer in 5 seconds'); }
+  async until(done, tries = 500) { for (let i = 0; i < tries; i++) { if (done()) return; await sleep(10); } throw new Error(`no answer in ${tries / 100} seconds`); }
   say(type, more) { this.ws.send(JSON.stringify({ type, ...more })); }
   get picks() { return this.view.game.picks.length; }
   get turn() { return this.view.players[currentTurn(this.view.game).player].no === this.view.you; }
@@ -130,8 +134,42 @@ try {
     phones[0].say('end');
     for (const p of phones) { await p.until(() => p.closed); eq(p.closed, 4001, 'code'); }
   });
+  await step('normal packs with 10 connections, killed in the middle: every pick counts once', async () => {
+    const id = hex(), { status, code: at } = await post(normalRequest(id)), rounds = process.argv.includes('whole') ? 8 : 2, table = [new Phone(at, id)];
+    eq(status, 201, 'new draft');
+    await table[0].connect();
+    for (let i = 1; i < 10; i++) { table.push(new Phone(at)); await table[i].connect(`P${i}`); }
+    table[0].say('start');
+    for (const p of table) await p.until(() => p.view.phase === 'drafting');
+    let slowest = 0;
+    // Everyone picks as soon as they can, but not faster than the service allows.
+    const play = until => Promise.all(table.map(async p => {
+      while (p.picks < until) {
+        await p.until(() => p.view.game.pack, 6000);
+        const n = p.picks + 1, from = Date.now();
+        p.say('pick', { n, card: p.view.game.pack[n % p.view.game.pack.length] });
+        await p.until(() => p.picks === n);
+        slowest = Math.max(slowest, Date.now() - from);
+        await sleep(550);
+      }
+    }));
+    await play(8);
+    const before = table.map(p => p.view.game.picks);
+    kill();
+    for (const p of table) await p.until(() => p.closed);
+    await up();
+    await Promise.all(table.map(p => p.connect())); // all at once
+    eq(table.map(p => p.view.game.picks), before, 'picks');
+    await play(15 * rounds);
+    const all = table.flatMap(p => p.view.game.picks);
+    eq([all.length, new Set(all).size], [150 * rounds, 150 * rounds], 'cards');
+    if (rounds === 8) eq(table.map(p => p.view.phase), Array(10).fill('finished'), 'phase');
+    table[0].say('end');
+    for (const p of table) await p.until(() => p.closed);
+    return `${all.length} picks, the slowest answer took ${slowest} ms`;
+  });
   await step('the 6th draft in an hour is refused', async () => {
-    for (let i = 2; i <= 5; i++) eq((await post(request(hex()))).status, 201, `draft ${i}`);
+    for (let i = 3; i <= 5; i++) eq((await post(request(hex()))).status, 201, `draft ${i}`);
     const r = await post(request(hex()));
     eq([r.status, r.wait > 3000], [429, true], 'the 6th');
   });
@@ -142,9 +180,9 @@ try {
     return `${answers.filter(s => s === 404).length} more were let through`;
   });
   kill(); await sleep(1000);
-  await step('on disk: 2 values and an alarm for each of the 4 drafts that are left, and nothing of the others', async () => {
+  await step('on disk: 2 values and an alarm for each of the 3 drafts that are left, and nothing of the others', async () => {
     const all = stored(), full = all.filter(s => s.includes('_cf_KV 2'));
-    eq([full.length, all.filter(s => !full.includes(s) && /[1-9]/.test(s))], [4, []], all.join(' | '));
+    eq([full.length, all.filter(s => !full.includes(s) && /[1-9]/.test(s))], [3, []], all.join(' | '));
     return [...new Set(all)].map(s => s || 'empty').join(' | ');
   });
   console.log('All passed');

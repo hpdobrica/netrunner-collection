@@ -5,7 +5,7 @@ import { randomFrom } from '../../static/draft/random.js';
 
 const SECOND = 1e3, MINUTE = 60e3, HOUR = 60 * MINUTE;
 export const key = n => n.toString(16).padStart(32, '0');
-const NAMES = ['Ana', 'Ben', 'Cleo', 'Dan', 'Eva', 'Finn', 'Gia', 'Hal', 'Ida', 'Jo'];
+export const NAMES = ['Ana', 'Ben', 'Cleo', 'Dan', 'Eva', 'Finn', 'Gia', 'Hal', 'Ida', 'Jo'];
 
 /** A request for a grid draft in which every card is different, so each can be followed. */
 export function gridRequest() {
@@ -16,10 +16,11 @@ export function gridRequest() {
     packs: [...packs('corp', 15, 9), ...packs('agenda', 2, 15), ...packs('runner', 21, 9)] };
 }
 
-// A tiny kind of draft for more than 2 players, until normal packs are built: every seat has 3 cards of its own to pick one by one.
+// A tiny kind of draft for more than 2 players, where nobody waits for anyone: every seat has 3 cards of its own to pick one by one.
 const own = {
   players: { min: 2, max: 10 },
   problem: () => null,
+  arranged: packs => packs,
   start: (packs, n) => ({ picks: Array(n).fill(0) }),
   waiting: (packs, g, seat) => g.picks[seat] < 3 ? g.picks[seat] + 1 : null,
   over: (packs, g) => g.picks.every(n => n === 3),
@@ -34,7 +35,7 @@ const ownRequest = players => ({ ...gridRequest(), type: 'own', players, packs: 
 const freeze = o => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(freeze); } return o; };
 
 /** A draft with its phones, as the service will run it. Phones are 1, 2 and so on, and the host has phone 1. */
-class Table {
+export class Table {
   constructor(request = gridRequest(), seed = 'online') {
     this.now = 1e12;
     this.random = randomFrom(seed).random;
@@ -81,7 +82,11 @@ class Table {
   get turn() { return [...this.no].find(([, no]) => no === this.state.players[currentTurn(this.view(1).game).player].no)[0]; }
   /** A valid pick for whoever's turn it is, chosen at random from what their phone sees. */
   choice(phone = this.turn) {
-    const { game } = this.view(phone), turn = currentTurn(game), one = list => list[Math.floor(this.random() * list.length)], n = game.picks.length + 1;
+    const { game } = this.view(phone), one = list => list[Math.floor(this.random() * list.length)];
+    if (this.draft.type === 'own') return { n: game.mine + 1 };
+    const n = game.picks.length + 1;
+    if (this.draft.type === 'normal') return { n, card: one(game.pack || ['00000']) };
+    const turn = currentTurn(game);
     if (turn.type === 'grid') return { n, ...one(turn.lines) };
     const left = game.stages[game.stage].cards.map((c, i) => c && game.owners[i] === null ? i : -1).filter(i => i >= 0);
     return { n, slots: left.slice(0, turn.count) };
@@ -102,6 +107,34 @@ function startedOwn(players, seed) {
   for (let i = 2; i <= players; i++) t.connect(i, NAMES[i - 1]);
   t.send(1, 'start');
   return t;
+}
+
+/** Everything goes wrong at random for some steps. Then everyone but one is gone for good, and that one has to be able to finish alone. -> their phone */
+export function chaos(t, seed, steps) {
+  const r = randomFrom(seed), phones = [...t.no.keys()], there = p => t.seen.has(t.no.get(p));
+  for (let step = 0; step < steps && t.state.phase === 'drafting'; step++) {
+    const p = phones[r.below(phones.length)], what = r.below(9);
+    if (what === 0 && there(p)) t.drop(p);
+    else if (what === 1) t.connect(p);
+    else if (what === 2) t.wait(r.below(7) * MINUTE, r.below(3) ? [] : [p]);
+    else if (what === 3) { t.seen.clear(); t.set(restarted(t.state, t.ctx)); }
+    else if (there(p)) {
+      if (what === 4) t.send(p, 'continue');
+      else if (what === 5) t.send(p, 'random', { player: t.no.get(phones[r.below(phones.length)]) });
+      else { const c = t.choice(p); t.send(p, 'pick', c); t.send(p, 'pick', c); }
+    }
+    for (const q of t.state.players) if (q.random && q.since !== null) throw new Error('random picks, but something waits');
+  }
+  const last = phones[r.below(phones.length)];
+  for (const p of phones) if (p !== last && there(p)) t.drop(p);
+  t.connect(last);
+  for (let min = 0; min < 400 && t.state.phase === 'drafting'; min++) {
+    t.wait(MINUTE); t.send(last, 'look'); t.send(last, 'continue');
+    for (let k = 0; k < 130 && t.state.phase === 'drafting'; k++) { const before = t.state; t.send(last, 'pick', t.choice(last)); if (t.state === before) break; }
+    if (t.host === last) for (const p of phones) t.send(last, 'random', { player: t.no.get(p) });
+  }
+  if (t.state.phase !== 'finished') throw new Error(`${seed}: the draft is stuck`);
+  return last;
 }
 
 export default function onlineTests(test, eq) {
@@ -157,7 +190,7 @@ export default function onlineTests(test, eq) {
     checkRequest(gridRequest());
     const wrong = {
       'no object': () => null, 'a list': () => [], 'an extra field': r => ({ ...r, more: 1 }), 'a missing field': ({ starter, ...r }) => r,
-      'another type': r => ({ ...r, type: 'normal' }), 'an inherited type': r => ({ ...r, type: 'constructor' }),
+      'another type': r => ({ ...r, type: 'sealed' }), 'the type of other packs': r => ({ ...r, type: 'normal' }), 'an inherited type': r => ({ ...r, type: 'constructor' }),
       'a short key': r => ({ ...r, draftKey: 'abc' }), 'a key in capitals': r => ({ ...r, draftKey: 'A'.repeat(32) }),
       'no host': r => ({ ...r, host: null }), 'a wrong ID': r => ({ ...r, host: { ...r.host, id: 5 } }), 'more about the host': r => ({ ...r, host: { ...r.host, x: 1 } }),
       '3 players': r => ({ ...r, players: 3 }), 'players as text': r => ({ ...r, players: '2' }),
@@ -453,32 +486,7 @@ export default function onlineTests(test, eq) {
   online('3000 drafts with everything going wrong at random: no draft gets stuck, no card is lost', () => {
     let hosts = 0, randoms = 0;
     for (let i = 0; i < 3000; i++) {
-      const players = i % 3 ? 2 + i % 7 : 2, t = i % 3 ? startedOwn(players, `chaos ${i}`) : started(`chaos ${i}`), r = randomFrom(`events ${i}`), phones = [...t.no.keys()];
-      const isGrid = t.draft.type === 'grid', there = p => t.seen.has(t.no.get(p));
-      const choose = p => isGrid ? t.choice(p) : { n: t.view(p).game.mine + 1 };
-      for (let step = 0; step < 60 && t.state.phase === 'drafting'; step++) {
-        const p = phones[r.below(phones.length)], what = r.below(9);
-        if (what === 0 && there(p)) t.drop(p);
-        else if (what === 1) t.connect(p);
-        else if (what === 2) t.wait(r.below(7) * MINUTE, r.below(3) ? [] : [p]);
-        else if (what === 3) { t.seen.clear(); t.set(restarted(t.state, t.ctx)); }
-        else if (there(p)) {
-          if (what === 4) t.send(p, 'continue');
-          else if (what === 5) t.send(p, 'random', { player: t.no.get(phones[r.below(phones.length)]) });
-          else { const c = choose(p); t.send(p, 'pick', c); t.send(p, 'pick', c); }
-        }
-        for (const q of t.state.players) if (q.random && q.since !== null) throw new Error('random picks, but something waits');
-      }
-      // Now everyone but one is gone for good. That one has to be able to finish the draft alone, within a few hours.
-      const last = phones[r.below(phones.length)];
-      for (const p of phones) if (p !== last && there(p)) t.drop(p);
-      t.connect(last);
-      for (let min = 0; min < 400 && t.state.phase === 'drafting'; min++) {
-        t.wait(MINUTE); t.send(last, 'look'); t.send(last, 'continue');
-        for (let k = 0; k < 90 && t.state.phase === 'drafting'; k++) { const before = t.state; t.send(last, 'pick', choose(last)); if (t.state === before) break; }
-        if (t.host === last) for (const p of phones) t.send(last, 'random', { player: t.no.get(p) });
-      }
-      if (t.state.phase !== 'finished') throw new Error(`draft ${i} is stuck`);
+      const isGrid = i % 3 === 0, t = isGrid ? started(`chaos ${i}`) : startedOwn(2 + i % 7, `chaos ${i}`), last = chaos(t, `events ${i}`, 60);
       if (isGrid) { const cards = [0, 1].flatMap(p => poolOf(t.view(last).game, p)); eq([t.state.game.picks.length, new Set(cards).size], [88, cards.length]); }
       hosts += t.state.moves; randoms += t.state.players.filter(p => p.random).length;
     }

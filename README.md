@@ -103,7 +103,7 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 
 The Draft page's rules, lists and saving have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
 serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
-`online.js`, `service.js` and `connection.js` there test online drafts, see `docs/draft-service-spec.md`.
+`online.js`, `normal.js`, `service.js` and `connection.js` there test online drafts, see `docs/draft-service-spec.md`.
 To try the service itself, install Node.js, run `npm install` and `npx wrangler dev` in `service/`, and open http://localhost:8766/tests/service/. It has two phones side by
 side and checks to run. `node crash.mjs` in `tests/service/` kills the service during a draft and tries its limits.
 To try online drafts in the app, run the service, and then `go run . -dev -port 8768 -draft-service http://127.0.0.1:8787`. The app has separate storage at http://localhost:8768 and
