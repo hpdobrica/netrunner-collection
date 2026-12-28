@@ -8,7 +8,9 @@ How to put the draft service online at `netrunner-draft-api.dobrica.sh`, by hand
 1. **Two-factor sign-in** is on: *My Profile → Authentication*.
 2. **The plan is Free:** look under *Workers & Pages*. If anything offers or asks for Workers Paid, don't accept it. On the free plan a limit that's reached
    gives errors until midnight UTC. It never costs money.
-3. **The publishing key:** *Manage account → Account API tokens → Create Token*, as a custom one. It lets this computer upload the service. It needs two permissions,
+3. **The account's `workers.dev` subdomain:** opening *Workers & Pages* for the first time creates it. If it asks for a name, any will do. Cloudflare doesn't
+   accept a first Worker without one (error 10063), but the service isn't reachable there: `wrangler.jsonc` switches that address off.
+4. **The publishing key:** *Manage account → Account API tokens → Create Token*, as a custom one. It lets this computer upload the service. It needs two permissions,
    both for the account:
 
    | Permission | For |
@@ -18,7 +20,7 @@ How to put the draft service online at `netrunner-draft-api.dobrica.sh`, by hand
 
    Let it expire after 30 days. Cloudflare shows it once: keep it in a password manager, and never in a file here, a message or a chat. If a permission is
    missing, publishing stops with an error that says so. Add it and publish again.
-4. **The rule against floods.** If one address sends far more requests than a draft ever needs, Cloudflare turns it away before it reaches the service, so it uses
+5. **The rule against floods.** If one address sends far more requests than a draft ever needs, Cloudflare turns it away before it reaches the service, so it uses
    up less of the daily limit. Open the domain `dobrica.sh`, then *Security → Security rules → Create rule → Rate limiting rules*:
 
    | Field | Value |
