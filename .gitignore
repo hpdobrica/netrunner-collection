@@ -1,3 +1,7 @@
 # Personal data from the earlier Go version: never commit it (this repository is public).
 data/
 *.exe
+
+# The draft service, run on this computer
+service/.wrangler/
+node_modules/

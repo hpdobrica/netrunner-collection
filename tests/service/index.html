@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Draft service</title>
+<style>
+  body { font: 15px/1.5 system-ui; margin: 20px; } button { margin: 2px; } pre { white-space: pre-wrap; }
+  .phones { display: flex; gap: 20px; flex-wrap: wrap; } section { border: 1px solid #999; border-radius: 8px; padding: 10px; width: 420px; }
+  .fail { color: #c22; }
+</style>
+<h1>Draft service</h1>
+<p>For trying the draft service on this computer. Start it first: <code>npx wrangler dev</code> in <code>service/</code>. Every draft counts towards the 5 an hour.
+  To start again from nothing, stop it and delete <code>service/.wrangler/</code>.</p>
+<p><button id="new">New grid draft</button> <button id="checks">Run the checks</button> <span id="code"></span></p>
+<div class="phones" id="phones"></div>
+<pre id="log"></pre>
+<script type="module" src="page.js"></script>

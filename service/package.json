@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Only for wrangler, Cloudflare's tool to run and publish the service. The service itself has no packages.",
+  "devDependencies": { "wrangler": "4.177.0" }
+}

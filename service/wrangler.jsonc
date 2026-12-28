@@ -1,0 +1,28 @@
+// The setup of the draft service for Cloudflare's tool wrangler. Run it on your own computer, from this folder: npx wrangler dev
+{
+  "name": "netrunner-draft",
+  "main": "worker.js",
+  // Not before 2026-02-24: from then on deleteAll() deletes the alarm too. From 2026-04-07 on, closing a connection is answered by itself.
+  "compatibility_date": "2026-06-01",
+  // Neither of the addresses that Cloudflare gives by itself: they would be a way around the domain's rules. The real one is added in step 4.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Wrangler sends no usage data to Cloudflare.
+  "send_metrics": false,
+  // No logs, so no codes or internet addresses are kept.
+  "observability": { "enabled": false },
+  "vars": {
+    "APP": "https://netrunner-collection.dobrica.sh",
+    "NEW_DRAFTS": "on" // anything else switches off new drafts. Those that have started go on
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "DRAFTS", "class_name": "Draft" },
+      { "name": "GATE", "class_name": "Gate" }
+    ]
+  },
+  // The kind that's free: new_sqlite_classes.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Draft", "Gate"] }],
+  "ratelimits": [{ "name": "REQUESTS", "namespace_id": "1", "simple": { "limit": 60, "period": 60 } }],
+  "dev": { "port": 8787, "ip": "127.0.0.1" }
+}

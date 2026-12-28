@@ -4,11 +4,11 @@ import { currentTurn, isDone, poolOf } from '../../static/draft/rules.js';
 import { randomFrom } from '../../static/draft/random.js';
 
 const SECOND = 1e3, MINUTE = 60e3, HOUR = 60 * MINUTE;
-const key = n => n.toString(16).padStart(32, '0');
+export const key = n => n.toString(16).padStart(32, '0');
 const NAMES = ['Ana', 'Ben', 'Cleo', 'Dan', 'Eva', 'Finn', 'Gia', 'Hal', 'Ida', 'Jo'];
 
 /** A request for a grid draft in which every card is different, so each can be followed. */
-function gridRequest() {
+export function gridRequest() {
   let code = 10000;
   const pack = (kind, size, i) => ({ kind, round: i + 1, seat: 1, cards: Array.from({ length: size }, () => String(code++)) });
   const packs = (kind, n, size) => Array.from({ length: n }, (_, i) => pack(kind, size, i));

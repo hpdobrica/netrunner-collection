@@ -1,6 +1,6 @@
 # Spec: Draft online with a small service
 
-Status: design agreed, step 1 (the rules of grid drafts and their tests) is built · 2026-12-28
+Status: design agreed, steps 1 and 2 are built: the rules of grid drafts, and the service, which runs on our own computer · 2026-12-28
 
 ## Goal
 
@@ -215,7 +215,9 @@ shows "Unknown card" if it finds none.
 | Answer | Means |
 |---|---|
 | `400` | The draft isn't valid. The answer names the first rule it breaks |
-| `404` | No draft has this code, or it's over |
+| `403` | From another website |
+| `404` | No such address. A code without a draft is answered on its connection, see below |
+| `409` | Another draft has this code. The app tries again with a new key |
 | `413` | Too large |
 | `429` | Too many drafts, from you or from everyone today. Says when to try again |
 | `503` | New drafts are switched off |
@@ -258,8 +260,16 @@ nothing to pick, and while the host panel is open. That includes players with ra
 number, and none is ever used again. So a `remove` that arrives twice can't hit the next player. An empty seat has a number of its own too. If someone takes it while the
 host removes it, the number no longer fits and they stay.
 
-**If the service refuses a connection,** it accepts it first, says why, and closes it with a code of its own (4000–4999): no such draft, closed to
-new players, full, removed, opened somewhere else, or too many tries. Browsers don't tell a page why a WebSocket couldn't be opened.
+**If the service refuses a connection,** it accepts it first and answers the first message by closing it with a code of its own. Browsers don't tell a page why a WebSocket couldn't be opened.
+
+| Code | Means | The app connects again by itself |
+|---|---|---|
+| 4000 `wrong` | A message the app never sends | Yes, waiting longer each time |
+| 4001 `noDraft` | No such draft, or it's over | No |
+| 4002 `closed`, 4003 `full` | Closed to new players, or no free seat | No |
+| 4004 `removed` | Removed by the host, or never had a seat | No |
+| 4005 `elsewhere` | Opened somewhere else | No, shows **Use it here** |
+| 4006 `tooMany` | Too many messages, or too many connections that haven't joined | Yes, waiting longer each time |
 
 **Staying connected:** each phone sends a fixed `ping` every 30 seconds, which Cloudflare answers without waking the object. Without an answer in 10 seconds, or
 when the app comes back to the front, it reconnects. A try that hasn't worked after 10 seconds is dropped, because on an iPhone it can hang forever after switching apps. The
@@ -268,7 +278,8 @@ back at once after an outage.
 
 **While it isn't connected**, the app keeps showing the pack, but picking is paused. A pick that was already sent is sent again after reconnecting.
 
-**A message without an answer within 10 seconds counts as a lost connection too.** An answered ping only shows that Cloudflare is there, not that the draft is working. The app
+**A message without an answer within 10 seconds counts as a lost connection too.** An answered ping only shows that Cloudflare is there, not that the draft is working: when
+the service failed to store a pick in a test, the phone heard nothing and its pings were still answered. The app
 reconnects, with the usual growing wait, and sends the pick again.
 
 ![The states of a phone during the draft](images/draft-service-phone.svg)
@@ -308,12 +319,12 @@ An unknown code writes nothing. Storage is only set up when a draft is made.
 **Deleting:**
 - After the last pick, the draft is deleted once every player has confirmed that their pool is saved. That includes players with random picks, who may come back
   for it. The host can end the draft at any time.
-- Otherwise an alarm looks once a day whether the draft has expired. It catches its own errors and sets itself again, because Cloudflare gives up after a few
+- Otherwise an alarm is set for the time when the draft expires. Picks move that time without setting it again, so if it comes too early, it's set once more. It catches its own errors and sets itself again, because Cloudflare gives up after a few
   failures. Expiry is also checked whenever the draft is used.
 - Deleting closes the connections, which causes events of its own. Once a draft is deleted, nothing writes to it any more, or a part of it would come back.
 - `deleteAll()` removes the alarm too, with a compatibility date of 2026-02-24 or later. The service uses a current one.
 - **Not known:** what happens to an alarm that is due while the account is over its daily limit for rows, when no object can start. In the worst case an expired draft
-  stays until someone uses its code. To be looked into in step 2.
+  stays until someone uses its code. It can only be tried after publishing.
 
 ## Security
 
@@ -392,7 +403,7 @@ Past the limit no draft in the account can start or go on until midnight UTC. No
 **A draft has to be able to sleep,** or 14 drafts of two hours would use up the running time. So connections use `ctx.acceptWebSocket()`, what belongs to a
 connection is kept with `serializeAttachment()`, and the object never uses `setTimeout` or `setInterval`.
 
-Whether answered pings count as requests isn't clear from Cloudflare's documentation. If they do, 10 phones for 3 hours are about 180 requests. To be measured in step 2.
+Whether answered pings count as requests isn't clear from Cloudflare's documentation. If they do, 10 phones for 3 hours are about 180 requests. To be measured in step 4: it can't be seen on our own computer.
 Their `look` messages are 90 at most. They wake the object, but it only counts as running while it answers.
 
 **The worst case is a flood of requests, or drafts that use up the rows.** Refused requests count towards the 100,000 too, and no code of ours can change that. Then:
@@ -464,7 +475,10 @@ A folder `service/` beside `static/`, so nothing in it is published with the app
 | `service/draft.js` | The Durable Object for one draft: connections, storage, alarm |
 | `service/gate.js` | The Durable Object that counts new drafts |
 | `service/worker.js` | Addresses, allowed origins, size limits |
-| `service/wrangler.jsonc` | The setup for Cloudflare, including the limits |
+| `service/wrangler.jsonc` | The setup for Cloudflare, with the limit of requests and the switch for new drafts |
+| `tests/draft/online.js`, `service.js` | Tests of the rules, and of the service with a small stand-in for Cloudflare (`fake-cloudflare.js`) and a clock the test sets |
+| `service/package.json`, `package-lock.json` | Only for `wrangler`, with its exact version |
+| `tests/service/` | A page with two phones side by side for the real service, with checks that run against it, and `crash.mjs`, which kills it during a draft and tries its limits |
 
 **How `rules.js` is used for a draft online:**
 - Only the service calls `createDraft()` and `applyPick()`, because they need all cards. `state` keeps the picks without the cards of the grids, which are in `packs` already.
@@ -487,6 +501,7 @@ older than the service: a change that would break them gets `/v2`.
   and no view ever has another player's cards.
 - **Checks:** a valid request with one thing wrong, for every rule.
 - **Crashes:** stop the local service in the middle of a draft, start it again, and finish the draft.
+- **Sleeping:** a quiet draft leaves memory after about 10 seconds, pings don't wake it, and it goes on with its connections. Checked with `wrangler` on 2026-12-28.
 - **No answer:** the object fails while it handles a pick, but pings are still answered. The phone reconnects and the pick counts once. Look too at what happens to open
   connections over the daily limit, as far as it can be tried.
 - **Late messages:** an old `continue` doesn't end new random picks. Two requests to start the same draft overlap.
