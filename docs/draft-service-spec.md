@@ -1,6 +1,6 @@
 # Spec: Draft online with a small service
 
-Status: design agreed, steps 1 to 5 are built: the service and the app's screens, for both kinds of drafts. It only runs on our own computer so far · 2026-12-28
+Status: design agreed, the service and the app's screens are built, for both kinds of drafts. The service is published, and the app's release comes next · 2026-12-28
 
 ## Goal
 
