@@ -55,9 +55,9 @@ export function cancel() {
 
 /**
  * The form. data() gives { cards, facts, unknown, copies } as they are now, see view.js. newer: a record from a newer version of the app is
- * stored. onMade(record): a draft set was made. changed(): draw the changes. -> { node, update }
+ * stored. canJoin: online drafts are offered. savedLink(): the link to the saved drafts, as HTML. onMade(record): a draft set was made. changed(): draw the changes. -> { node, update }
  */
-export function formScreen(ctx, data, { newer, onMade, changed }) {
+export function formScreen(ctx, data, { newer, canJoin, savedLink = () => '', onMade, changed }) {
   form ||= { ...remembered(ctx), stored: '', seed: '', open: false };
   const f = form, { esc } = ctx;
   const storedNow = () => JSON.stringify(remembered(ctx));
@@ -73,12 +73,14 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   const node = build(`<form class="dr-setup">
     <h1>Draft</h1>
     <p class="muted">Make packs from your collection and draft with them. Cards you don't have can be printed.</p>
+    ${canJoin ? '<p>Do you have a draft code? <a href="#draft/join">Join an online draft</a></p>' : ''}
+    <div data-part="saved"></div>
     ${newer ? '<p class="error">A draft set made by a newer version of the app is saved here. This version can\'t open it. Making a new draft set replaces it.</p>' : ''}
     <fieldset>
       <h2>Draft type</h2>
       <div class="dr-kinds">
-        ${type('grid', 'Grid draft', 'For 2 players, on this device or in person. Take turns picking a row or column of 9 cards.')}
-        ${type('normal', 'Normal packs', `For ${MIN} to ${MAX} players, in person. Open packs of 15 cards and pass them around.`)}
+        ${type('grid', 'Grid draft', `For 2 players, on this device${canJoin ? ', online' : ''} or in person. Take turns picking a row or column of 9 cards.`)}
+        ${type('normal', 'Normal packs', `For ${MIN} to ${MAX} players, ${canJoin ? 'online or ' : ''}in person. Open packs of 15 cards and pass them around.`)}
       </div>
       <div class="dr-count" data-part="players"><span>Players</span><span class="stepper"><button type="button" data-do="fewer" aria-label="Fewer players">−</button>
         <span class="n" role="status"></span><button type="button" data-do="more" aria-label="More players">+</button></span></div>
@@ -196,6 +198,7 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
     setHtml(part('config'), problems.length ? `<p class="banner print">Some of your draft settings can't be used: ${esc(problems.join('; '))}.</p>` : '');
     part('slots-text').textContent = config.changed_slots.length ? `You changed the ${config.changed_slots.map(s => s === 'corp' ? 'Corp' : 'Runner').join(' and ')} slots.` : '';
     editor.update();
+    setHtml(part('saved'), savedLink());
     part('empty').hidden = !ctx.isEmpty();
     const left = data().unknown.length;
     setHtml(part('unknown'), left ? `<p class="banner">${plural(left)} ${left === 1 ? 'is' : 'are'} left out of the packs, because the card data on this device doesn't have ${left === 1 ? 'it' : 'them'} yet.

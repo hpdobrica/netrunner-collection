@@ -230,9 +230,12 @@ function migrate(s) {
   if (['all', 'nsg', 'ffg'].includes(s.publisher)) out.publisher = s.publisher;
   // The changed draft settings. Kept as they are, whatever is in them, so that a newer version's settings survive. The Draft page
   // checks them when it uses them (configFrom() in draft/config.js).
-  if (isObj(s.draftConfig) && JSON.stringify(s.draftConfig).length <= 100000) out.draftConfig = s.draftConfig;
+  if (isObj(s.draftConfig) && isShallow(s.draftConfig, 12) && JSON.stringify(s.draftConfig).length <= 100000) out.draftConfig = s.draftConfig;
   // The choices on the Draft page's form. That page checks them too (remembered() in draft/choices.js).
-  if (isObj(s.draftChoices) && JSON.stringify(s.draftChoices).length <= 1000) out.draftChoices = s.draftChoices;
+  if (isObj(s.draftChoices) && isShallow(s.draftChoices, 12) && JSON.stringify(s.draftChoices).length <= 1000) out.draftChoices = s.draftChoices;
+  // Finished drafts the user saved. That page checks these too, field by field (readSaved() in draft/saved.js). Only what's far too
+  // large or deep for one is dropped here. An empty list is kept, see reloadState().
+  if (Array.isArray(s.savedDrafts)) out.savedDrafts = s.savedDrafts.filter(d => isObj(d) && isShallow(d, 8) && JSON.stringify(d).length <= 50000).slice(0, 100);
   const m = isObj(s.meta) ? s.meta : {};
   for (const k of ['updated', 'changed', 'lastBackup', 'firstUnbackedChange']) if (isoDate(m[k])) out.meta[k] = m[k];
   if (count(m.changesSinceBackup)) out.meta.changesSinceBackup = count(m.changesSinceBackup);
@@ -245,6 +248,8 @@ const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const ownEntries = o => isObj(o) ? Object.entries(o).filter(([k]) => k !== '__proto__') : [];
 // A count: a whole number from 0 up to 99 999 (numbers written as text are read too), else 0.
 const count = v => { const x = typeof v === 'string' ? Number(v) : v; return typeof x === 'number' && x >= 1 ? Math.min(99999, Math.floor(x)) : 0; };
+// No deeper than this many levels, so it can be stored.
+const isShallow = (v, levels) => v === null || typeof v !== 'object' || (levels > 0 && Object.values(v).every(x => isShallow(x, levels - 1)));
 const str = v => typeof v === 'string' ? v : '';
 const isoDate = v => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v));
 
@@ -299,8 +304,11 @@ async function writeState() {
 async function reloadState() {
   clearTimeout(saveTimer);
   dirty = counted = false;
+  const { savedDrafts } = S;
   S = migrate(await idb.get('state', 'collection'));
   base = S.meta.updated ?? null;
+  // A tab with a version of the app from before saved drafts leaves them out when it saves. This version never does.
+  if (savedDrafts?.length && !S.savedDrafts) { S.savedDrafts = savedDrafts; save(false); }
   route();
 }
 
@@ -647,15 +655,18 @@ function copiesOf(codes) {
 // collection and its backups.
 async function viewDraft(app) {
   // Already open when the app redraws because its data changed: openDraft then decides what needs redrawing.
-  if (!$('#draft')) app.innerHTML = '<div id="draft"><p class="loading">Loading…</p></div>';
-  const el = $('#draft');
+  // Its id can't be "draft": the browser would scroll to it for links to #draft, with its title under the top bar.
+  if (!$('#draft-page')) app.innerHTML = '<div id="draft-page"><p class="loading">Loading…</p></div>';
+  const el = $('#draft-page');
   try {
     const { openDraft } = await import('./draft/view.js');
     if (!el.isConnected) return;
     await openDraft(el, { esc, imgUrl, imgLarge, bySet, copiesOf, toast, showText, store, printTools: draftPrintTools,
       printings: () => [...DB.byCode.values()].filter(p => p.pack.publisher === 'nsg'), refreshCards, isEmpty: () => !Object.keys(S.owned).length,
       page: UI.arg, factionName: fname, factionColor: fcolor, searchKey: loose, draftConfig: () => S.draftConfig, saveDraftConfig: v => { if (v) S.draftConfig = v; else delete S.draftConfig; save(); },
-      draftChoices: () => S.draftChoices, saveDraftChoices: v => { S.draftChoices = v; save(false); }, load: k => idb.get('settings', k),
+      draftChoices: () => S.draftChoices, saveDraftChoices: v => { S.draftChoices = v; save(false); },
+      savedDrafts: () => S.savedDrafts || [], saveSavedDrafts: v => { S.savedDrafts = v; save(); flush(); },
+      isCollectionStored: () => !dirty && (S.meta.updated ?? null) === base, load: k => idb.get('settings', k),
       swap: (k, ok, v) => idb.swap('settings', k, ok, v), saveStatus: (...a) => saveStatus('draft', ...a) });
   } catch (e) {
     el.innerHTML = `<p class="error">Could not open the draft: ${esc(e.message)}</p><p><button class="primary" data-act="retry">Try again</button></p>`;
@@ -2692,13 +2703,17 @@ async function restoreFile(file) {
     // From here on only the checked copy is used.
     const c = migrate(raw);
     const changed = S.meta.changed;
+    // Only the saved drafts that this version can show are counted, as in the list. If that code can't be loaded, all of them.
+    const { readSaved } = await import('./draft/saved.js').catch(() => ({ readSaved: list => list || [] }));
+    const here = readSaved(S.savedDrafts).length, there = readSaved(c.savedDrafts).length;
     // Compared as times, not text: a file from the earlier version may give its date with a UTC offset.
     const newer = changed && date && Date.parse(changed) > Date.parse(date);
     const msg = [`Restore ${file.name}?`,
-      `Backup from ${date ? niceDate(date) : 'an unknown date'}: ${plural(cardCount(c), 'card')}, ${plural(c.decks.length, 'deck')}.`];
+      `Backup from ${date ? niceDate(date) : 'an unknown date'}: ${plural(cardCount(c), 'card')}, ${plural(c.decks.length, 'deck')}${there ? `, ${plural(there, 'saved draft')}` : ''}.`];
     if (newer) msg.push(`This backup is from ${niceDate(date)}. This device has newer changes (last one ${niceDate(changed)}` +
       `${S.meta.changesSinceBackup ? `, ${plural(S.meta.changesSinceBackup, 'change')} since your last backup` : ''}). Replace them anyway?`);
-    const hasData = Object.keys(S.owned).length || S.decks.length;
+    if (here) msg.push(`Your ${plural(here, 'saved draft')} on this device will be ${there ? 'replaced' : `deleted, because this backup has none${Array.isArray(raw.savedDrafts) && raw.savedDrafts.length ? ' that this version of the app can read' : ''}`}.`);
+    const hasData = Object.keys(S.owned).length || S.decks.length || S.savedDrafts?.length;
     if (hasData) msg.push('Your current collection is downloaded first as a safety copy.');
     if (!confirm(msg.join('\n\n'))) return;
     await flush();
@@ -2706,6 +2721,7 @@ async function restoreFile(file) {
     const now = new Date().toISOString();
     if (hasData) downloadBackup(backupName(now, '-before-restore'), now);
     S = c;
+    S.savedDrafts ||= []; // so that other tabs don't put theirs back
     // The device now matches the backup, so nothing is waiting to be backed up.
     Object.assign(S.meta, { changesSinceBackup: 0, firstUnbackedChange: null, lastBackup: date || now, changed: S.meta.changed || date || now });
     save(false);
@@ -2926,6 +2942,14 @@ document.addEventListener('keydown', e => {
 document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.classList.add('broken'); }, true);
 
 window.addEventListener('hashchange', () => { UI.modal = null; route(); });
+
+// The tab of the page you're on goes to its top.
+$('.tabs').addEventListener('click', e => {
+  const a = e.target.closest('a');
+  if (!a || a.hash !== location.hash || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  window.scrollTo(0, 0);
+});
 
 /* ---------- offline, installing and updates ---------- */
 

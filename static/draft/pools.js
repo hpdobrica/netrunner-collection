@@ -36,6 +36,12 @@ export function cardInfo(file, facts) {
   }));
 }
 
+const SOME_TYPE = { corp: 'operation', agenda: 'agenda', runner: 'event' };
+/** Adds a card that isn't in the card file to cardInfo(): from a draft set older than the file, or an online draft by a newer app. kind: of its pack. */
+export function addUnknown(cards, code, kind) {
+  cards[code] ||= { title: `Unknown card ${code}`, side: kind === 'runner' ? 'runner' : 'corp', type: SOME_TYPE[kind], roles: [], points: 0, printing: code };
+}
+
 /** A grid draft set's packs as the stages for createDraft: Corp grids, the agenda packs to pass, Runner grids. */
 export function stagesOf(packs) {
   const grids = kind => packs.filter(p => p.kind === kind).map(p => ({ kind, type: 'grid', cards: p.cards }));

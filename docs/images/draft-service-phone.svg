@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="556" viewBox="0 0 680 556" role="img"><title>The states of a phone during the draft</title><desc>Connected, the phone moves between choosing, sending the pick and waiting. If the line is lost, it reconnects, checks in with its device ID and goes where the draft is now. It stops if the draft was ended or opened in another tab, and finishes when the draft is over.</desc><style>text{font-family:"Segoe UI",Arial,sans-serif}
+.th{font-size:14px;font-weight:600;fill:#222}.ts{font-size:12px;fill:#444}.arr{stroke:#666;stroke-width:1.5;fill:none}
+.c-teal rect{fill:#E1F5EE;stroke:#0F6E56}.c-teal text{fill:#085041}.c-purple rect{fill:#EEEDFE;stroke:#534AB7}.c-purple text{fill:#3C3489}
+.c-amber rect{fill:#FAEEDA;stroke:#854F0B}.c-amber text{fill:#633806}.c-gray rect{fill:#EFEFEF;stroke:#5E5E5E}.c-gray text{fill:#333}</style><defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#666" stroke-width="1.5"/></marker></defs><rect width="680" height="556" fill="#fff"/>
+<text class="ts" x="100" y="30">Host starts the draft</text>
+<line x1="90" y1="24" x2="90" y2="128" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="340" y="536" text-anchor="middle">With random picks, the player watches until they tap Continue picking.</text><rect x="40" y="50" width="600" height="190" rx="12" fill="none" stroke="#777" stroke-width="0.5" stroke-dasharray="5 4"/>
+<text class="ts" x="624" y="72" text-anchor="end">Connected</text>
+<path d="M550 130 L550 96 L135 96 L135 128" fill="none" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="342" y="88" text-anchor="middle">Next pack or turn</text>
+<g class="node c-teal"><rect x="60" y="130" width="150" height="56" rx="8" stroke-width="0.5"/><text class="th" x="135" y="148" text-anchor="middle" dominant-baseline="central">Choosing</text><text class="ts" x="135" y="168" text-anchor="middle" dominant-baseline="central">Pack or grid on screen</text></g>
+<text class="ts" x="239" y="140" text-anchor="middle">Tap</text>
+<line x1="210" y1="148" x2="268" y2="148" class="arr" marker-end="url(#arrow)"/>
+<line x1="270" y1="170" x2="212" y2="170" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="240" y="206" text-anchor="middle">Saved, next pack ready</text>
+<g class="node c-teal"><rect x="270" y="130" width="150" height="56" rx="8" stroke-width="0.5"/><text class="th" x="345" y="148" text-anchor="middle" dominant-baseline="central">Sending the pick</text><text class="ts" x="345" y="168" text-anchor="middle" dominant-baseline="central">Not confirmed yet</text></g>
+<text class="ts" x="449" y="150" text-anchor="middle">Saved</text>
+<line x1="420" y1="158" x2="478" y2="158" class="arr" marker-end="url(#arrow)"/>
+<g class="node c-teal"><rect x="480" y="130" width="140" height="56" rx="8" stroke-width="0.5"/><text class="th" x="550" y="148" text-anchor="middle" dominant-baseline="central">Waiting</text><text class="ts" x="550" y="168" text-anchor="middle" dominant-baseline="central">For a pack or their turn</text></g>
+<line x1="180" y1="240" x2="180" y2="318" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="190" y="284">Line lost or no answer</text>
+<line x1="510" y1="320" x2="510" y2="242" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="500" y="284" text-anchor="end">Goes where the draft is now</text>
+<g class="node c-amber"><rect x="60" y="320" width="240" height="56" rx="8" stroke-width="0.5"/><text class="th" x="180" y="338" text-anchor="middle" dominant-baseline="central">Reconnecting</text><text class="ts" x="180" y="358" text-anchor="middle" dominant-baseline="central">Pack visible, picking paused</text></g>
+<text class="ts" x="339" y="332" text-anchor="middle">Line open</text>
+<line x1="300" y1="340" x2="378" y2="340" class="arr" marker-end="url(#arrow)"/>
+<line x1="380" y1="362" x2="302" y2="362" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="339" y="380" text-anchor="middle">Lost again</text>
+<g class="node c-amber"><rect x="380" y="320" width="260" height="56" rx="8" stroke-width="0.5"/><text class="th" x="510" y="338" text-anchor="middle" dominant-baseline="central">Checking in</text><text class="ts" x="510" y="358" text-anchor="middle" dominant-baseline="central">Sends the device ID</text></g>
+<path d="M410 376 L410 416 L180 416 L180 448" fill="none" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="295" y="408" text-anchor="middle">Refused</text>
+<line x1="510" y1="376" x2="510" y2="448" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="520" y="416">Draft is over</text>
+<path d="M40 210 L20 210 L20 478 L58 478" fill="none" class="arr" marker-end="url(#arrow)"/>
+<path d="M640 210 L660 210 L660 478 L642 478" fill="none" class="arr" marker-end="url(#arrow)"/>
+<g class="node c-gray"><rect x="60" y="450" width="240" height="56" rx="8" stroke-width="0.5"/><text class="th" x="180" y="468" text-anchor="middle" dominant-baseline="central">Stopped</text><text class="ts" x="180" y="488" text-anchor="middle" dominant-baseline="central">Draft ended or other tab</text></g>
+<g class="node c-gray"><rect x="380" y="450" width="260" height="56" rx="8" stroke-width="0.5"/><text class="th" x="510" y="468" text-anchor="middle" dominant-baseline="central">Finished</text><text class="ts" x="510" y="488" text-anchor="middle" dominant-baseline="central">Saves the pool, confirms</text></g>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="606" viewBox="0 0 680 606" role="img"><title>The states of a draft</title><desc>Before the start a draft is open or closed to new players. The host starts it when every seat is taken. After the last pick it waits until all pools are saved, then it is deleted. It is deleted from any state if the host ends it or it expires.</desc><style>text{font-family:"Segoe UI",Arial,sans-serif}
+.th{font-size:14px;font-weight:600;fill:#222}.ts{font-size:12px;fill:#444}.arr{stroke:#666;stroke-width:1.5;fill:none}
+.c-teal rect{fill:#E1F5EE;stroke:#0F6E56}.c-teal text{fill:#085041}.c-purple rect{fill:#EEEDFE;stroke:#534AB7}.c-purple text{fill:#3C3489}
+.c-amber rect{fill:#FAEEDA;stroke:#854F0B}.c-amber text{fill:#633806}.c-gray rect{fill:#EFEFEF;stroke:#5E5E5E}.c-gray text{fill:#333}</style><defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#666" stroke-width="1.5"/></marker></defs><rect width="680" height="606" fill="#fff"/>
+<text class="ts" x="165" y="22" text-anchor="middle">Host sends packs or grids</text>
+<line x1="165" y1="30" x2="165" y2="88" class="arr" marker-end="url(#arrow)"/>
+<rect x="40" y="50" width="600" height="370" rx="12" fill="none" stroke="#777" stroke-width="0.5" stroke-dasharray="5 4"/>
+<text class="ts" x="624" y="72" text-anchor="end">Saved on disk</text>
+<g class="node c-purple"><rect x="60" y="90" width="210" height="56" rx="8" stroke-width="0.5"/><text class="th" x="165" y="108" text-anchor="middle" dominant-baseline="central">Open to new players</text><text class="ts" x="165" y="128" text-anchor="middle" dominant-baseline="central">New players can join</text></g>
+<g class="node c-purple"><rect x="400" y="90" width="220" height="56" rx="8" stroke-width="0.5"/><text class="th" x="510" y="108" text-anchor="middle" dominant-baseline="central">Closed to new players</text><text class="ts" x="510" y="128" text-anchor="middle" dominant-baseline="central">Only known players return</text></g>
+<text class="ts" x="335" y="84" text-anchor="middle">Close, or</text><text class="ts" x="335" y="99" text-anchor="middle">remove player</text>
+<line x1="270" y1="108" x2="398" y2="108" class="arr" marker-end="url(#arrow)"/>
+<line x1="400" y1="130" x2="272" y2="130" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="335" y="146" text-anchor="middle">Open</text>
+<path d="M165 146 L165 184 L300 184 L300 218" fill="none" class="arr" marker-end="url(#arrow)"/>
+<path d="M510 146 L510 184 L380 184 L380 218" fill="none" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="340" y="172" text-anchor="middle">Host starts, every seat taken</text>
+<g class="node c-teal"><rect x="190" y="220" width="300" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="238" text-anchor="middle" dominant-baseline="central">Drafting</text><text class="ts" x="340" y="258" text-anchor="middle" dominant-baseline="central">The players are fixed</text></g>
+<path d="M490 236 L540 236 L540 260 L492 260" fill="none" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="550" y="252">Each pick</text>
+<line x1="340" y1="276" x2="340" y2="338" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="350" y="311">Last pick</text>
+<g class="node c-teal"><rect x="190" y="340" width="300" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="358" text-anchor="middle" dominant-baseline="central">Finished</text><text class="ts" x="340" y="378" text-anchor="middle" dominant-baseline="central">Waits for pools to be saved</text></g>
+<text class="ts" x="122" y="456">From any state: host ends it,</text><text class="ts" x="122" y="473">or it expires</text>
+<path d="M110 420 L110 528 L188 528" fill="none" class="arr" marker-end="url(#arrow)"/>
+<line x1="340" y1="396" x2="340" y2="498" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="350" y="456">All pools saved</text>
+<g class="node c-gray"><rect x="190" y="500" width="300" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="518" text-anchor="middle" dominant-baseline="central">Deleted</text><text class="ts" x="340" y="538" text-anchor="middle" dominant-baseline="central">The code stops working</text></g>
+<text class="ts" x="340" y="586" text-anchor="middle">With normal packs, the host can remove empty seats before the start.</text></svg>

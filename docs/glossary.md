@@ -48,6 +48,22 @@ pack.
 | **Grid** | 9 cards laid out 3×3, to pick rows and columns from | |
 | **Normal packs**, **grid draft** | The two draft types | |
 | **Round**, **seat** | Which pack a player opens, and which player opens it | |
+| **Online draft** | A draft where each player picks on their own device. See `draft-service-spec.md` | remote draft |
+| **Table** | The players of an online draft with normal packs, in the order of their seats. The pick screen lists who has packs waiting | |
+| **Draft service** | The small server that holds the packs or grids of an online draft and passes on the picks | backend |
+| **Draft code** | The 8 letters and digits that let players join an online draft. Not the seed | room, game ID |
+| **Draft link** | The app's address with a draft code in it, which opens *Join an online draft* | invite |
+| **Leave draft** | Forget an online draft on this device. It goes on for the others, and the code leads back to it. Not *End draft*, with which the host deletes it for everyone, or *Close draft*, which removes a finished one from this device | |
+| **Saved draft** | The result of a finished draft, kept with the collection until you delete it, see `saved-drafts-spec.md` | history, past draft |
+| **Host** | The player who started an online draft, or the one who took over from them | owner |
+| **Host panel** | The host's controls in an online draft: start, close or open it to new players, remove a player or an empty seat, random picks, end | host settings |
+| **Closed to new players** | An online draft that nobody new can join, even with its code. Players with a seat can come back | locked |
+| **Away** | A player in an online draft who has been disconnected for 5 minutes, or has let a pack or their turn wait that long | offline, inactive |
+| **Random picks** | The service picks for a player who was away. The host turns them on | bot, autopick |
+| **Continue picking** | The button that ends random picks for the player who taps it | resume, take over |
+| **Device ID** | Random text by which the draft service knows a device again. Secret, one per device, not in backups | seat key, collection ID, password |
+| **Draft key** | Random text the app makes for each online draft, which its draft code is made from. Never shown | host key |
+| **Gate** | The part of the draft service that counts new drafts and refuses too many | |
 | **Pool** | The cards one player has: their starter pack and what they picked | |
 | **Print list** | The cards of a draft set to print, with checkboxes for what to include. Not the print queue, which holds cards already in a PDF | |
 | **Planned print list** | The cards that make packs possible when a collection falls short, worked out before the packs are made. The print list comes from the packs themselves | |

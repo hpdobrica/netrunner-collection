@@ -103,6 +103,11 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 
 The Draft page's rules, lists and saving have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
 serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
+`online.js`, `normal.js`, `service.js` and `connection.js` there test online drafts, see `docs/draft-service-spec.md`.
+To try the service itself, install Node.js, run `npm install` and `npx wrangler dev` in `service/`, and open http://localhost:8766/tests/service/. It has two phones side by
+side and checks to run. `node crash.mjs` in `tests/service/` kills the service during a draft and tries its limits.
+To try online drafts in the app, run the service, and then `go run . -dev -port 8768 -draft-service http://127.0.0.1:8787`. The app has separate storage at http://localhost:8768 and
+http://127.0.0.1:8768, so with both open you have two players. Without `-draft-service` the app uses the published service.
 The tests of the draft set generator are there too: the random numbers, the card file, and a separate checker of all pack rules.
 They get the card data from NetrunnerDB, so they need the internet, and take
 a few minutes. Add `?seeds=10` to the address to check more draft sets, or `?only=copy limits` to run the tests with that in their name. `speed.html` measures how long making a draft set takes.
@@ -203,12 +208,14 @@ They only use sample collections: this repository is public, so never put a real
   - At the end of a grid draft, each player's cards are listed by set and card number, and can be copied. Its *Pull list*
     view has both players' cards in one list, with whose Corp or Runner pile each copy goes to. You can print only the drafted
     cards, or the whole draft set. *Draft again* plays the same grids once more.
+  - *Save draft* keeps the cards of a finished draft with the collection and in backups, up to 100 drafts. They're listed under *Saved drafts*, see the
+    [spec](docs/saved-drafts-spec.md).
   - There's one draft set at a time. It's saved in this browser with every pick, apart from the collection and its backups, until
     you choose *Abandon draft*, or *New draft set* when it's finished. If saving fails you can keep drafting: the next save that works includes every pick.
 
   The code is in `static/draft/`: `view.js` (the four screens), `form.js` (the form, and making a draft set), `starter.js` (the starter pack editor), `limits.js` (the *Curated cards* page), `slots.js` (the slot settings), `choices.js` (the choices remembered on the device), `pick.js` (picking),
   `print.js` (the print list, pull list and pack contents), `save.js` (the saving rules), `rules.js` (the rules of a grid draft),
-  `pools.js` (the drafted cards), `lists.js` (what the print list and pull list hold), `page.js` (helpers), `generate.js` (the
+  `pools.js` (the drafted cards), `lists.js` (what the print list and pull list hold), `saved.js` (saved drafts), `page.js` (helpers), `generate.js` (the
   generator, run by `worker.js`), `random.js`, `count.js` (what a draft set would be short of), `config.js` (the default settings), `settings.js` (your changes to them) and `cards.json` (the card file). See the
   [plan](docs/draft-generator-spec.md).
 - **Several tabs**: a change in one tab shows up in the others. A tab that somehow missed it reloads instead
