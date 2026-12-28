@@ -4,7 +4,7 @@
 .dr-set { max-width: 820px; }
 .dr-setup h2 { margin-top: 24px; }
 :is(.dr-setup, .dr-set) [type="text"] { min-height: var(--tap); padding: 0 10px; width: 100%; }
-#draft [hidden] { display: none; }
+#draft-page [hidden] { display: none; }
 .dr-setup fieldset { margin: 0; padding: 0; border: none; min-width: 0; }
 .dr-setup fieldset:disabled { opacity: .6; }
 .dr-setup progress { width: 100%; accent-color: var(--accent); }

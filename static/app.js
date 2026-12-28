@@ -647,8 +647,9 @@ function copiesOf(codes) {
 // collection and its backups.
 async function viewDraft(app) {
   // Already open when the app redraws because its data changed: openDraft then decides what needs redrawing.
-  if (!$('#draft')) app.innerHTML = '<div id="draft"><p class="loading">Loading…</p></div>';
-  const el = $('#draft');
+  // Its id can't be "draft": the browser would scroll to it for links to #draft, with its title under the top bar.
+  if (!$('#draft-page')) app.innerHTML = '<div id="draft-page"><p class="loading">Loading…</p></div>';
+  const el = $('#draft-page');
   try {
     const { openDraft } = await import('./draft/view.js');
     if (!el.isConnected) return;
@@ -2926,6 +2927,14 @@ document.addEventListener('keydown', e => {
 document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.classList.add('broken'); }, true);
 
 window.addEventListener('hashchange', () => { UI.modal = null; route(); });
+
+// The tab of the page you're on goes to its top.
+$('.tabs').addEventListener('click', e => {
+  const a = e.target.closest('a');
+  if (!a || a.hash !== location.hash || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  window.scrollTo(0, 0);
+});
 
 /* ---------- offline, installing and updates ---------- */
 

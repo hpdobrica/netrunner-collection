@@ -1,6 +1,14 @@
 {
-  "checked": "2026-12-27.12",
+  "checked": "2026-12-28.1",
   "entries": [
+    {
+      "date": "2026-12-28",
+      "new": [],
+      "improved": [],
+      "fixed": [
+        { "v": "2026-12-28.1", "text": "Tapping the tab you're already on now goes to the top of the page." }
+      ]
+    },
     {
       "date": "2026-12-27",
       "new": [
