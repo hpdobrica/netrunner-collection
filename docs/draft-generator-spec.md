@@ -809,7 +809,7 @@ entry, including that the Collection tab is now called Cards and that the tabs a
 - **Sharing draft settings.** People will make their own setup and want to give it to others. A backup has it, but restoring one also replaces the
   collection. Ideas: a backup of only the collection or only the draft settings, and restoring only one part of a full backup. `draftConfig` is
   already a separate field with only the changes, so it's small enough for a text or link to paste. Noted on 2026-12-27.
-- **Saved drafts**, to look up what everyone drafted. Planned for after online drafts, see [its spec](saved-drafts-spec.md).
+- **Saved drafts**, to look up what was drafted. Built, see [its spec](saved-drafts-spec.md).
 - **Saving several draft sets**, to run them again. It needs a list where you can open and delete them. Their cards have to be saved,
   not only the seed, because the seed gives other packs once the collection changes.
 - **Optional print suggestions.** When the collection is big enough, Python also suggests up to 10 cards to print: more copies of

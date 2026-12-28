@@ -1,5 +1,5 @@
 // Tests for static/draft/. The ones for rules.js, pools.js and save.js are here, those for making draft sets in generator.js, for the settings in settings.js,
-// those for the print list and pull list in lists.js, and those for online drafts in online.js (the rules), service.js (the service) and connection.js (the app's side). They run in a browser, so no Node is needed: see README, "Tests".
+// those for the print list and pull list in lists.js, those for saved drafts in saved.js, and those for online drafts in online.js (the rules), service.js (the service) and connection.js (the app's side). They run in a browser, so no Node is needed: see README, "Tests".
 import { createDraft, applyPick, currentTurn, isDone, firstOf, poolOf, lineSlots, packSlots, LINES } from '../../static/draft/rules.js';
 import { statsFor, cardInfo, cardList, byType, stagesOf } from '../../static/draft/pools.js';
 import { createSaver, newRecord, readable, VERSION } from '../../static/draft/save.js';
@@ -9,6 +9,7 @@ import listTests from './lists.js';
 import onlineTests from './online.js';
 import normalTests from './normal.js';
 import connectionTests from './connection.js';
+import savedTests from './saved.js';
 import serviceTests from './service.js';
 import settingsTests from './settings.js';
 
@@ -317,6 +318,7 @@ onlineTests(test, eq);
 normalTests(test, eq);
 serviceTests(test, eq);
 connectionTests(test, eq);
+savedTests(test, eq);
 
 // All at once: they share the workers in data.js, so the computer isn't busier, and the slow ones don't wait for each other.
 // The list keeps the order of the files.

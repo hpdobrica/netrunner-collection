@@ -163,7 +163,7 @@ export function joinScreen(ctx, text) {
     if (problem) return update();
     // Joining a finished draft again would delete its cards here, and the service has deleted them too.
     if (r?.code === wanted && online.isHere(r)) { location.hash = '#draft'; return; }
-    if (r?.code && r.code !== wanted && !confirm(r.over || r.view?.phase === 'finished' ? 'Join this draft? The cards of your last online draft are then deleted from this device, so copy the lists first.'
+    if (r?.code && r.code !== wanted && !confirm(r.over || r.view?.phase === 'finished' ? 'Join this draft? Your last online draft is then closed. If you didn\'t save it, its cards are deleted from this device.'
       : `You're still in the draft ${codeText(r.code)}. Leave it and join this one?`)) return;
     keepName(ctx, you);
     try { await online.joinDraft(wanted, you); } catch (err) { problem = `The draft could not be saved on this device, so you didn't join: ${err.message}`; update(); }

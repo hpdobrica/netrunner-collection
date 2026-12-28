@@ -3,14 +3,15 @@ import { GROUPS, labelKey, labelled, packName, packsText, pileText, printRows, p
 import { build, copy, modalOf, plural, setHtml } from './page.js';
 import { zoom } from './pick.js';
 
-const jobTitle = r => `${r.type === 'grid' ? 'Grid draft' : 'Normal packs'} ${r.seed}`;
+// It ends up in the print queue, and so in backups.
+const jobTitle = r => r.title || `${r.type === 'grid' ? 'Grid draft' : 'Normal packs'} ${r.seed}`;
 const LABELS = { missing: 'Not owned', decks: 'In built decks', free: 'Free cards too, to print everything', queued: 'Already in the print queue' };
 
 // The ticked checkboxes and the other choices made here, for the draft set they belong to.
-let choices = { id: '' };
+const choices = new Map();
 function choicesFor(r) {
-  if (choices.id !== r.id) choices = { id: r.id, ticked: new Set(r.useDecks ? ['missing'] : ['missing', 'decks']), whole: false, side: '', view: 'players' };
-  return choices;
+  if (!choices.has(r.id)) choices.set(r.id, { ticked: new Set(r.useDecks ? ['missing'] : ['missing', 'decks']), whole: false, side: '', view: 'players' });
+  return choices.get(r.id);
 }
 
 const seg = (what, label, values) => `<div class="seg" role="group" aria-label="${label}">${values.map(([v, l]) =>

@@ -549,7 +549,7 @@ older than the service: a change that would break them gets `/v2`.
 6. **Publish the service** in the existing Cloudflare account, and try both kinds with real phones.
 7. **Release both in the app,** with a changelog line, after a real draft with several players.
 
-After that come [saved drafts](saved-drafts-spec.md).
+[Saved drafts](saved-drafts-spec.md) are built too, before publishing.
 
 Until step 6 nothing is public, and it can be dropped without a trace.
 

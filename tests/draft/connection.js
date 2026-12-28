@@ -1,4 +1,5 @@
 // Tests of the app's side of an online draft: static/draft/connection.js and names.js, with a pretended network and clock.
+import { alone } from './data.js';
 import { Connection } from '../../static/draft/connection.js';
 import { neighbours, roundName, showPack } from '../../static/draft/pack.js';
 import { codeFrom, codeText, isName, nameFrom } from '../../static/draft/names.js';
@@ -75,7 +76,7 @@ export default function connectionTests(test, eq) {
     eq([true, false].map(left => neighbours({ left, waiting: [0, 0, 0] }, 0)), [{ from: 2, to: 1 }, { from: 1, to: 2 }]);
   });
   // These share the one online draft of this device, so they're one test.
-  connection('this device\'s draft: joining, the end, and joining again never lose its cards', async () => {
+  connection('this device\'s draft: joining, the end, and joining again never lose its cards', alone(async () => {
     const stored = {}, sockets = [], real = globalThis.WebSocket, realConfirm = globalThis.confirm, address = location.href, wait = ms => new Promise(r => setTimeout(r, ms));
     const until = async (done, what) => { for (let i = 0; i < 300; i++) { if (done()) return; await wait(10); } throw new Error(`never: ${what}`); };
     let slow = 0, fail = false, asked = 0, screen = null;
@@ -138,7 +139,7 @@ export default function connectionTests(test, eq) {
       globalThis.confirm = realConfirm;
       history.replaceState(null, '', address);
     }
-  });
+  }));
   connection('it joins, and is open after the first view', () => {
     const p = new Phone();
     eq([p.link.state, p.ws.url], ['connecting', 'ws://service/v1/drafts/k7mf2xqp/live']);

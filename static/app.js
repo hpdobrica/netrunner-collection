@@ -233,6 +233,9 @@ function migrate(s) {
   if (isObj(s.draftConfig) && JSON.stringify(s.draftConfig).length <= 100000) out.draftConfig = s.draftConfig;
   // The choices on the Draft page's form. That page checks them too (remembered() in draft/choices.js).
   if (isObj(s.draftChoices) && JSON.stringify(s.draftChoices).length <= 1000) out.draftChoices = s.draftChoices;
+  // Finished drafts the user saved. That page checks these too, field by field (readSaved() in draft/saved.js). Only what's far too
+  // large or deep for one is dropped here. An empty list is kept, see reloadState().
+  if (Array.isArray(s.savedDrafts)) out.savedDrafts = s.savedDrafts.filter(d => isObj(d) && isShallow(d, 8) && JSON.stringify(d).length <= 50000).slice(0, 100);
   const m = isObj(s.meta) ? s.meta : {};
   for (const k of ['updated', 'changed', 'lastBackup', 'firstUnbackedChange']) if (isoDate(m[k])) out.meta[k] = m[k];
   if (count(m.changesSinceBackup)) out.meta.changesSinceBackup = count(m.changesSinceBackup);
@@ -245,6 +248,8 @@ const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const ownEntries = o => isObj(o) ? Object.entries(o).filter(([k]) => k !== '__proto__') : [];
 // A count: a whole number from 0 up to 99 999 (numbers written as text are read too), else 0.
 const count = v => { const x = typeof v === 'string' ? Number(v) : v; return typeof x === 'number' && x >= 1 ? Math.min(99999, Math.floor(x)) : 0; };
+// No deeper than this many levels, so it can be stored.
+const isShallow = (v, levels) => v === null || typeof v !== 'object' || (levels > 0 && Object.values(v).every(x => isShallow(x, levels - 1)));
 const str = v => typeof v === 'string' ? v : '';
 const isoDate = v => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v));
 
@@ -299,8 +304,11 @@ async function writeState() {
 async function reloadState() {
   clearTimeout(saveTimer);
   dirty = counted = false;
+  const { savedDrafts } = S;
   S = migrate(await idb.get('state', 'collection'));
   base = S.meta.updated ?? null;
+  // A tab with a version of the app from before saved drafts leaves them out when it saves. This version never does.
+  if (savedDrafts?.length && !S.savedDrafts) { S.savedDrafts = savedDrafts; save(false); }
   route();
 }
 
@@ -655,7 +663,9 @@ async function viewDraft(app) {
     await openDraft(el, { esc, imgUrl, imgLarge, bySet, copiesOf, toast, showText, store, printTools: draftPrintTools,
       printings: () => [...DB.byCode.values()].filter(p => p.pack.publisher === 'nsg'), refreshCards, isEmpty: () => !Object.keys(S.owned).length,
       page: UI.arg, factionName: fname, factionColor: fcolor, searchKey: loose, draftConfig: () => S.draftConfig, saveDraftConfig: v => { if (v) S.draftConfig = v; else delete S.draftConfig; save(); },
-      draftChoices: () => S.draftChoices, saveDraftChoices: v => { S.draftChoices = v; save(false); }, load: k => idb.get('settings', k),
+      draftChoices: () => S.draftChoices, saveDraftChoices: v => { S.draftChoices = v; save(false); },
+      savedDrafts: () => S.savedDrafts || [], saveSavedDrafts: v => { S.savedDrafts = v; save(); flush(); },
+      isCollectionStored: () => !dirty && (S.meta.updated ?? null) === base, load: k => idb.get('settings', k),
       swap: (k, ok, v) => idb.swap('settings', k, ok, v), saveStatus: (...a) => saveStatus('draft', ...a) });
   } catch (e) {
     el.innerHTML = `<p class="error">Could not open the draft: ${esc(e.message)}</p><p><button class="primary" data-act="retry">Try again</button></p>`;
@@ -2695,10 +2705,11 @@ async function restoreFile(file) {
     // Compared as times, not text: a file from the earlier version may give its date with a UTC offset.
     const newer = changed && date && Date.parse(changed) > Date.parse(date);
     const msg = [`Restore ${file.name}?`,
-      `Backup from ${date ? niceDate(date) : 'an unknown date'}: ${plural(cardCount(c), 'card')}, ${plural(c.decks.length, 'deck')}.`];
+      `Backup from ${date ? niceDate(date) : 'an unknown date'}: ${plural(cardCount(c), 'card')}, ${plural(c.decks.length, 'deck')}${c.savedDrafts?.length ? `, ${plural(c.savedDrafts.length, 'saved draft')}` : ''}.`];
     if (newer) msg.push(`This backup is from ${niceDate(date)}. This device has newer changes (last one ${niceDate(changed)}` +
       `${S.meta.changesSinceBackup ? `, ${plural(S.meta.changesSinceBackup, 'change')} since your last backup` : ''}). Replace them anyway?`);
-    const hasData = Object.keys(S.owned).length || S.decks.length;
+    if (S.savedDrafts?.length) msg.push(`Your ${plural(S.savedDrafts.length, 'saved draft')} on this device will be ${c.savedDrafts?.length ? 'replaced' : 'deleted, because this backup has none'}.`);
+    const hasData = Object.keys(S.owned).length || S.decks.length || S.savedDrafts?.length;
     if (hasData) msg.push('Your current collection is downloaded first as a safety copy.');
     if (!confirm(msg.join('\n\n'))) return;
     await flush();
@@ -2706,6 +2717,7 @@ async function restoreFile(file) {
     const now = new Date().toISOString();
     if (hasData) downloadBackup(backupName(now, '-before-restore'), now);
     S = c;
+    S.savedDrafts ||= []; // so that other tabs don't put theirs back
     // The device now matches the backup, so nothing is waiting to be backed up.
     Object.assign(S.meta, { changesSinceBackup: 0, firstUnbackedChange: null, lastBackup: date || now, changed: S.meta.changed || date || now });
     save(false);

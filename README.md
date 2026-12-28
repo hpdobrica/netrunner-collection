@@ -208,12 +208,14 @@ They only use sample collections: this repository is public, so never put a real
   - At the end of a grid draft, each player's cards are listed by set and card number, and can be copied. Its *Pull list*
     view has both players' cards in one list, with whose Corp or Runner pile each copy goes to. You can print only the drafted
     cards, or the whole draft set. *Draft again* plays the same grids once more.
+  - *Save draft* keeps the cards of a finished draft with the collection and in backups, up to 100 drafts. They're listed under *Saved drafts*, see the
+    [spec](docs/saved-drafts-spec.md).
   - There's one draft set at a time. It's saved in this browser with every pick, apart from the collection and its backups, until
     you choose *Abandon draft*, or *New draft set* when it's finished. If saving fails you can keep drafting: the next save that works includes every pick.
 
   The code is in `static/draft/`: `view.js` (the four screens), `form.js` (the form, and making a draft set), `starter.js` (the starter pack editor), `limits.js` (the *Curated cards* page), `slots.js` (the slot settings), `choices.js` (the choices remembered on the device), `pick.js` (picking),
   `print.js` (the print list, pull list and pack contents), `save.js` (the saving rules), `rules.js` (the rules of a grid draft),
-  `pools.js` (the drafted cards), `lists.js` (what the print list and pull list hold), `page.js` (helpers), `generate.js` (the
+  `pools.js` (the drafted cards), `lists.js` (what the print list and pull list hold), `saved.js` (saved drafts), `page.js` (helpers), `generate.js` (the
   generator, run by `worker.js`), `random.js`, `count.js` (what a draft set would be short of), `config.js` (the default settings), `settings.js` (your changes to them) and `cards.json` (the card file). See the
   [plan](docs/draft-generator-spec.md).
 - **Several tabs**: a change in one tab shows up in the others. A tab that somehow missed it reloads instead

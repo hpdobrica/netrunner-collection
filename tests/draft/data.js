@@ -29,6 +29,10 @@ export function sample(name) {
   return owned;
 }
 
+let turn = Promise.resolve();
+/** Runs tests that use the page's one online draft, its address or its dialogs one after another. */
+export const alone = fn => () => { const mine = turn.then(fn); turn = mine.catch(() => {}); return mine; };
+
 const byTitle = new Map(cards.map(c => [c.title, c]));
 /** A starter pack as in the config, from title -> copies. withPack: the default settings with it. */
 export const packOf = o => Object.entries(o).map(([title, copies]) => ({ code: byTitle.get(title).code, title, copies }));
