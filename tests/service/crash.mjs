@@ -14,15 +14,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const hex = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`); };
 
+const WINDOWS = process.platform === 'win32';
 let server;
 async function up() {
   server = spawn(process.execPath, [join(service, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', PORT, '--persist-to', store, '--inspector-port', PORT + 1],
-    { cwd: service, env: { ...process.env, CI: '1' }, stdio: 'ignore' });
+    { cwd: service, env: { ...process.env, CI: '1' }, stdio: 'ignore', detached: !WINDOWS });
   for (let i = 0; i < 100; i++) { try { await fetch(BASE); return; } catch { await sleep(200); } }
   throw new Error('the service didn\'t start');
 }
 /** Ends it without any warning, with the processes it started. */
-const kill = () => process.platform === 'win32' ? spawnSync('taskkill', ['/pid', server.pid, '/T', '/F']) : server.kill('SIGKILL');
+function kill() {
+  if (WINDOWS) return spawnSync('taskkill', ['/pid', server.pid, '/T', '/F']);
+  try { process.kill(-server.pid, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') throw e; } // it has ended already
+}
+process.on('SIGINT', () => { kill(); process.exit(1); });
 
 let code = 10000;
 const packs = [...Array(15).fill(['corp', 9]), ...Array(2).fill(['agenda', 15]), ...Array(21).fill(['runner', 9])]
