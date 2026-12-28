@@ -477,6 +477,7 @@ flood but doesn't stop a patient one.
 - New files are added to the list in `static/sw.js`.
 - On an iPhone, the link opens in the browser, which doesn't share its storage with the installed app. So the page also suggests entering the code in the app.
 - The device stores its device ID, the draft's code and key, and the last view, separately from the draft set. Joining a draft must never replace a draft set you made yourself.
+- **Joining another online draft** replaces the one on this device only once the service lets you in. If it refuses, or you cancel, the old one is back.
 - None of it goes into backups, see [The device ID](#the-device-id).
 - The app asks before removing a seat, and says that it can't be undone.
 - Unlike the rest of the app, this doesn't work offline, and it has to say so.

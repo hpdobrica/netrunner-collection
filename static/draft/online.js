@@ -6,6 +6,7 @@
 //   code     the draft code, or null while the service hasn't answered yet
 //   name     your name
 //   joining  you pressed Join, and the service hasn't answered yet
+//   previous while joining: the record of the draft you were in before. It comes back if you don't get in
 //   view     the last view the service sent, and starter: the starter pack. At the end they hold what everyone drafted
 //   over     why it's over: 'finished', 'ended' or 'removed', or null. Then there's nothing to connect to any more
 import { addUnknown } from './pools.js';
@@ -132,7 +133,7 @@ export function addUnknownIn(cards, { view, starter }) {
 }
 
 async function onView({ view, starter }) {
-  const saving = put({ ...record, view, starter: starter ?? record.starter ?? [], joining: false });
+  const saving = put({ ...record, view, starter: starter ?? record.starter ?? [], joining: false, previous: null });
   changed();
   try {
     if (!await saving) return;
@@ -149,6 +150,13 @@ async function onView({ view, starter }) {
 /** Tries again to store what you drafted. */
 export const saveAgain = () => onView({ view: record.view });
 
+/** Joining didn't work or was cancelled: back to the draft from before, if there was one. */
+function goBack() {
+  const stored = put(record.previous ?? null);
+  connect();
+  return stored;
+}
+
 /** Why the last try to join didn't work: { code, why }. */
 let refused = null;
 export const refusal = () => refused;
@@ -158,7 +166,7 @@ function connectionChanged() {
   if (state === 'stopped' && why !== 'elsewhere') {
     connection = null;
     const { view, joining, code } = record;
-    if (joining) { refused = { code, why }; put(null).catch(() => {}); }
+    if (joining) { refused = { code, why }; goBack().catch(() => {}); }
     // Cards that are complete stay here, also if the draft ended before the others were done.
     else if (!isComplete(view) && ending) put(null).catch(() => {});
     else put({ ...record, over: isComplete(view) ? 'finished' : why === 'noDraft' ? 'ended' : 'removed' }).catch(() => {});
@@ -172,9 +180,11 @@ export async function start(r, name) {
   // The same key again if an answer was lost: then the draft may be there already.
   let { key } = record?.set === r.id && !record.code && record.name === name ? record : { key: randomKey() };
   for (let tries = 0; tries < 3; tries++) {
+    const before = record;
     try {
       if (!await put({ key, set: r.id, code: null, name, joining: false, view: null, starter: r.starter || [], over: null })) return null;
     } catch (e) {
+      record = before; // or the next try would look like a change from another tab
       return { problem: 'storage', why: e.message };
     }
     const answer = await startDraft({ key, id, name, r });
@@ -193,13 +203,13 @@ export async function start(r, name) {
 
 /** Joins a draft. How it went shows in current() or refusal(). Throws if it can't be stored. */
 export async function joinDraft(code, name) {
-  const before = record;
+  const before = record, left = before?.joining ? before.previous : before;
   refused = null;
   // First, or a late view of the old draft would end up in the new one's record.
   connection?.end();
   connection = null;
   try {
-    if (await put({ key: null, set: null, code, name, joining: true, view: null, starter: [], over: null })) connect();
+    if (await put({ key: null, set: null, code, name, joining: true, previous: left?.code !== code ? left : null, view: null, starter: [], over: null })) connect();
   } catch (e) {
     record = before;
     connect();
@@ -208,13 +218,13 @@ export async function joinDraft(code, name) {
   changed();
 }
 
-/** Forgets the draft on this device. The service isn't told: to it, the player lost the connection. */
+/** Forgets the draft on this device, or stops joining one. The service isn't told: to it, the player lost the connection. */
 export async function leave() {
   connection?.end();
   connection = null;
   refused = null;
   unsaved = panelOpen = false;
-  await put(null).catch(e => ctx.toast(`The draft could not be deleted here: ${e.message}`));
+  await (record?.joining ? goBack() : put(null)).catch(e => ctx.toast(`The draft could not be deleted here: ${e.message}`));
   changed();
 }
 

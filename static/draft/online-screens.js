@@ -150,7 +150,7 @@ export function joinScreen(ctx, text) {
   function update() {
     const r = online.current(), joining = !!r?.joining, refused = online.refusal();
     // You're in: on to the draft, also when you typed the code. If you're on another tab of the app by now, it waits until you're back.
-    if (waiting && !joining && r?.view) { if (node.isConnected) location.replace('#draft'); return; }
+    if (waiting && !joining && !refused && r?.view) { if (node.isConnected) location.replace('#draft'); return; }
     waiting = joining;
     for (const el of [code, name, button]) el.disabled = joining;
     button.textContent = joining ? 'Joining…' : 'Join';

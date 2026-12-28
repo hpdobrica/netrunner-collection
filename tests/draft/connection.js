@@ -3,7 +3,7 @@ import { alone } from './data.js';
 import { checkService, Connection } from '../../static/draft/connection.js';
 import { neighbours, roundName, showPack } from '../../static/draft/pack.js';
 import { codeFrom, codeText, isName, nameFrom } from '../../static/draft/names.js';
-import { current, joinDraft, leave, openOnline, poolsIn } from '../../static/draft/online.js';
+import { current, joinDraft, leave, openOnline, poolsIn, refusal, start } from '../../static/draft/online.js';
 import { joinScreen, onlineScreen } from '../../static/draft/online-screens.js';
 
 const SECOND = 1e3;
@@ -77,7 +77,7 @@ export default function connectionTests(test, eq) {
   });
   // These share the one online draft of this device, so they're one test.
   connection('this device\'s draft: joining, the end, and joining again never lose its cards', alone(async () => {
-    const stored = {}, sockets = [], real = globalThis.WebSocket, realConfirm = globalThis.confirm, address = location.href, wait = ms => new Promise(r => setTimeout(r, ms));
+    const stored = {}, sockets = [], real = globalThis.WebSocket, realConfirm = globalThis.confirm, realFetch = globalThis.fetch, address = location.href, wait = ms => new Promise(r => setTimeout(r, ms));
     const until = async (done, what) => { for (let i = 0; i < 300; i++) { if (done()) return; await wait(10); } throw new Error(`never: ${what}`); };
     let slow = 0, fail = false, asked = 0, screen = null;
     const ctx = { esc: t => t, toast() {}, store: { get() {}, set() {} }, load: async k => stored[k],
@@ -117,8 +117,20 @@ export default function connectionTests(test, eq) {
       await press();
       eq([asked, current().code, screen.node.querySelector('.primary').disabled, /could not be saved/.test(screen.node.innerText)], [1, 'k7mf2xqp', false, true]);
       fail = false;
+      // A code that doesn't work, or Cancel, brings it back.
+      history.replaceState(null, '', '#draft/join');
       await press();
-      eq([asked, current().code, sockets.length], [2, '22222222', 2]);
+      sockets.at(-1).onclose({ code: 4001 });
+      eq([current().code, current().over, poolsIn(current())[0].codes.length, refusal(), location.hash], ['k7mf2xqp', 'finished', 121, { code: '22222222', why: 'noDraft' }, '#draft/join']);
+      await until(() => stored.online.code === 'k7mf2xqp', 'stored again');
+      await press();
+      await leave();
+      eq([current().code, stored.online.code, stored.online.over], ['k7mf2xqp', 'k7mf2xqp', 'finished']);
+      history.replaceState(null, '', '#draft/join');
+      show('22222222');
+      sockets.length = 1;
+      await press();
+      eq([asked, current().code, sockets.length], [4, '22222222', 2]);
       sockets[1].onopen();
       get(sockets[1], view('drafting', 7));
       // On to a third one. The old draft still says something while that's being stored.
@@ -132,11 +144,20 @@ export default function connectionTests(test, eq) {
       get(sockets[2], view('drafting', 9));
       sockets[2].onclose({ code: 4001 });
       eq(current().over, 'ended', 'cards that aren\'t complete');
+      // Starting one works again after it couldn't be stored.
+      await leave();
+      globalThis.fetch = async () => new Response('{"code":"44444444"}', { status: 201 });
+      const set = { id: 'set', type: 'grid', players: 2, packs: [] };
+      fail = true;
+      eq((await start(set, 'Ben')).problem, 'storage');
+      fail = false;
+      eq([await start(set, 'Ben'), current().code], [null, '44444444']);
     } finally {
       await leave();
       screen?.node.remove();
       globalThis.WebSocket = real;
       globalThis.confirm = realConfirm;
+      globalThis.fetch = realFetch;
       history.replaceState(null, '', address);
     }
   }));
