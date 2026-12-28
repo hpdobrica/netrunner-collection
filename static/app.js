@@ -230,9 +230,9 @@ function migrate(s) {
   if (['all', 'nsg', 'ffg'].includes(s.publisher)) out.publisher = s.publisher;
   // The changed draft settings. Kept as they are, whatever is in them, so that a newer version's settings survive. The Draft page
   // checks them when it uses them (configFrom() in draft/config.js).
-  if (isObj(s.draftConfig) && JSON.stringify(s.draftConfig).length <= 100000) out.draftConfig = s.draftConfig;
+  if (isObj(s.draftConfig) && isShallow(s.draftConfig, 12) && JSON.stringify(s.draftConfig).length <= 100000) out.draftConfig = s.draftConfig;
   // The choices on the Draft page's form. That page checks them too (remembered() in draft/choices.js).
-  if (isObj(s.draftChoices) && JSON.stringify(s.draftChoices).length <= 1000) out.draftChoices = s.draftChoices;
+  if (isObj(s.draftChoices) && isShallow(s.draftChoices, 12) && JSON.stringify(s.draftChoices).length <= 1000) out.draftChoices = s.draftChoices;
   // Finished drafts the user saved. That page checks these too, field by field (readSaved() in draft/saved.js). Only what's far too
   // large or deep for one is dropped here. An empty list is kept, see reloadState().
   if (Array.isArray(s.savedDrafts)) out.savedDrafts = s.savedDrafts.filter(d => isObj(d) && isShallow(d, 8) && JSON.stringify(d).length <= 50000).slice(0, 100);
@@ -2703,13 +2703,16 @@ async function restoreFile(file) {
     // From here on only the checked copy is used.
     const c = migrate(raw);
     const changed = S.meta.changed;
+    // Only the saved drafts that this version can show are counted, as in the list. If that code can't be loaded, all of them.
+    const { readSaved } = await import('./draft/saved.js').catch(() => ({ readSaved: list => list || [] }));
+    const here = readSaved(S.savedDrafts).length, there = readSaved(c.savedDrafts).length;
     // Compared as times, not text: a file from the earlier version may give its date with a UTC offset.
     const newer = changed && date && Date.parse(changed) > Date.parse(date);
     const msg = [`Restore ${file.name}?`,
-      `Backup from ${date ? niceDate(date) : 'an unknown date'}: ${plural(cardCount(c), 'card')}, ${plural(c.decks.length, 'deck')}${c.savedDrafts?.length ? `, ${plural(c.savedDrafts.length, 'saved draft')}` : ''}.`];
+      `Backup from ${date ? niceDate(date) : 'an unknown date'}: ${plural(cardCount(c), 'card')}, ${plural(c.decks.length, 'deck')}${there ? `, ${plural(there, 'saved draft')}` : ''}.`];
     if (newer) msg.push(`This backup is from ${niceDate(date)}. This device has newer changes (last one ${niceDate(changed)}` +
       `${S.meta.changesSinceBackup ? `, ${plural(S.meta.changesSinceBackup, 'change')} since your last backup` : ''}). Replace them anyway?`);
-    if (S.savedDrafts?.length) msg.push(`Your ${plural(S.savedDrafts.length, 'saved draft')} on this device will be ${c.savedDrafts?.length ? 'replaced' : 'deleted, because this backup has none'}.`);
+    if (here) msg.push(`Your ${plural(here, 'saved draft')} on this device will be ${there ? 'replaced' : `deleted, because this backup has none${Array.isArray(raw.savedDrafts) && raw.savedDrafts.length ? ' that this version of the app can read' : ''}`}.`);
     const hasData = Object.keys(S.owned).length || S.decks.length || S.savedDrafts?.length;
     if (hasData) msg.push('Your current collection is downloaded first as a safety copy.');
     if (!confirm(msg.join('\n\n'))) return;

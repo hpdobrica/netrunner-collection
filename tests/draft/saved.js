@@ -76,6 +76,11 @@ export default function savedTests(test, eq) {
     for (let i = 0; i < 20000; i++) deep = { deep };
     const back = migrate({ ...base, savedDrafts: [good, 5, null, { ...good, id: 'deep', deep }, { ...good, id: 'long', note: 'x'.repeat(60000) }, { id: 'newer', type: 'sealed' }] });
     eq([back.owned, back.savedDrafts.map(d => d.id)], [base.owned, [good.id, 'newer']]);
+    // The draft settings and choices, too: what's in them stays, unless it's too deep to be stored.
+    const settings = { draftConfig: { copies: { changed_limits: [{ code: '30001', limit: 2 }] } }, draftChoices: { type: 'grid' } }, kept = migrate({ ...base, ...stored(settings) });
+    eq([kept.draftConfig, kept.draftChoices], [settings.draftConfig, settings.draftChoices]);
+    const none = migrate({ ...base, draftConfig: { deep }, draftChoices: { deep } });
+    eq([none.owned, 'draftConfig' in none, 'draftChoices' in none], [base.owned, false, false]);
   });
 
   // The el isn't on the page, so nothing here changes its address.
