@@ -1,8 +1,8 @@
 // The Draft page (#draft). It has four screens: the form for a new draft set (form.js), the draft set, picking (pick.js), and the
-// finished draft. There is one draft set at a time, and the page opens where you left off. The copy limits (limits.js) and
+// finished draft. An online draft has its own instead (online-screens.js), and is shown as long as this device is in one. There is one draft set at a time, and the page opens where you left off. The copy limits (limits.js) and
 // slot settings (slots.js) are pages of their own, #draft/limits and #draft/slots.
 import { createDraft, applyPick, isDone, poolOf } from './rules.js';
-import { cardInfo, cardList, stagesOf } from './pools.js';
+import { addUnknown, cardInfo, cardList, stagesOf } from './pools.js';
 import { showPick, poolHtml, setList, zoom } from './pick.js';
 import { createSaver, defaultName } from './save.js';
 import { withFacts } from './generate.js';
@@ -12,6 +12,9 @@ import { remember, remembered } from './choices.js';
 import { cancel, formScreen } from './form.js';
 import { inPersonSection, printDialog, pullSection, viewSwitch } from './print.js';
 import { allCards, pilesOf, starterText } from './lists.js';
+import { codeFrom, NAME_LENGTH, nameFrom } from './names.js';
+import * as online from './online.js';
+import { hostPanel, joinScreen, keepName, lastName, onlineScreen, playersIn, PRIVACY, startProblem, stateOf } from './online-screens.js';
 import { build, copy, setHtml } from './page.js';
 
 const KEY = 'draft';
@@ -27,7 +30,7 @@ const saver = createSaver({ load: () => host.ctx.load(KEY), swap: (isSame, recor
 export async function openDraft(el, ctx) {
   host = { el, ctx };
   file ||= await loadCardFile();
-  await saver.open();
+  await Promise.all([saver.open(), online.openOnline(ctx, () => { if (screen) show(); })]);
   if (host.el !== el) return;
   show();
   refreshOldCards();
@@ -58,10 +61,11 @@ async function loadCardFile() {
  */
 function data() {
   const { ctx } = host, { cards: facts, unknown } = withFacts(file, ctx.printings()), cards = cardInfo(file, facts);
-  // Cards that were taken out of the card file after this draft set was made.
-  for (const p of saver.record?.packs || []) {
-    for (const code of p.cards) cards[code] ||= { title: code, side: p.kind === 'runner' ? 'runner' : 'corp', type: 'operation', roles: [], points: 0, printing: code };
-  }
+  for (const p of saver.record?.packs || []) for (const code of p.cards) addUnknown(cards, code, p.kind);
+  const { view, starter = [] } = online.current() || {}, stages = view?.game?.stages || [];
+  for (const code of starter) addUnknown(cards, code, 'corp');
+  for (const s of stages) for (const code of s.cards) if (code) addUnknown(cards, code, s.kind);
+  for (const p of view?.game?.picks || []) for (const code of p.cards) addUnknown(cards, code, stages[p.stage].kind);
   // The app goes by the printing it knows.
   const codeOf = new Map(Object.entries(cards).map(([code, c]) => [c.printing, code]));
   const copies = new Map([...ctx.copiesOf([...codeOf.keys()])].map(([printing, c]) => [codeOf.get(printing), c]));
@@ -74,6 +78,7 @@ function data() {
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !host) return;
   if (await saver.refresh().catch(() => false)) takeOver();
+  online.refreshOnline().catch(() => {});
 });
 
 /** Shows the version that another tab saved. */
@@ -86,13 +91,20 @@ function takeOver() {
 
 /** Draws the screen if it's another one than before, and updates it. */
 function show() {
-  const { el } = host, r = saver.record;
-  const [key, draw] = PAGES[host.ctx.page] ? [host.ctx.page, PAGES[host.ctx.page]] : !r ? ['form', formPage] : !r.draft ? [`set/${r.id}`, setPage] : isDone(r.draft) ? [`done/${r.id}`, donePage]
-    : [`pick/${r.id}/${r.draft.picks.length}`, pickPage];
+  const { el, ctx } = host, r = saver.record;
+  const joinPage = online.available && ctx.page?.match(/^join(?:\/(.*))?$/);
+  // After joining, or with the link to the draft you're in, it's the draft's turn.
+  if (joinPage && online.current()?.code === codeFrom(joinPage[1] || '') && !online.current().joining && !online.current().over) {
+    if (el.isConnected) location.replace('#draft'); // you may be on another tab of the app by now
+    return;
+  }
+  const [key, draw, up] = PAGES[ctx.page] ? [ctx.page, PAGES[ctx.page]] : joinPage ? [ctx.page, () => joinScreen(ctx, joinPage[1] || '')]
+    : onlineScreen(ctx, data, onlineDonePage) || (!r ? ['form', formPage] : !r.draft ? [`set/${r.id}`, setPage] : isDone(r.draft) ? [`done/${r.id}`, donePage]
+    : [`pick/${r.id}/${r.draft.picks.length}`, pickPage]);
   if (screen?.key !== key) {
     const other = screen && (PAGES[screen.key] || PAGES[key]);
     screen = { key, ...draw(r) };
-    if (other) window.scrollTo(0, 0);
+    if ((other || up) && el.isConnected) window.scrollTo(0, 0);
   }
   if (screen.node.parentElement !== el) el.replaceChildren(screen.node);
   screen.update?.();
@@ -139,6 +151,7 @@ const REPLACE = 'Delete this draft set to make a new one?';
 
 const formPage = () => formScreen(host.ctx, data, {
   newer: saver.newer,
+  canJoin: online.available,
   changed: show,
   onMade: record => commit(record, MADE),
 });
@@ -151,7 +164,8 @@ const PAGES = { limits: () => limitsScreen(host.ctx, data), slots: () => slotsSc
 function setPage(r) {
   const { ctx } = host, { esc } = ctx, grid = r.type === 'grid', what = grid ? 'grids' : 'packs';
   const n = kind => r.packs.filter(p => p.kind === kind).length;
-  let place = grid ? remembered(ctx).place : 'person';
+  let place = grid ? remembered(ctx).place : 'person', starting = false, problem = '';
+  if (place === 'online' && !online.available) place = 'device';
   const node = build(`<section class="dr-set">
     <div class="dr-head"><h1>${titleOf(r)}</h1><button class="danger" data-do="abandon">Abandon draft</button></div>
     <p>${n('corp')} Corp ${what}, ${n('agenda')} agenda packs and ${n('runner')} Runner ${what}.${r.starter?.length ? ` Each player also gets a starter pack: ${esc(starterText(r.starter, data().cards))}.` : ''}<br>
@@ -160,6 +174,7 @@ function setPage(r) {
     <section class="dr-part"><h2>Where you play</h2>
       <div class="dr-mode">
         <label class="check ${grid ? '' : 'muted'}"><input type="radio" name="place" value="device" ${place === 'device' ? 'checked' : ''} ${grid ? '' : 'disabled'}> On this device${grid ? '' : ' (Not available yet)'}</label>
+        ${online.available ? `<label class="check ${grid ? '' : 'muted'}"><input type="radio" name="place" value="online" ${place === 'online' ? 'checked' : ''} ${grid ? '' : 'disabled'}> Online${grid ? '' : ' (Not available yet)'}</label>` : ''}
         <label class="check"><input type="radio" name="place" value="person" ${place === 'person' ? 'checked' : ''}> In person</label></div>
       <div data-part="start">
         <div class="dr-players">${[0, 1].map(p => `<div><input type="text" data-name="${p}" maxlength="20" autocomplete="off" placeholder="${defaultName(p)}" aria-label="Name of player ${p + 1}" value="${esc(r.names[p])}">
@@ -167,6 +182,14 @@ function setPage(r) {
         <p class="muted">Corp and Runner cards come in 3×3 grids: take turns picking a row or column. Agendas come in 2 packs: pick 2 cards, then swap packs. Then build a Corp and a Runner deck from your picks.</p>
         <p><button class="primary" data-do="start">Start draft</button></p>
       </div>
+      <form data-part="online">
+        <p class="muted">Each player picks on their own phone or computer. You get a code for the other player. It needs an internet connection.</p>
+        <label class="dr-seed">Your name<input type="text" name="you" maxlength="${NAME_LENGTH}" autocomplete="off" value="${esc(lastName(ctx))}"><small>The other player sees it.</small></label>
+        <p class="muted">${PRIVACY}</p>
+        <div data-part="problem"></div>
+        <p><button class="primary">Start online draft</button></p>
+        <p class="muted">Do you have a code from someone else? <a href="#draft/join">Join an online draft</a></p>
+      </form>
     </section>
   </section>`);
   const print = printDialog(ctx, r, data, () => allCards(r)), person = inPersonSection(ctx, r, data);
@@ -175,10 +198,29 @@ function setPage(r) {
   function update() {
     node.querySelector('[data-part="start"]').hidden = place !== 'device';
     person.node.hidden = place !== 'person';
+    const form = node.querySelector('form'), button = form.querySelector('button');
+    form.hidden = place !== 'online';
+    button.disabled = form.elements.you.disabled = starting;
+    button.textContent = starting ? 'Starting…' : 'Start online draft';
+    setHtml(form.querySelector('[data-part="problem"]'), problem ? `<p class="banner print" role="alert">${esc(problem)}</p>` : '');
     print.update();
     if (place === 'person') person.update();
   }
 
+  node.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = nameFrom(e.target.elements.you.value);
+    problem = name ? '' : 'Enter your name.';
+    if (name) {
+      keepName(ctx, name);
+      starting = true;
+      update();
+      const wrong = await online.start(saver.record, name);
+      starting = false;
+      problem = wrong ? startProblem(wrong) : '';
+    }
+    update();
+  });
   // Typing replaces the name it starts with.
   node.addEventListener('focusin', e => {
     const p = e.target.dataset.name;
@@ -214,18 +256,54 @@ function pickPage(r) {
 /* ---------- 4. finished ---------- */
 
 function donePage(r) {
-  const { ctx } = host, pools = [0, 1].flatMap(p => ['corp', 'runner'].map(side => ({ p, side })));
+  const screen = finishedScreen({ r, state: r.draft, players: playersOf(r), whole: () => allCards(r),
+    buttons: '<button data-do="again">Draft again</button> <button class="danger" data-do="new">New draft set</button>' });
+  screen.node.addEventListener('click', e => {
+    const what = e.target.closest('[data-do]')?.dataset.do;
+    if (what === 'again' && confirm('Draft the same grids again? Both players\' cards are deleted, so copy the lists first.')) commit({ ...r, draft: null });
+    if (what === 'new') deleteDraftSet(r, REPLACE);
+  });
+  return screen;
+}
+
+/** The end of an online draft. Only the player who made the draft set can also print all of it. */
+function onlineDonePage() {
+  const { ctx } = host, now = online.current(), { view, code } = now, set = saver.record?.id === now.set ? saver.record : null, me = online.seatOf(view);
+  const screen = finishedScreen({ r: { id: `online-${code}`, type: view.type, seed: code, useDecks: false }, state: stateOf(now), players: playersIn(view), me,
+    whole: set && (() => allCards(set)), buttons: '<button class="danger" data-do="close-draft">Close draft</button>' });
+  const { node, update } = screen, notes = build('<div></div>'), panel = hostPanel(ctx);
+  node.querySelector('.dr-head').after(notes);
+  node.append(panel.node);
+  node.addEventListener('click', e => {
+    const what = e.target.closest('[data-do]')?.dataset.do;
+    if (what === 'save-again') online.saveAgain();
+    if (what === 'close-draft' && confirm(`Close this draft? Its cards are deleted from this device, so copy the lists first.${set ? ' Your draft set stays.' : ''}`)) online.leave();
+  });
+  return { node, update() {
+    update();
+    panel.update();
+    setHtml(notes, online.link().unsaved ? `<div class="banner print" role="alert"><b>These cards aren't saved on this device.</b> Keep the app open, or copy the lists.
+      <span class="row"><button data-do="save-again">Try again</button></span></div>` : '');
+  } };
+}
+
+/**
+ * What everyone drafted. r: { id, type, seed, useDecks }, for the print list. whole: gives all cards of the draft set, or null if it isn't
+ * here. buttons: HTML beside the title. me: the player on this device, who comes first.
+ */
+function finishedScreen({ r, state, players, whole, buttons, me = 0 }) {
+  const { ctx } = host, order = [me, 1 - me], pools = order.flatMap(p => ['corp', 'runner'].map(side => ({ p, side })));
   const node = build(`<section class="dr-result">
     <div class="dr-head"><h1>Draft finished</h1>
-      <div><button data-do="again">Draft again</button> <button class="danger" data-do="new">New draft set</button></div></div>
+      <div>${buttons}</div></div>
     <p class="muted">Build a Corp and a Runner deck of at least 40 cards each, with any influence and at most 3 copies of a card. A 40–44 card Corp deck needs 18–19 agenda points. Identities: The Syndicate and The Catalyst.</p>
     <div data-part="players">
       <p class="muted">Cards are listed by set and card number, so you can fetch them. If your collection here has a card, its set is the one you own it from.</p>
       <div class="dr-cols">${'<div><div data-pool></div><div data-pool></div></div>'.repeat(2)}</div>
     </div>
   </section>`);
-  const print = printDialog(ctx, r, data, whole => whole ? allCards(r) : [0, 1].flatMap(p => poolOf(r.draft, p)), true);
-  const pull = pullSection(ctx, r, data, { piles: pilesOf([0, 1].map(p => poolOf(r.draft, p)), playersOf(r), data().cards),
+  const print = printDialog(ctx, r, data, all => all && whole ? whole() : [0, 1].flatMap(p => poolOf(state, p)), !!whole);
+  const pull = pullSection(ctx, r, data, { piles: pilesOf(order.map(p => poolOf(state, p)), order.map(p => players[p]), data().cards),
     intro: 'Go through your collection once, and make four piles: a Corp and a Runner pile for each player.' });
   const byPlayer = node.querySelector('[data-part="players"]');
   byPlayer.after(pull.node);
@@ -239,19 +317,16 @@ function donePage(r) {
     const { cards, bySet } = data(), list = setList({ ...ctx, bySet });
     node.querySelectorAll('[data-pool]').forEach((box, i) => {
       const { p, side } = pools[i];
-      setHtml(box, poolHtml(ctx, { state: r.draft, cards, players: playersOf(r) }, p, side, { list, extra: `<button data-do="copy" data-p="${p}" data-side="${side}">Copy list</button>` }));
+      setHtml(box, poolHtml(ctx, { state, cards, players }, p, side, { list, extra: `<button data-do="copy" data-p="${p}" data-side="${side}">Copy list</button>` }));
     });
     pull.update();
     print.update();
   }
 
-  node.addEventListener('click', e => {
+  byPlayer.addEventListener('click', e => {
     const b = e.target.closest('[data-do]'), what = b?.dataset.do;
-    if (!b || print.dialog.contains(b) || pull.node.contains(b)) return;
     if (what === 'zoom') zoom(ctx, data().cards, b.dataset.code);
-    if (what === 'copy') copy(ctx, b.closest('.dr-pool').querySelector('h3').textContent, cardList(poolOf(r.draft, +b.dataset.p), data().cards, b.dataset.side));
-    if (what === 'again' && confirm('Draft the same grids again? Both players\' cards are deleted, so copy the lists first.')) commit({ ...r, draft: null });
-    if (what === 'new') deleteDraftSet(r, REPLACE);
+    if (what === 'copy') copy(ctx, b.closest('.dr-pool').querySelector('h3').textContent, cardList(poolOf(state, +b.dataset.p), data().cards, b.dataset.side));
   });
   return { node, update };
 }

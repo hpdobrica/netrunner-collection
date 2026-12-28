@@ -1,6 +1,6 @@
 # Spec: Draft online with a small service
 
-Status: design agreed, steps 1 and 2 are built: the rules of grid drafts, and the service, which runs on our own computer · 2026-12-28
+Status: design agreed, steps 1 to 3 are built: the rules of grid drafts, the service, and the app's screens. It only runs on our own computer so far · 2026-12-28
 
 ## Goal
 
@@ -271,8 +271,8 @@ host removes it, the number no longer fits and they stay.
 | 4005 `elsewhere` | Opened somewhere else | No, shows **Use it here** |
 | 4006 `tooMany` | Too many messages, or too many connections that haven't joined | Yes, waiting longer each time |
 
-**Staying connected:** each phone sends a fixed `ping` every 30 seconds, which Cloudflare answers without waking the object. Without an answer in 10 seconds, or
-when the app comes back to the front, it reconnects. A try that hasn't worked after 10 seconds is dropped, because on an iPhone it can hang forever after switching apps. The
+**Staying connected:** each phone sends a fixed `ping` every 30 seconds, which Cloudflare answers without waking the object. Without an answer in 10 seconds it reconnects. When
+the app comes back to the front, it reconnects at once if it heard nothing for 40 seconds, and otherwise sends a ping. A try that hasn't worked after 10 seconds is dropped, because on an iPhone it can hang forever after switching apps. The
 app waits longer after each failed try, up to a minute, with a random part, so that phones don't all come
 back at once after an outage.
 
@@ -450,12 +450,14 @@ flood but doesn't stop a patient one.
   - A view arrives after every change, so the screen is only drawn again when the turn changes. Otherwise a selected row would be lost. After a refused pick it's always drawn again.
   - It can't load the pictures of the next grid early, because it doesn't know them.
   - *Start over* and *Draft again* aren't shown.
-  The finished screen exists too, but a player who joined has no draft set there, so no print list and no pull list of the whole draft set.
+  - The finished screen exists too. Its print list and pull list are for what both drafted. Only the player who made the draft set can also print all of it.
 - **Unknown cards:** the pick and finished screens need an "Unknown card" for codes the app doesn't know, on the side of the pack it's in. Today they would fail.
 - **The host's own draft set** shows no pack contents, print list or pull list while it's drafted online, and can't be started on this device. That ends with the last pick or when the draft ends.
 - **Normal packs:** a new pick screen, which can reuse the cards and the enlarged card, and a finished screen with one pool.
-- The Content Security Policy in `index.html` has to allow the service's address, for both `https:` and `wss:`. Testing
-  against a local service needs an exception that must not be published.
+- **The app offers online drafts only if it knows a service.** The published address goes into `static/draft/connection.js` in step 5, and until then nothing shows.
+- The Content Security Policy in `index.html` has to allow the service's address, for both `https:` and `wss:`. For a local service, our own server (`main.go` with
+  `-draft-service`) adds its address to the page and to the policy, so that exception can't be published.
+- **Leave draft** forgets the draft on this device. The others go on, and the same code leads back to it.
 - New files are added to the list in `static/sw.js`.
 - On an iPhone, the link opens in the browser, which doesn't share its storage with the installed app. So the page also suggests entering the code in the app.
 - The device stores its device ID, the draft's code and key, and the last view, separately from the draft set. Joining a draft must never replace a draft set you made yourself.
@@ -465,10 +467,13 @@ flood but doesn't stop a patient one.
 
 ## Files
 
-A folder `service/` beside `static/`, so nothing in it is published with the app and it needs no `VERSION` bump:
+The service is in a folder `service/` beside `static/`, so nothing in it is published with the app and it needs no `VERSION` bump:
 
 | File | Does |
 |---|---|
+| `static/draft/connection.js` | The app's side: where the service is, starting a draft, and the connection with its waits and repeated picks |
+| `static/draft/online.js`, `online-screens.js` | What the device stores of an online draft, and its screens |
+| `static/draft/names.js` | Which names and draft codes are valid. The service uses it too |
 | `service/table.js` | What all drafts share: seats, who is away, random picks on and off, the host, saving pools. No network or storage, so it's testable on its own, like the next two |
 | `service/grid.js` | Grid drafts: checking the draft set, a random pick, and what a player may see. The rules come from the app's own `static/draft/rules.js` |
 | `service/normal.js` | Normal packs: the same, and picks, passing and rounds. Written second |
@@ -476,7 +481,7 @@ A folder `service/` beside `static/`, so nothing in it is published with the app
 | `service/gate.js` | The Durable Object that counts new drafts |
 | `service/worker.js` | Addresses, allowed origins, size limits |
 | `service/wrangler.jsonc` | The setup for Cloudflare, with the limit of requests and the switch for new drafts |
-| `tests/draft/online.js`, `service.js` | Tests of the rules, and of the service with a small stand-in for Cloudflare (`fake-cloudflare.js`) and a clock the test sets |
+| `tests/draft/online.js`, `service.js`, `connection.js` | Tests of the rules, of the service with a small stand-in for Cloudflare (`fake-cloudflare.js`), and of the app's connection, with a clock the test sets |
 | `service/package.json`, `package-lock.json` | Only for `wrangler`, with its exact version |
 | `tests/service/` | A page with two phones side by side for the real service, with checks that run against it, and `crash.mjs`, which kills it during a draft and tries its limits |
 
@@ -486,7 +491,7 @@ A folder `service/` beside `static/`, so nothing in it is published with the app
 - After the last pick the view has no cards but those in the picks.
 - Both agenda packs are in one stage. A player gets the one that's being picked from, and `null` for the cards of the other.
 
-`rules.js` is then used in two places: after a change to it, the service has to be published again. The service always decides whether a pick counts.
+`rules.js` and `names.js` are then used in two places: after a change to them, the service has to be published again. The service always decides whether a pick counts.
 
 Plain JavaScript without packages, like the app. Only Cloudflare's tool `wrangler` is needed, to run it locally and to publish it.
 

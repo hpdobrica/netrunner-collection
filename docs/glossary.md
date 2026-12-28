@@ -51,6 +51,9 @@ pack.
 | **Online draft** | A draft where each player picks on their own device. Planned, see `draft-service-spec.md` | remote draft |
 | **Draft service** | The small server that holds the packs or grids of an online draft and passes on the picks | backend |
 | **Draft code** | The 8 letters and digits that let players join an online draft. Not the seed | room, game ID |
+| **Draft link** | The app's address with a draft code in it, which opens *Join an online draft* | invite |
+| **Leave draft** | Forget an online draft on this device. It goes on for the others, and the code leads back to it. Not *End draft*, with which the host deletes it for everyone, or *Close draft*, which removes a finished one from this device | |
+| **Saved draft** | The result of a finished draft, kept with the collection until you delete it. Planned, see `saved-drafts-spec.md` | history, past draft |
 | **Host** | The player who started an online draft, or the one who took over from them | owner |
 | **Host panel** | The host's controls in an online draft: start, close or open it to new players, remove a player or an empty seat, random picks, end | host settings |
 | **Closed to new players** | An online draft that nobody new can join, even with its code. Players with a seat can come back | locked |

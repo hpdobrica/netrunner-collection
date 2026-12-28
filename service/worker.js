@@ -1,11 +1,11 @@
 // The draft service: its addresses, who may use it, and how much. See docs/draft-service-spec.md.
+import { CODE_LETTERS } from '../static/draft/names.js';
 import { checkRequest, Invalid } from './table.js';
 
 export { Draft } from './draft.js';
 export { Gate } from './gate.js';
 
 const MAX_BYTES = 32 * 1024;
-const LETTERS = '23456789abcdefghijkmnpqrstuvwxyz'; // 32, without lookalikes such as 0 and o
 
 /** Only the app and a computer of our own. It stops other websites, not scripts, so nothing depends on it. */
 const allowed = (origin, env) => origin === env.APP || /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(origin || '');
@@ -22,7 +22,7 @@ const hashOf = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-
 const hex = bytes => bytes.map(b => b.toString(16).padStart(2, '0')).join('');
 
 /** The draft code: 8 letters and digits from the hash of the draft key, so the same key always has the same code. */
-const codeOf = hash => hash.slice(0, 8).map(b => LETTERS[b % 32]).join('');
+const codeOf = hash => hash.slice(0, 8).map(b => CODE_LETTERS[b % CODE_LETTERS.length]).join('');
 
 /** The body, or null if it's too large. The length that's announced can be wrong or missing, so it's counted. */
 async function bodyOf(request) {

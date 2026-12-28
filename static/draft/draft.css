@@ -169,6 +169,17 @@
 .dr-fetch small { text-align: right; }
 .dr-no { flex: 0 0 34px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .dr-foot { text-align: center; }
+
+/* Online drafts. */
+.dr-code { margin: 4px 0; font-size: 34px; font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.dr-seats { list-style: none; margin: 0; padding: 0; }
+.dr-seats li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 4px 0; border-top: 1px solid var(--line); }
+.dr-seats li > span { min-width: 0; overflow-wrap: anywhere; }
+.dr-seats button { flex: none; }
+.dr-notes .banner { margin: 0 0 8px; }
+:is(.dr-notes, .dr-result) .banner .row { margin-top: 8px; }
+.dr-host summary { font-weight: 600; cursor: pointer; }
+.dr-host ul { margin-top: 10px; }
 /* A screen's title, with the buttons that end the draft beside it. */
 .dr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .dr-head h1 { margin: 0; }

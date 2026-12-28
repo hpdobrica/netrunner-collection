@@ -55,9 +55,9 @@ export function cancel() {
 
 /**
  * The form. data() gives { cards, facts, unknown, copies } as they are now, see view.js. newer: a record from a newer version of the app is
- * stored. onMade(record): a draft set was made. changed(): draw the changes. -> { node, update }
+ * stored. canJoin: online drafts are offered. onMade(record): a draft set was made. changed(): draw the changes. -> { node, update }
  */
-export function formScreen(ctx, data, { newer, onMade, changed }) {
+export function formScreen(ctx, data, { newer, canJoin, onMade, changed }) {
   form ||= { ...remembered(ctx), stored: '', seed: '', open: false };
   const f = form, { esc } = ctx;
   const storedNow = () => JSON.stringify(remembered(ctx));
@@ -73,11 +73,12 @@ export function formScreen(ctx, data, { newer, onMade, changed }) {
   const node = build(`<form class="dr-setup">
     <h1>Draft</h1>
     <p class="muted">Make packs from your collection and draft with them. Cards you don't have can be printed.</p>
+    ${canJoin ? '<p>Do you have a draft code? <a href="#draft/join">Join an online draft</a></p>' : ''}
     ${newer ? '<p class="error">A draft set made by a newer version of the app is saved here. This version can\'t open it. Making a new draft set replaces it.</p>' : ''}
     <fieldset>
       <h2>Draft type</h2>
       <div class="dr-kinds">
-        ${type('grid', 'Grid draft', 'For 2 players, on this device or in person. Take turns picking a row or column of 9 cards.')}
+        ${type('grid', 'Grid draft', `For 2 players, on this device${canJoin ? ', online' : ''} or in person. Take turns picking a row or column of 9 cards.`)}
         ${type('normal', 'Normal packs', `For ${MIN} to ${MAX} players, in person. Open packs of 15 cards and pass them around.`)}
       </div>
       <div class="dr-count" data-part="players"><span>Players</span><span class="stepper"><button type="button" data-do="fewer" aria-label="Fewer players">−</button>

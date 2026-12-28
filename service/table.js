@@ -9,6 +9,7 @@
 //   seen    Map of player number -> when the open connection of that player was last heard of: its last ping, or when it was
 //           opened. Players without an open connection aren't in it
 //   random  () -> from 0 up to, but not including, 1
+import { isName } from '../static/draft/names.js';
 import * as grid from './grid.js';
 
 /** The kinds of drafts, by the `type` of a request. */
@@ -18,7 +19,7 @@ const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 export const AWAY = 5 * MINUTE;       // without a connection, or with something to pick
 export const SILENT = 90e3;           // a connection without a ping for longer counts as lost
 export const LIFE = 7 * DAY, IDLE = 3 * DAY; // since the draft was made, and since the last pick
-export const MAX = { name: 20, losses: 30, moves: 10, continued: 10, joined: 20, opened: 10 };
+export const MAX = { losses: 30, moves: 10, continued: 10, joined: 20, opened: 10 };
 
 /** A request or message that the app would never send. The text says what's wrong with it. */
 export class Invalid extends Error {}
@@ -28,9 +29,6 @@ const isObject = o => !!o && typeof o === 'object' && !Array.isArray(o);
 const hasOnly = (o, keys) => isObject(o) && Object.keys(o).sort().join() === [...keys].sort().join();
 const isKey = s => typeof s === 'string' && /^[0-9a-f]{32}$/.test(s);
 const isCard = s => typeof s === 'string' && /^[0-9]{5}$/.test(s);
-// Something visible in it, no control characters, and none that change the direction of the text around the name.
-const isName = s => typeof s === 'string' && s === s.trim() && s !== '' && [...s].length <= MAX.name && /[\p{L}\p{N}\p{P}\p{S}]/u.test(s)
-  && !/[\p{Cc}\p{Cs}\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]/u.test(s);
 
 /** Throws if a request to start a draft online isn't exactly right. body: the parsed JSON. */
 export function checkRequest(body) {
