@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-28.3",
+  "checked": "2026-12-28.4",
   "entries": [
     {
       "date": "2026-12-28",
@@ -7,7 +7,9 @@
         { "v": "2026-12-28.3", "text": "**Saved drafts.** Save a finished draft to look up its cards later. Saved drafts are part of your backups." }
       ],
       "improved": [],
-      "fixed": []
+      "fixed": [
+        { "v": "2026-12-28.1", "text": "Tapping the tab you're already on now goes to the top of the page." }
+      ]
     },
     {
       "date": "2026-12-27",
