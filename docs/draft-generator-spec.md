@@ -475,7 +475,7 @@ if the players' cards are deleted too.
 - It only changes what the screen shows, never the cards, so you can switch at any time before the draft starts.
 - **Grid draft:** it starts with **On this device**, then remembers your last choice. On this device, you start the draft there. In
   person, you get the pull list and the contents of each grid instead, and the app doesn't follow the draft.
-- **Normal packs:** the same choice is shown, but **On this device** is disabled with "Not available yet", so it's clear what may come later.
+- **Normal packs:** the same choice is shown, but **On this device** is disabled with "Not available yet", so it's clear what may come later. With a draft service they can be drafted online, see [its spec](draft-service-spec.md).
 - The print list is there for both.
 
 **Player names and who picks first** are above **Start draft**, only for **On this device**. The names start as "Player 1" and

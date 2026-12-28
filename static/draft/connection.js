@@ -47,7 +47,7 @@ const browser = {
  * The connection of a phone to its draft, which it keeps up by itself.
  *   joinMessage()    the first message of each connection
  *   nothingToDo()    whether to ask for news once a minute, because nothing else would show that someone silently disappeared
- *   onView(message)  something came from the service: { view, starter? }
+ *   onView(message)  something came from the service: { view, heard, starter? }
  *   onChange()       state changed: 'connecting', 'open', 'lost' (it was open before) or 'stopped' (see why)
  */
 export class Connection {
@@ -65,11 +65,12 @@ export class Connection {
     this.drop();
     if (this.state === 'stopped') { this.state = 'connecting'; this.why = null; }
     this.joined = false;
+    this.sent = 0;       // messages on this connection. The service says with each view how many it has dealt with
     let ws;
     try { ws = this.ws = this.env.socket(this.url); } catch { return this.lose(); }
     // What an old connection still says is ignored.
     const mine = fn => e => { if (ws === this.ws) fn(e); };
-    ws.onopen = mine(() => ws.send(JSON.stringify(this.joinMessage())));
+    ws.onopen = mine(() => { this.sent++; ws.send(JSON.stringify(this.joinMessage())); });
     ws.onmessage = mine(e => this.hear(e.data));
     ws.onclose = mine(e => {
       if (e.code === WRONG) this.pending = null; // sending it again wouldn't help
@@ -82,17 +83,19 @@ export class Connection {
     this.heard = this.env.now();
     if (data === 'pong') { this.timer('pong'); this.failed = 0; return; }
     const message = JSON.parse(data), first = !this.joined;
-    this.timer('answer');
+    // Without that, a view that someone else caused would pass for the answer to what was just sent.
+    const answered = message.heard >= this.sent;
+    if (answered) this.timer('answer');
     if (first) {
       this.joined = true;
       this.state = 'open';
       this.every('ping', PING, () => this.ping());
       this.every('look', LOOK, () => { if (this.nothingToDo()) this.say({ type: 'look' }); });
     } else this.failed = 0; // not after the first one: a service that never stores the pick would be asked again and again without a wait
-    // A pick that got lost is sent again. Any other answer without it means that it was refused.
+    // A pick that got lost is sent again. If it isn't in the answer, it was refused.
     const open = this.pending && message.view.phase === 'drafting' && message.view.game.picks.length < this.pending.n;
     const again = open && first ? this.pending : null;
-    this.pending = again;
+    this.pending = again || (open && !answered ? this.pending : null);
     this.onView(message);
     if (again && this.pending === again) this.say(again);
   }
@@ -100,6 +103,7 @@ export class Connection {
   /** Sends a message that has an answer. Returns whether there's a connection to send it on. */
   say(message) {
     if (this.state !== 'open') return false;
+    this.sent++;
     this.ws.send(JSON.stringify(message));
     if (!this.timers.has('answer')) this.timer('answer', ANSWER, () => this.lose());
     return true;

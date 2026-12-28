@@ -79,7 +79,7 @@ export function formScreen(ctx, data, { newer, canJoin, onMade, changed }) {
       <h2>Draft type</h2>
       <div class="dr-kinds">
         ${type('grid', 'Grid draft', `For 2 players, on this device${canJoin ? ', online' : ''} or in person. Take turns picking a row or column of 9 cards.`)}
-        ${type('normal', 'Normal packs', `For ${MIN} to ${MAX} players, in person. Open packs of 15 cards and pass them around.`)}
+        ${type('normal', 'Normal packs', `For ${MIN} to ${MAX} players, ${canJoin ? 'online or ' : ''}in person. Open packs of 15 cards and pass them around.`)}
       </div>
       <div class="dr-count" data-part="players"><span>Players</span><span class="stepper"><button type="button" data-do="fewer" aria-label="Fewer players">−</button>
         <span class="n" role="status"></span><button type="button" data-do="more" aria-label="More players">+</button></span></div>

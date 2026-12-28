@@ -8,7 +8,8 @@
 //   joining  you pressed Join, and the service hasn't answered yet
 //   view     the last view the service sent, and starter: the starter pack. At the end they hold what everyone drafted
 //   over     why it's over: 'finished', 'ended' or 'removed', or null. Then there's nothing to connect to any more
-import { currentTurn } from './rules.js';
+import { addUnknown } from './pools.js';
+import { currentTurn, poolOf } from './rules.js';
 import { Connection, randomKey, SERVICE, startDraft } from './connection.js';
 
 const KEY = 'online', DEVICE = 'deviceId';
@@ -96,8 +97,37 @@ globalThis.addEventListener?.('online', () => connection?.back());
 let panelOpen = false;
 /** The host panel is open: then it has to be up to date. */
 export const setPanelOpen = open => { panelOpen = open; };
+export const isPanelOpen = () => panelOpen;
 
-const myTurn = view => view?.phase === 'drafting' && !meIn(view).random && currentTurn(view.game).player === seatOf(view);
+/** You have something to pick from. */
+export const canPick = view => view.type === 'normal' ? !!view.game.pack : currentTurn(view.game)?.player === seatOf(view);
+const myTurn = view => view?.phase === 'drafting' && !meIn(view).random && canPick(view);
+
+/** The cards of the players whose picks this device knows, as [{ player, codes }], you first. With normal packs that's only you. */
+export function poolsIn({ view, starter }) {
+  const me = seatOf(view);
+  if (view.type === 'normal') return [{ player: me, codes: [...starter, ...view.game.picks] }];
+  return [me, 1 - me].map(player => ({ player, codes: poolOf({ ...view.game, starter }, player) }));
+}
+/** You have all your cards, though with normal packs others may still be picking. */
+export const isComplete = view => view?.phase === 'finished' || (view?.type === 'normal' && view.phase === 'drafting' && view.game.picks.length === 15 * view.game.rounds);
+/** The draft of this device still has something to show: it's running, or your cards are here. */
+export const isHere = r => !!r?.view && (!r.over || r.over === 'finished');
+
+/** Adds the cards in a view that the app doesn't know to cardInfo(), see pools.js. */
+export function addUnknownIn(cards, { view, starter }) {
+  const add = (codes, kind) => { for (const code of codes) if (code) addUnknown(cards, code, kind); };
+  add(starter || [], 'corp');
+  const game = view?.game;
+  if (!game) return;
+  if (view.type === 'normal') {
+    add(game.pack || [], game.kinds[game.round - 1]);
+    game.picks.forEach((code, i) => add([code], game.kinds[Math.floor(i / 15)]));
+    return;
+  }
+  for (const s of game.stages) add(s.cards, s.kind);
+  for (const p of game.picks) add(p.cards, game.stages[p.stage].kind);
+}
 
 async function onView({ view, starter }) {
   const saving = put({ ...record, view, starter: starter ?? record.starter ?? [], joining: false });
@@ -127,8 +157,9 @@ function connectionChanged() {
     connection = null;
     const { view, joining, code } = record;
     if (joining) { refused = { code, why }; put(null).catch(() => {}); }
-    else if (view?.phase !== 'finished' && ending) put(null).catch(() => {});
-    else put({ ...record, over: why === 'noDraft' ? view?.phase === 'finished' ? 'finished' : 'ended' : 'removed' }).catch(() => {});
+    // Cards that are complete stay here, also if the draft ended before the others were done.
+    else if (!isComplete(view) && ending) put(null).catch(() => {});
+    else put({ ...record, over: isComplete(view) ? 'finished' : why === 'noDraft' ? 'ended' : 'removed' }).catch(() => {});
     ending = false;
   }
   changed();
@@ -160,8 +191,18 @@ export async function start(r, name) {
 
 /** Joins a draft. How it went shows in current() or refusal(). Throws if it can't be stored. */
 export async function joinDraft(code, name) {
+  const before = record;
   refused = null;
-  if (await put({ key: null, set: null, code, name, joining: true, view: null, starter: [], over: null })) connect();
+  // First, or a late view of the old draft would end up in the new one's record.
+  connection?.end();
+  connection = null;
+  try {
+    if (await put({ key: null, set: null, code, name, joining: true, view: null, starter: [], over: null })) connect();
+  } catch (e) {
+    record = before;
+    connect();
+    throw e;
+  }
   changed();
 }
 
@@ -170,7 +211,7 @@ export async function leave() {
   connection?.end();
   connection = null;
   refused = null;
-  unsaved = false;
+  unsaved = panelOpen = false;
   await put(null).catch(e => ctx.toast(`The draft could not be deleted here: ${e.message}`));
   changed();
 }

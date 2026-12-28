@@ -171,6 +171,15 @@
 .dr-foot { text-align: center; }
 
 /* Online drafts. */
+.dr-table { margin: 12px 0 16px; }
+.dr-table h3 { margin: 0; font-size: 15px; }
+.dr-table p { margin: 2px 0 6px; }
+.dr-table ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; list-style: none; margin: 0; padding: 0; }
+.dr-table li { min-width: 0; padding: 6px 10px; border-radius: 6px; background: var(--panel); overflow-wrap: anywhere; }
+.dr-table li.you { outline: 2px solid var(--p0); }
+.dr-table li > span { font-weight: 600; }
+.dr-table small { display: block; color: var(--muted); }
+.dr-table small b { color: var(--text); }
 .dr-code { margin: 4px 0; font-size: 34px; font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
 .dr-seats { list-style: none; margin: 0; padding: 0; }
 .dr-seats li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 4px 0; border-top: 1px solid var(--line); }

@@ -457,6 +457,17 @@ export default function onlineTests(test, eq) {
     for (let i = 0; i < 50; i++) { u.wait(AWAY, [2]); u.connect(2); }
     eq(u.writes - start <= MAX.losses, true);
   });
+  online('someone whose 30th loss was a silent one still becomes away, and waking up writes nothing more', () => {
+    const t = started();
+    while (t.turn === 1) t.pick();
+    for (let i = 0; i < MAX.losses - 1; i++) { t.drop(2); t.wait(SECOND); t.connect(2); }
+    t.wait(AWAY, [2]); t.connect(2); // silent for 5 minutes, and back before the old connection closed
+    eq(t.player(2).losses, MAX.losses);
+    t.drop(2);
+    const { writes } = t;
+    for (let min = 0; min < 5; min++) { t.wait(MINUTE); t.set(restarted(t.state, t.ctx)); }
+    eq([t.writes, t.randomFor(1, 2)], [writes, true]);
+  });
 
   online('at the end: kept until every device has the pool, also the one with random picks', () => {
     const t = started();

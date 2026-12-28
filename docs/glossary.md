@@ -49,6 +49,7 @@ pack.
 | **Normal packs**, **grid draft** | The two draft types | |
 | **Round**, **seat** | Which pack a player opens, and which player opens it | |
 | **Online draft** | A draft where each player picks on their own device. Planned, see `draft-service-spec.md` | remote draft |
+| **Table** | The players of an online draft with normal packs, in the order of their seats. The pick screen lists who has packs waiting | |
 | **Draft service** | The small server that holds the packs or grids of an online draft and passes on the picks | backend |
 | **Draft code** | The 8 letters and digits that let players join an online draft. Not the seed | room, game ID |
 | **Draft link** | The app's address with a draft code in it, which opens *Join an online draft* | invite |

@@ -162,9 +162,9 @@ export function inPersonSection(ctx, r, data) {
   return { node, update: () => { pull.update(); contents(); } };
 }
 
-/** The switch on the finished screen: each player's cards, or the pull list. changed(view) is called now and on every change. */
-export function viewSwitch(r, changed) {
-  const c = choicesFor(r), node = build(`<div class="dr-view">${seg('view', 'Show', [['players', 'By player'], ['pull', 'Pull list']])}</div>`);
+/** The switch on the finished screen: the cards, called name there, or the pull list. changed(view) is called now and on every change. */
+export function viewSwitch(r, name, changed) {
+  const c = choicesFor(r), node = build(`<div class="dr-view">${seg('view', 'Show', [['players', name], ['pull', 'Pull list']])}</div>`);
   const set = view => { c.view = view; markSeg(node, 'view', view); changed(view); };
   node.addEventListener('click', e => { const b = e.target.closest('[data-do="view"]'); if (b) set(b.dataset.v); });
   set(c.view);

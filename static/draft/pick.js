@@ -10,12 +10,12 @@ export const SIDE_NAMES = { corp: 'Corp', runner: 'Runner' };
 const sameLine = (a, b) => !!a && !!b && a.line === b.line && a.index === b.index;
 const ARROWS = { row: '▶', col: '▼' };
 // Taking needs a second tap. One this soon after the first is a double tap, not a decision.
-const DOUBLE_TAP = 350;
+export const DOUBLE_TAP = 350;
 const lineName = l => `${l.line === 'row' ? 'row' : 'column'} ${l.index + 1}`;
 
 /**
  * Draws the screen into el. ctx: { esc, imgUrl, imgLarge }. d: { state, cards, players: [{ name }] }, and in an online draft also
- * me: the player on this device, whose name is "You", and random: the service picks for them. Without me, both use this device.
+ * me: the player on this device, whose name is "You", random: the service picks for them, and sent: a pick is on its way already. Without me, both use this device.
  * The first tap selects, a second one on the same place takes; onPick(pick) is then called, once.
  * -> { pause }: pause(true) while there's no connection. Then you can still select, but not take.
  */
@@ -37,10 +37,7 @@ export function showPick(el, ctx, d, onPick) {
   const slotHtml = i => {
     const code = stage.cards[i], c = cards[code], owner = state.owners[i], taken = owner !== null;
     return `<div class="dr-slot ${taken ? `taken p${owner}` : ''}" data-slot="${i}" ${isGrid ? `style="grid-area:${Math.floor(i / 3) + 2}/${i % 3 + 2}"` : ''}>
-      ${isGrid || watch ? `<button class="dr-card" data-do="zoom" data-code="${code}" aria-label="Enlarge ${esc(c.title)}">${cardFace(ctx, code, c, isGrid ? GRID_SIZES : PACK_SIZES, !isGrid)}</button>`
-        : `<button class="dr-card" data-do="slot" data-i="${i}" aria-pressed="false" aria-label="${esc(c.title)}" ${taken ? 'disabled' : ''}>${cardFace(ctx, code, c, PACK_SIZES, true)}</button>`}
-      ${taken ? `<span class="dr-owner">${name(owner)}</span>` : isGrid || watch ? '' : '<span class="dr-take" aria-hidden="true"></span>'}
-      ${isGrid || watch ? '' : `<button class="dr-zoom" data-do="zoom" data-code="${code}" aria-label="Enlarge ${esc(c.title)}">${ZOOM}</button>`}
+      ${cardButtons(ctx, code, c, { pick: !isGrid && !watch, sizes: isGrid ? GRID_SIZES : PACK_SIZES, lazy: !isGrid, i, owner: taken ? name(owner) : '' })}
     </div>`;
   };
   const handle = l => `<button class="dr-line ${l.line}" data-do="line" data-line="${l.line}" data-index="${l.index}" aria-label="Select ${lineName(l)}" aria-pressed="false"
@@ -60,7 +57,7 @@ export function showPick(el, ctx, d, onPick) {
     <div class="dr-sofar"></div>
   </section>`;
 
-  let paused = false, sent = false, selected = 0;
+  let paused = false, sent = !!d.sent, selected = 0;
   const mark = () => {
     const on = isGrid ? (line ? openSlots(state, line) : []) : slots, ready = isGrid ? on.length > 0 : on.length === turn.count;
     for (const s of el.querySelectorAll('.dr-slot')) {
@@ -89,7 +86,7 @@ export function showPick(el, ctx, d, onPick) {
   const sofar = () => {
     const box = el.querySelector('.dr-sofar');
     const sides = `<div class="seg" role="group" aria-label="Side">${['corp', 'runner'].map(s => `<button data-do="side" data-side="${s}" class="${s === side ? 'on' : ''}" aria-pressed="${s === side}">${SIDE_NAMES[s]}</button>`).join('')}</div>`;
-    box.innerHTML = poolHtml(ctx, d, own, side, { list: typeList(ctx), extra: sides });
+    box.innerHTML = poolHtml(ctx, { codes: poolOf(state, own), cards, name: players[own].name, p: own }, side, { list: typeList(ctx), extra: sides });
   };
   mark();
   sofar();
@@ -143,25 +140,36 @@ const srcset = (ctx, code) => `${ctx.imgUrl(code, 'large')} 300w, ${ctx.imgLarge
 const cardFace = (ctx, code, c, sizes, lazy) => `<span class="ph">${ctx.esc(c.title)}</span><img ${lazy ? 'loading="lazy"' : ''} crossorigin="anonymous"
   sizes="${sizes}" srcset="${srcset(ctx, code)}" src="${ctx.imgUrl(code, 'large')}" alt="">`;
 
+/** A card to tap: to pick it, with a button to enlarge it, or only to enlarge it. owner: who took it already. i: its place, if that's needed. */
+export const cardButtons = (ctx, code, c, { pick, sizes, lazy = true, i = '', owner = '' }) => {
+  const title = ctx.esc(c.title), face = cardFace(ctx, code, c, sizes, lazy), taken = owner ? `<span class="dr-owner">${owner}</span>` : '';
+  if (!pick) return `<button class="dr-card" data-do="zoom" data-code="${code}" aria-label="Enlarge ${title}">${face}</button>${taken}`;
+  return `<button class="dr-card" data-do="slot" data-i="${i}" aria-pressed="false" aria-label="${title}" ${owner ? 'disabled' : ''}>${face}</button>
+    ${taken || '<span class="dr-take" aria-hidden="true"></span>'}<button class="dr-zoom" data-do="zoom" data-code="${code}" aria-label="Enlarge ${title}">${ZOOM}</button>`;
+};
+
 // Older cards have no 750 px image: those fall back to the 300 px one.
-const smallerOnError = box => box.addEventListener('error', e => {
+export const smallerOnError = box => box.addEventListener('error', e => {
   if (e.target.tagName !== 'IMG' || !e.target.srcset) return;
   e.target.removeAttribute('srcset');
   e.target.classList.remove('broken');
 }, true);
 
-/** One player's cards and stats for a side. list(codes, cards, side) gives the HTML of the cards. extra: buttons beside the heading. */
-export function poolHtml(ctx, { state, cards, players }, p, side, { list, extra = '' }) {
-  const { esc } = ctx, codes = poolOf(state, p).filter(c => cards[c].side === side), st = statsFor(codes, cards, side);
+/**
+ * One player's cards and stats for a side. pool: { codes, cards, name, p }, with p for the colour. list(codes, cards, side) gives the HTML of the
+ * cards. extra: buttons beside the heading.
+ */
+export function poolHtml(ctx, { codes: all, cards, name, p }, side, { list, extra = '' }) {
+  const { esc } = ctx, codes = all.filter(c => cards[c].side === side), st = statsFor(codes, cards, side);
   return `<section class="dr-pool p${p}">
-    <div class="dr-pool-head"><h3>${esc(players[p].name)}: ${SIDE_NAMES[side]} <span class="muted">${plural(codes.length)}</span></h3>${extra}</div>
+    <div class="dr-pool-head"><h3>${esc(name)}: ${SIDE_NAMES[side]} <span class="muted">${plural(codes.length)}</span></h3>${extra}</div>
     <div class="dr-stats">${st.roles.map(r => `<span class="${r.need && r.n >= r.need ? 'ok' : ''}"><b>${r.n}${r.need ? `<small>/${r.need}</small>` : ''}</b>${r.label}</span>`).join('')}</div>
     <p class="muted dr-types">${st.types.map(t => `${t.label} ${t.n}`).join(' · ')}</p>
     ${codes.length ? list(codes, cards, side) : '<p class="muted">No cards yet.</p>'}
   </section>`;
 }
 
-const typeList = ({ esc }) => (codes, cards, side) => byType(codes, cards, side).map(g => `<div class="dr-type"><span class="muted">${TYPE_NAMES[g.type]}</span> ${g.cards.map(c =>
+export const typeList = ({ esc }) => (codes, cards, side) => byType(codes, cards, side).map(g => `<div class="dr-type"><span class="muted">${TYPE_NAMES[g.type]}</span> ${g.cards.map(c =>
   `<button data-do="zoom" data-code="${c.code}">${c.n > 1 ? c.n + '× ' : ''}${esc(c.title)}</button>`).join('')}</div>`).join('');
 
 /** The cards by set and in card number order, to fetch them from a collection. ctx.bySet comes from the app. */

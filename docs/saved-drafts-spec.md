@@ -4,7 +4,7 @@ Status: planned, not started. To be built after online drafts are released, see 
 
 ## Goal
 
-Keep the result of a draft, so you can look it up later: what everyone drafted, and when. Delete it when you don't need it any more.
+Keep the result of a draft, so you can look it up later: what was drafted, and when. Delete it when you don't need it any more.
 
 Today the app has one finished draft at a time on this device, plus one online draft. A new one replaces it.
 
@@ -19,7 +19,7 @@ Today the app has one finished draft at a time on this device, plus one online d
 ## What is saved
 
 - the date, the draft type, the players' names, and which player you were in an online draft
-- each player's pool
+- the pools this device knows: both in a grid draft, and only your own in an online draft with normal packs
 
 That's a few kilobytes. The packs and the order of the picks aren't saved, so a saved draft can't be drafted again.
 

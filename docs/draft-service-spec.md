@@ -1,6 +1,6 @@
 # Spec: Draft online with a small service
 
-Status: design agreed, steps 1 to 4 are built: the service with both kinds of drafts, and the app's screens for grid drafts. It only runs on our own computer so far · 2026-12-28
+Status: design agreed, steps 1 to 5 are built: the service and the app's screens, for both kinds of drafts. It only runs on our own computer so far · 2026-12-28
 
 ## Goal
 
@@ -253,6 +253,9 @@ picks, how many packs wait at each seat, the pack in
 front of this player and what they picked. In a grid draft it's the current grid or agenda pack, whose turn it is, and what both picked. Cards of past grids are only in the picks. It's under 10 KB, sending costs nothing on Cloudflare, and reconnecting needs no code of its own. With normal packs nobody gets another
 player's pack or pool, and in no draft what's still to come. The starter pack is sent only once, after joining, because it can be large.
 
+**With every view the service says how many messages of this connection it has dealt with** (`heard`). With normal packs, a view that another player's pick caused can
+arrive while your own pick is still on its way. Without that number the app would take it for the answer, and your pick for refused.
+
 **A phone that silently disappears changes nothing,** so nobody would be told. That's what `look` is for: the app sends it once a minute while its player has
 nothing to pick, and while the host panel is open. That includes players with random picks, and those who have made their own last pick, until the last pick of the whole draft. The service has no timer of its own, and works out who is gone whenever it makes a view.
 
@@ -317,6 +320,7 @@ Each draft has two values: `packs`, written once, with the packs, the starter pa
 An unknown code writes nothing. Storage is only set up when a draft is made.
 
 **Deleting:**
+- With normal packs, a phone that has all 120 cards keeps them, also if the draft ends while others are still picking.
 - After the last pick, the draft is deleted once every player has confirmed that their pool is saved. That includes players with random picks, who may come back
   for it. The host can end the draft at any time.
 - Otherwise an alarm is set for the time when the draft expires. Picks move that time without setting it again, so if it comes too early, it's set once more. It catches its own errors and sets itself again, because Cloudflare gives up after a few
@@ -443,7 +447,7 @@ flood but doesn't stop a patient one.
 
 ## Changes in the app
 
-- *Where you play* gets **Online**, first for grid drafts, later for normal packs. *Picks first* isn't shown then, because the seats are shuffled.
+- *Where you play* gets **Online**, for both draft types. *Picks first* isn't shown then, because the seats are shuffled.
 - New screens for both: join, waiting for players, and the host panel.
 - **Grid draft:** the pick screen that exists, which already hands its pick to whoever drew it. New is what a player sees while the other one picks: the same cards,
   which can be enlarged but not picked, and their own pool instead of the other's.
@@ -453,7 +457,12 @@ flood but doesn't stop a patient one.
   - The finished screen exists too. Its print list and pull list are for what both drafted. Only the player who made the draft set can also print all of it.
 - **Unknown cards:** the pick and finished screens need an "Unknown card" for codes the app doesn't know, on the side of the pack it's in. Today they would fail.
 - **The host's own draft set** shows no pack contents, print list or pull list while it's drafted online, and can't be started on this device. That ends with the last pick or when the draft ends.
-- **Normal packs:** a new pick screen, which can reuse the cards and the enlarged card, and a finished screen with one pool.
+- **Normal packs:** a pick screen of its own.
+  - It shows the pack in front of you, how many more wait, and your own cards. The first tap selects a card, the second takes it.
+  - The *Table* lists everyone by seat: *picking*, *waiting*, or how many packs they have. So you see who holds up the draft. It also says who you pass to in this round.
+  - It's drawn again only when you picked or a new pack comes, so what others do never loses your selection.
+  - The host panel stays open from pick to pick.
+  - The finished screen has only your own cards, with a pull list for two piles. The player who made the draft set can also print all of it.
 - **The app offers online drafts only if it knows a service.** The published address goes into `static/draft/connection.js` in step 7, and until then nothing shows.
 - The Content Security Policy in `index.html` has to allow the service's address, for both `https:` and `wss:`. For a local service, our own server (`main.go` with
   `-draft-service`) adds its address to the page and to the policy, so that exception can't be published.
@@ -473,6 +482,7 @@ The service is in a folder `service/` beside `static/`, so nothing in it is publ
 |---|---|
 | `static/draft/connection.js` | The app's side: where the service is, starting a draft, and the connection with its waits and repeated picks |
 | `static/draft/online.js`, `online-screens.js` | What the device stores of an online draft, and its screens |
+| `static/draft/pack.js` | The pick screen for normal packs. The one for grid drafts is the existing `pick.js` |
 | `static/draft/names.js` | Which names and draft codes are valid. The service uses it too |
 | `service/table.js` | What all drafts share: seats, who is away, random picks on and off, the host, saving pools. No network or storage, so it's testable on its own, like the next two |
 | `service/grid.js` | Grid drafts: checking the draft set, a random pick, and what a player may see. The rules come from the app's own `static/draft/rules.js` |

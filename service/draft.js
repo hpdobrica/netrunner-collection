@@ -160,7 +160,8 @@ export class Draft extends DurableObject {
     for (const [ws, a] of this.open()) if (a.no !== null && ws !== but && (!only || ws === only)) this.tell(ws, a.no);
   }
   tell(ws, no, more = {}) {
-    try { ws.send(JSON.stringify({ view: view(this.draft, this.state, no, this.now()), ...more })); } catch { /* it's closing */ }
+    // heard: how many messages of this connection are done, so the phone knows which of them this answers.
+    try { ws.send(JSON.stringify({ view: view(this.draft, this.state, no, this.now()), heard: ws.deserializeAttachment().count, ...more })); } catch { /* it's closing */ }
   }
 
   /** From now on nothing that this connection still says or does counts. */

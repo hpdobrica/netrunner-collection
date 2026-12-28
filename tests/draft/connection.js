@@ -1,8 +1,9 @@
 // Tests of the app's side of an online draft: static/draft/connection.js and names.js, with a pretended network and clock.
 import { Connection } from '../../static/draft/connection.js';
+import { neighbours, roundName, showPack } from '../../static/draft/pack.js';
 import { codeFrom, codeText, isName, nameFrom } from '../../static/draft/names.js';
-import { joinDraft, leave, openOnline } from '../../static/draft/online.js';
-import { joinScreen } from '../../static/draft/online-screens.js';
+import { current, joinDraft, leave, openOnline, poolsIn } from '../../static/draft/online.js';
+import { joinScreen, onlineScreen } from '../../static/draft/online-screens.js';
 
 const SECOND = 1e3;
 
@@ -30,7 +31,8 @@ class Phone {
     }
     this.now = until;
   }
-  get(picks = 0) { this.ws.onmessage({ data: JSON.stringify({ view: { phase: 'drafting', game: { picks: Array(picks).fill(0) } } }) }); }
+  /** A view arrives. heard: how many messages the service has dealt with, all of them if nothing else is said. */
+  get(picks = 0, heard = this.ws.sent.filter(m => m !== 'ping').length) { this.ws.onmessage({ data: JSON.stringify({ heard, view: { phase: 'drafting', game: { picks: Array(picks).fill(0) } } }) }); }
   pong() { this.ws.onmessage({ data: 'pong' }); }
   hangUp(code = 1006) { this.ws.onclose({ code }); }
   connect(picks) { this.ws.onopen(); this.get(picks); return this; }
@@ -40,27 +42,100 @@ const picks = ws => ws.sent.filter(m => m.type === 'pick');
 export default function connectionTests(test, eq) {
   const connection = (name, fn) => test(`online connection: ${name}`, fn);
 
-  // The page can't tell from its address that a typed code is the draft you're in now.
-  connection('after joining with a typed code, the join page goes on to the draft', async () => {
-    const stored = {}, sockets = [], real = globalThis.WebSocket, address = location.href;
-    const ctx = { esc: t => t, toast() {}, store: { get() {}, set() {} }, load: async k => stored[k], swap: async (k, isSame, v) => isSame(stored[k]) && (stored[k] = v, true) };
-    let screen = null;
-    globalThis.WebSocket = class { constructor() { sockets.push(this); } send() {} close() {} };
+  connection('a view that someone else caused isn\'t the answer to a pick', () => {
+    const p = new Phone().connect(4);
+    p.link.pick({ n: 5, card: '10000' });
+    p.get(4, 1); // someone else picked a moment before
+    eq([!!p.link.pending, p.link.state], [true, 'open']);
+    p.wait(9 * SECOND); p.get(4, 1); p.wait(2 * SECOND);
+    eq(p.link.state, 'lost', 'still no answer after 10 seconds');
+    p.wait(SECOND); p.connect(4);
+    eq(picks(p.ws).map(m => m.card), ['10000'], 'sent again');
+    p.get(4); // the answer, without the pick
+    eq(p.link.pending, null, 'refused');
+  });
+  connection('the pack screen: a second tap takes, once, and not without a connection or as a double tap', () => {
+    const kinds = ['corp', 'corp', 'corp', 'agenda', 'runner', 'runner', 'runner', 'runner'], sent = [], card = title => ({ title, side: 'corp', type: 'ice', roles: [], points: 0 });
+    const player = name => ({ name, connected: true, random: false, away: false });
+    const view = { type: 'normal', players: [player('Ann'), player('Ben'), player('Cleo')], game: { round: 2, rounds: 8, kinds, left: false, pack: ['1', '2'], picks: Array(15).fill('1'), waiting: [1, 3, 0] } };
+    const el = document.createElement('div'), ctx = { esc: t => t, imgUrl: () => 'data:,', imgLarge: () => 'data:,' };
+    const s = showPack(el, ctx, { view, seat: 0, codes: view.game.picks, cards: { 1: card('One'), 2: card('Two') } }, p => sent.push(p));
+    // Events made here have the time they're made at, so waiting is pretended.
+    const tap = (i, time) => { const e = new MouseEvent('click', { bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: time }); el.querySelectorAll('.dr-slot .dr-card')[i].dispatchEvent(e); };
+    tap(0, 1000); tap(0, 1100); tap(1, 2000);
+    s.pause(true); tap(1, 3000);
+    eq(sent, []);
+    s.pause(false); tap(1, 4000); tap(1, 5000); tap(0, 6000); tap(0, 7000);
+    eq(sent, [{ card: '2' }]);
+    eq([el.querySelector('small').textContent, el.querySelector('.dr-table p').textContent], ['Corp pack 2 of 3 · pick 1 of 15', 'You pass to Cleo in this round.']);
+    eq([...el.querySelectorAll('.dr-table small')].map(x => x.textContent), ['picking', '3 packs', 'waiting']);
+    s.update({ ...view, players: view.players.with(2, { ...player('Cleo'), connected: false }), game: { ...view.game, waiting: [2, 2, 0] } });
+    eq([...el.querySelectorAll('.dr-table small')].map(x => x.textContent), ['2 packs', '2 packs', 'waiting, not connected']);
+    eq([4, 5, 8].map(round => roundName({ round, kinds })), ['Agenda pack', 'Runner pack 1 of 4', 'Runner pack 4 of 4']);
+    eq([true, false].map(left => neighbours({ left, waiting: [0, 0, 0] }, 0)), [{ from: 2, to: 1 }, { from: 1, to: 2 }]);
+  });
+  // These share the one online draft of this device, so they're one test.
+  connection('this device\'s draft: joining, the end, and joining again never lose its cards', async () => {
+    const stored = {}, sockets = [], real = globalThis.WebSocket, realConfirm = globalThis.confirm, address = location.href, wait = ms => new Promise(r => setTimeout(r, ms));
+    const until = async (done, what) => { for (let i = 0; i < 300; i++) { if (done()) return; await wait(10); } throw new Error(`never: ${what}`); };
+    let slow = 0, fail = false, asked = 0, screen = null;
+    const ctx = { esc: t => t, toast() {}, store: { get() {}, set() {} }, load: async k => stored[k],
+      swap: async (k, isSame, v) => { await wait(slow); if (fail) throw new Error('full'); return isSame(stored[k]) && (stored[k] = v, true); } };
+    const player = (no, name) => ({ no, name, connected: true, random: false, away: false, saved: false });
+    const view = (phase, picks = 0) => ({ type: 'normal', phase, you: 2, host: 1, players: [player(1, 'Ann'), player(2, 'Ben')],
+      game: phase === 'open' ? null : { rounds: 8, round: 8, pack: null, picks: Array(picks).fill('30075'), waiting: [1, 0] } });
+    const get = (ws, v, more) => ws.onmessage({ data: JSON.stringify({ heard: 1, view: v, ...more }) });
+    const show = text => { screen?.node.remove(); screen = joinScreen(ctx, text); document.body.append(screen.node); screen.update(); };
+    const press = async () => { screen.node.elements.name.value = 'Ben'; screen.node.requestSubmit(); await wait(100); };
+    globalThis.WebSocket = class { constructor() { this.sent = []; sockets.push(this); } send(t) { this.sent.push(JSON.parse(t)); } close() {} };
+    globalThis.confirm = () => { asked++; return true; };
     try {
       await openOnline(ctx, () => screen?.update());
+      // The page can't tell from its address that a typed code is the draft you're in now.
       history.replaceState(null, '', '#draft/join');
-      screen = joinScreen(ctx, '');
-      document.body.append(screen.node);
-      screen.update();
+      show('');
       await joinDraft('k7mf2xqp', 'Ben');
       eq([screen.node.querySelector('.primary').textContent, location.hash], ['Joining…', '#draft/join']);
       sockets[0].onopen();
-      sockets[0].onmessage({ data: JSON.stringify({ view: { phase: 'open', you: 2, host: 1, players: [{ no: 1, name: 'Ann' }, { no: 2, name: 'Ben' }] } }) });
+      get(sockets[0], view('open'), { starter: ['30075'] });
       eq(location.hash, '#draft');
+      // All 120 cards are here, and the draft ends while Ann still picks.
+      get(sockets[0], view('drafting', 120));
+      sockets[0].onclose({ code: 4001 });
+      await until(() => stored.online.over, 'stored that it is over');
+      eq([current().over, stored.online.over, poolsIn(current())[0].codes.length], ['finished', 'finished', 121]);
+      eq(onlineScreen(ctx, () => ({ cards: {} }), () => 'done')[0], 'online/k7mf2xqp/done');
+      // Joining it again only leads back to it.
+      history.replaceState(null, '', '#draft/join');
+      show('k7mf2xqp');
+      await press();
+      eq([location.hash, asked, sockets.length, stored.online.view.game.picks.length], ['#draft', 0, 1, 120]);
+      // Another draft takes its place, after a question. If that can't be stored, nothing is lost.
+      fail = true;
+      show('22222222');
+      await press();
+      eq([asked, current().code, screen.node.querySelector('.primary').disabled, /could not be saved/.test(screen.node.innerText)], [1, 'k7mf2xqp', false, true]);
+      fail = false;
+      await press();
+      eq([asked, current().code, sockets.length], [2, '22222222', 2]);
+      sockets[1].onopen();
+      get(sockets[1], view('drafting', 7));
+      // On to a third one. The old draft still says something while that's being stored.
+      slow = 10;
+      const joining = joinDraft('33333333', 'Ben');
+      get(sockets[1], view('drafting', 8));
+      await joining;
+      sockets[2].onopen();
+      eq([current().view, sockets[2].sent[0].name], [null, 'Ben']);
+      slow = 0;
+      get(sockets[2], view('drafting', 9));
+      sockets[2].onclose({ code: 4001 });
+      eq(current().over, 'ended', 'cards that aren\'t complete');
     } finally {
       await leave();
       screen?.node.remove();
       globalThis.WebSocket = real;
+      globalThis.confirm = realConfirm;
       history.replaceState(null, '', address);
     }
   });

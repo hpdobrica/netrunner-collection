@@ -149,8 +149,9 @@ function comeBack(state, p, ctx) {
   // A phone that went silent has no saved time yet. Saving its return counts as a lost connection, or it could be done without end.
   const silent = p.gone === null, long = longAgo(gone, ctx.now);
   if (p.losses >= MAX.losses || (silent && !long)) return state;
-  // After a long time they get a fresh 5 minutes to pick.
-  return change(state, p.no, { gone: null, losses: p.losses + (silent ? 1 : 0), since: long && p.since !== null ? ctx.now : p.since });
+  const losses = p.losses + (silent ? 1 : 0);
+  // After a long time they get a fresh 5 minutes to pick. At the limit the time stays, or no later one could be saved.
+  return change(state, p.no, { gone: losses < MAX.losses ? null : gone, losses, since: long && p.since !== null ? ctx.now : p.since });
 }
 
 /** The connection of a player closed. Not for one that was replaced by a newer one. last: when it was last heard of. */
@@ -167,8 +168,9 @@ export function left(state, no, last, now) {
 export function restarted(state, ctx) {
   for (const p of state.players) {
     if (!p.id || p.gone !== null || ctx.seen.has(p.no) || state.phase !== 'drafting') continue;
+    const before = state;
     state = lose(state, p, ctx.now);
-    if (p.since !== null) state = change(state, p.no, { since: ctx.now });
+    if (state !== before && p.since !== null) state = change(state, p.no, { since: ctx.now });
   }
   return state;
 }

@@ -2,9 +2,9 @@
 // service, see online.js. Everything in a view was written by others, so names go through esc().
 import { codeFrom, codeText, NAME_LENGTH, nameFrom } from './names.js';
 import * as online from './online.js';
+import { showPack } from './pack.js';
 import { build, copy, plural, setHtml } from './page.js';
 import { showPick } from './pick.js';
-import { currentTurn } from './rules.js';
 
 const NAME = 'draftName'; // the name you used last, on this device
 export const lastName = ctx => { const name = ctx.store.get(NAME); return typeof name === 'string' ? nameFrom(name) : ''; };
@@ -12,8 +12,8 @@ export const keepName = (ctx, name) => ctx.store.set(NAME, name);
 
 const linkTo = code => `${location.origin}${location.pathname}#draft/join/${code}`;
 
-/** The state of a finished or running online draft for rules.js. */
-export const stateOf = ({ view, starter }) => ({ ...view.game, starter });
+/** The state of a running online grid draft for rules.js. */
+const stateOf = ({ view, starter }) => ({ ...view.game, starter });
 /** The players for the pick and finished screens. "You took…", "You picked first" */
 export const playersIn = view => view.players.map(p => ({ name: p.no === view.you ? 'You' : p.name }));
 
@@ -40,17 +40,17 @@ export function onlineScreen(ctx, data, finished) {
   const id = `online/${r.code}`;
   if (r.joining) return [`join/${r.code}`, () => joinScreen(ctx, r.code)];
   if (r.over && r.over !== 'finished') return [`${id}/${r.over}`, () => overScreen(ctx, r)];
-  if (r.view?.phase === 'finished') return [`${id}/done`, finished, true];
+  if (r.over || r.view?.phase === 'finished') return [`${id}/done`, finished, true];
   if (state === 'stopped' && why === 'elsewhere') return [`${id}/elsewhere`, () => elsewhereScreen()];
   if (!r.view) return [`${id}/connecting`, () => connectingScreen(ctx, r)];
   if (r.view.phase !== 'drafting') return [`${id}/waiting`, () => waitingScreen(ctx, r.code)];
-  const { game } = r.view, me = online.seatOf(r.view), mine = currentTurn(game).player === me;
+  const { game } = r.view, me = online.seatOf(r.view), mine = online.canPick(r.view);
   // Drawn again only when something about the pick changed, or a selection would be lost. tries: after a refused pick it's drawn again too.
-  const pick = `${id}/pick/${game.picks.length}/${r.view.players[me].random}`, { pending } = online.link();
+  const pick = `${id}/pick/${game.picks.length}/${r.view.players[me].random}/${mine}`, { pending } = online.link();
   if (pick !== tried.pick) tried = { pick, tries: 0, pending: false };
   if (tried.pending && !pending) tried.tries++;
   tried.pending = pending;
-  return [`${pick}/${tried.tries}`, () => pickScreen(ctx, data, r), mine];
+  return [`${pick}/${tried.tries}`, () => pickScreen(ctx, data, r), mine && !online.isPanelOpen()];
 }
 let tried = {};
 
@@ -72,7 +72,8 @@ function playersHtml({ esc }, view, buttons) {
     ${buttons && p.no !== view.you ? buttons(p) : ''}</li>`).join('')}</ul>`;
 }
 const isHost = view => view.host === view.you;
-const nameOf = (view, no) => view.players.find(p => p.no === no)?.name ?? '';
+/** A player's name, or null for an empty seat. */
+const nameOf = (view, no) => view.players.find(p => p.no === no)?.name ?? null;
 const randomButton = p => p.away ? `<button data-do="random" data-no="${p.no}">Turn on random picks</button>` : '';
 
 /** What the buttons of all these screens do. */
@@ -85,7 +86,8 @@ function actions(ctx) {
     continue: () => online.say('continue'),
     remove: b => {
       const player = +b.dataset.no;
-      if (confirm(`Remove ${nameOf(view(), player)}? The draft is then closed to new players.`)) online.say('remove', { player });
+      const name = nameOf(view(), player);
+      if (confirm(name === null ? 'Remove this empty seat? Its packs aren\'t used then. This can\'t be undone.' : `Remove ${name}? The draft is then closed to new players.`)) online.say('remove', { player });
     },
     random: b => {
       const player = +b.dataset.no;
@@ -112,11 +114,13 @@ function listen(node, ctx) {
   node.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) acts[b.dataset.do]?.(b); });
 }
 
-/** The host panel during and after the draft, closed at first. -> { node, update } */
-export function hostPanel(ctx) {
+/** The host panel during and after the draft, closed at first. keep: open if it was open before. -> { node, update } */
+export function hostPanel(ctx, keep = false) {
   const node = build('<details class="dr-part dr-host"><summary>Host panel</summary><div></div></details>');
-  online.setPanelOpen(false);
-  node.addEventListener('toggle', () => { online.setPanelOpen(node.open); if (node.open && online.current()?.view.phase === 'drafting') online.say('look'); });
+  // The next pick is a new screen, but the panel stays as it was.
+  node.open = keep && online.isPanelOpen();
+  online.setPanelOpen(node.open);
+  node.addEventListener('toggle', () => { const was = online.isPanelOpen(); online.setPanelOpen(node.open); if (node.open && !was && online.current()?.view.phase === 'drafting') online.say('look'); });
   listen(node, ctx);
   return { node, update() {
     const { view, over } = online.current();
@@ -157,9 +161,10 @@ export function joinScreen(ctx, text) {
     const wanted = codeFrom(code.value), you = nameFrom(name.value), r = online.current();
     problem = !wanted ? 'A draft code has 8 letters and digits, such as k7mf-2xqp.' : !you ? 'Enter your name.' : '';
     if (problem) return update();
+    // Joining a finished draft again would delete its cards here, and the service has deleted them too.
+    if (r?.code === wanted && online.isHere(r)) { location.hash = '#draft'; return; }
     if (r?.code && r.code !== wanted && !confirm(r.over || r.view?.phase === 'finished' ? 'Join this draft? The cards of your last online draft are then deleted from this device, so copy the lists first.'
       : `You're still in the draft ${codeText(r.code)}. Leave it and join this one?`)) return;
-    if (r?.code === wanted && r.view && !r.over) { location.hash = '#draft'; return; }
     keepName(ctx, you);
     try { await online.joinDraft(wanted, you); } catch (err) { problem = `The draft could not be saved on this device, so you didn't join: ${err.message}`; update(); }
   });
@@ -180,13 +185,16 @@ function connectingScreen(ctx, r) {
   return { node, update: () => setHtml(node.querySelector('[data-part="connection"]'), connectionHtml()) };
 }
 
+/** Whether empty seats can be removed: a grid draft always has 2 players, and any other at least 2. */
+const canShrink = view => view.type !== 'grid' && view.players.length > 2;
+
 function waitingScreen(ctx, code) {
   const node = build(`<section class="dr-set"><div class="dr-head"><h1>Online draft</h1><div data-part="out"></div></div>
     <div data-part="connection"></div>
     <section class="dr-part"><h2>Draft code</h2><p class="dr-code">${codeText(code)}</p>
-      <p class="muted" data-part="share">Send the link to the other player, or let them enter the code: Draft tab, Join an online draft. Whoever has it can join, so only share it with them.</p>
+      <p class="muted" data-part="share">Send the link to the other ${online.current().view.type === 'grid' ? 'player' : 'players'}, or let them enter the code: Draft tab, Join an online draft. Whoever has it can join, so only share it with them.</p>
       <p class="row"><button data-do="copy-link">Copy link</button>${navigator.share ? ' <button data-do="share">Share…</button>' : ''}</p></section>
-    <section class="dr-part"><h2>Players</h2><div data-part="players"></div><div data-part="host"></div></section></section>`);
+    <section class="dr-part"><h2 data-part="count"></h2><div data-part="players"></div><div data-part="host"></div></section></section>`);
   const part = name => node.querySelector(`[data-part="${name}"]`);
   listen(node, ctx);
   function update() {
@@ -194,12 +202,13 @@ function waitingScreen(ctx, code) {
     part('share').hidden = !host;
     setHtml(part('connection'), connectionHtml());
     setHtml(part('out'), host ? '<button class="danger" data-do="end">End draft</button>' : '<button class="danger" data-do="leave">Leave draft</button>');
-    setHtml(part('players'), playersHtml(ctx, view, host && (p => p.name === null ? '' : `<button data-do="remove" data-no="${p.no}">Remove</button>`)));
+    part('count').textContent = view.type === 'grid' ? 'Players' : `Players: ${view.players.length - empty} of ${view.players.length}`;
+    setHtml(part('players'), playersHtml(ctx, view, host && (p => p.name !== null ? `<button data-do="remove" data-no="${p.no}">Remove</button>` : canShrink(view) ? `<button data-do="remove" data-no="${p.no}">Remove seat</button>` : '')));
     setHtml(part('host'), `<p class="muted" role="status">${empty ? `Waiting for ${empty === 1 ? 'another player' : `${empty} players`}.` : host ? 'Everyone is here.' : `Waiting for ${ctx.esc(nameOf(view, view.host))} to start the draft.`}
       ${view.phase === 'closed' ? 'The draft is closed to new players.' : ''}</p>
       ${host ? `<p class="row"><button class="primary" data-do="start" ${empty || offline ? 'disabled' : ''}>Start draft</button>
         ${view.phase === 'open' ? '<button data-do="close">Close to new players</button>' : '<button data-do="open">Open to new players</button>'}</p>
-        <p class="muted small">The seats are shuffled when the draft starts, which decides who picks first.</p>` : ''}`);
+        <p class="muted small">The seats are shuffled when the draft starts, which decides ${view.type === 'grid' ? 'who picks first' : 'who passes to whom'}.${empty && canShrink(view) ? ' It can start once every seat is taken, so remove the seats you don\'t need.' : ''}</p>` : ''}`);
   }
   return { node, update };
 }
@@ -208,24 +217,29 @@ function waitingScreen(ctx, code) {
 
 function pickScreen(ctx, data, r) {
   const { esc } = ctx, node = build(`<div><div data-part="notes" class="dr-notes"></div><div></div><p class="dr-foot"><button class="danger" data-do="leave">Leave draft</button></p></div>`);
-  const notes = node.firstElementChild, panel = hostPanel(ctx), me = online.seatOf(r.view);
+  const notes = node.firstElementChild, panel = hostPanel(ctx, true), me = online.seatOf(r.view), isGrid = r.view.type === 'grid';
   node.lastElementChild.before(panel.node);
-  const screen = showPick(notes.nextElementSibling, ctx, { state: stateOf(r), cards: data().cards, players: playersIn(r.view), me, random: r.view.players[me].random },
-    ({ player, ...take }) => { online.pick(take); online.link().pending || ctx.toast('Not connected. Try again in a moment.'); });
+  const box = notes.nextElementSibling, { cards } = data();
+  const send = ({ player, ...take }) => { online.pick(take); online.link().pending || ctx.toast('Not connected. Try again in a moment.'); };
+  // showPack puts names in as they are.
+  const safe = view => ({ ...view, players: view.players.map(p => ({ ...p, name: esc(p.name) })) });
+  const screen = isGrid ? showPick(box, ctx, { state: stateOf(r), cards, players: playersIn(r.view), me, random: r.view.players[me].random, sent: online.link().pending }, send)
+    : showPack(box, ctx, { view: safe(r.view), seat: me, codes: online.poolsIn(r)[0].codes, cards, sent: online.link().pending }, send);
   listen(notes, ctx);
   listen(node.lastElementChild, ctx);
 
   function notesHtml({ view }) {
     const you = view.players[me], others = view.players.filter(p => p.no !== view.you), out = [connectionHtml()];
-    if (you.random) {
+    if (you.random && !online.isComplete(view)) {
       out.push(`<div class="banner borrow"><b>Random picks are on for you.</b> The service picks for you, because you were away.
         ${view.continues > 0 ? `<span class="row"><button class="primary" data-do="continue">Continue picking</button></span>` : 'You came back too often to end them again, so you can only watch.'}</div>`);
     }
     for (const p of others) {
       const name = `<b>${esc(p.name)}</b>`;
-      if (p.random) out.push(`<p class="banner">${name} has random picks, until they come back and continue.</p>`);
+      // With normal packs, the list of the table shows the other cases.
+      if (p.random && isGrid) out.push(`<p class="banner">${name} has random picks, until they come back and continue.</p>`);
       else if (p.away) out.push(`<div class="banner borrow">${name} has been away for 5 minutes. ${isHost(view) ? `<span class="row">${randomButton(p)}</span>` : 'The host can turn on random picks for them.'}</div>`);
-      else if (!p.connected) out.push(`<p class="banner">${name} isn't connected right now.</p>`);
+      else if (!p.connected && isGrid) out.push(`<p class="banner">${name} isn't connected right now.</p>`);
     }
     return out.join('');
   }
@@ -234,6 +248,7 @@ function pickScreen(ctx, data, r) {
     // Without a connection we don't know about the others.
     setHtml(notes, online.link().state === 'open' ? notesHtml(now) : connectionHtml());
     screen.pause(online.link().state !== 'open');
+    screen.update?.(safe(now.view));
     panel.update();
   }
   return { node, update };

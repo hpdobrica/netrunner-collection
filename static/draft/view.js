@@ -14,7 +14,7 @@ import { inPersonSection, printDialog, pullSection, viewSwitch } from './print.j
 import { allCards, pilesOf, starterText } from './lists.js';
 import { codeFrom, NAME_LENGTH, nameFrom } from './names.js';
 import * as online from './online.js';
-import { hostPanel, joinScreen, keepName, lastName, onlineScreen, playersIn, PRIVACY, startProblem, stateOf } from './online-screens.js';
+import { hostPanel, joinScreen, keepName, lastName, onlineScreen, playersIn, PRIVACY, startProblem } from './online-screens.js';
 import { build, copy, setHtml } from './page.js';
 
 const KEY = 'draft';
@@ -62,10 +62,7 @@ async function loadCardFile() {
 function data() {
   const { ctx } = host, { cards: facts, unknown } = withFacts(file, ctx.printings()), cards = cardInfo(file, facts);
   for (const p of saver.record?.packs || []) for (const code of p.cards) addUnknown(cards, code, p.kind);
-  const { view, starter = [] } = online.current() || {}, stages = view?.game?.stages || [];
-  for (const code of starter) addUnknown(cards, code, 'corp');
-  for (const s of stages) for (const code of s.cards) if (code) addUnknown(cards, code, s.kind);
-  for (const p of view?.game?.picks || []) for (const code of p.cards) addUnknown(cards, code, stages[p.stage].kind);
+  online.addUnknownIn(cards, online.current() || {});
   // The app goes by the printing it knows.
   const codeOf = new Map(Object.entries(cards).map(([code, c]) => [c.printing, code]));
   const copies = new Map([...ctx.copiesOf([...codeOf.keys()])].map(([printing, c]) => [codeOf.get(printing), c]));
@@ -94,7 +91,7 @@ function show() {
   const { el, ctx } = host, r = saver.record;
   const joinPage = online.available && ctx.page?.match(/^join(?:\/(.*))?$/);
   // After joining, or with the link to the draft you're in, it's the draft's turn.
-  if (joinPage && online.current()?.code === codeFrom(joinPage[1] || '') && !online.current().joining && !online.current().over) {
+  if (joinPage && online.current()?.code === codeFrom(joinPage[1] || '') && !online.current().joining && online.current().over !== 'ended' && online.current().over !== 'removed') {
     if (el.isConnected) location.replace('#draft'); // you may be on another tab of the app by now
     return;
   }
@@ -164,8 +161,9 @@ const PAGES = { limits: () => limitsScreen(host.ctx, data), slots: () => slotsSc
 function setPage(r) {
   const { ctx } = host, { esc } = ctx, grid = r.type === 'grid', what = grid ? 'grids' : 'packs';
   const n = kind => r.packs.filter(p => p.kind === kind).length;
-  let place = grid ? remembered(ctx).place : 'person', starting = false, problem = '';
+  let { place } = remembered(ctx), starting = false, problem = '';
   if (place === 'online' && !online.available) place = 'device';
+  if (place === 'device' && !grid) place = 'person';
   const node = build(`<section class="dr-set">
     <div class="dr-head"><h1>${titleOf(r)}</h1><button class="danger" data-do="abandon">Abandon draft</button></div>
     <p>${n('corp')} Corp ${what}, ${n('agenda')} agenda packs and ${n('runner')} Runner ${what}.${r.starter?.length ? ` Each player also gets a starter pack: ${esc(starterText(r.starter, data().cards))}.` : ''}<br>
@@ -174,7 +172,7 @@ function setPage(r) {
     <section class="dr-part"><h2>Where you play</h2>
       <div class="dr-mode">
         <label class="check ${grid ? '' : 'muted'}"><input type="radio" name="place" value="device" ${place === 'device' ? 'checked' : ''} ${grid ? '' : 'disabled'}> On this device${grid ? '' : ' (Not available yet)'}</label>
-        ${online.available ? `<label class="check ${grid ? '' : 'muted'}"><input type="radio" name="place" value="online" ${place === 'online' ? 'checked' : ''} ${grid ? '' : 'disabled'}> Online${grid ? '' : ' (Not available yet)'}</label>` : ''}
+        ${online.available ? `<label class="check"><input type="radio" name="place" value="online" ${place === 'online' ? 'checked' : ''}> Online</label>` : ''}
         <label class="check"><input type="radio" name="place" value="person" ${place === 'person' ? 'checked' : ''}> In person</label></div>
       <div data-part="start">
         <div class="dr-players">${[0, 1].map(p => `<div><input type="text" data-name="${p}" maxlength="20" autocomplete="off" placeholder="${defaultName(p)}" aria-label="Name of player ${p + 1}" value="${esc(r.names[p])}">
@@ -183,8 +181,8 @@ function setPage(r) {
         <p><button class="primary" data-do="start">Start draft</button></p>
       </div>
       <form data-part="online">
-        <p class="muted">Each player picks on their own phone or computer. You get a code for the other player. It needs an internet connection.</p>
-        <label class="dr-seed">Your name<input type="text" name="you" maxlength="${NAME_LENGTH}" autocomplete="off" value="${esc(lastName(ctx))}"><small>The other player sees it.</small></label>
+        <p class="muted">Each player picks on their own phone or computer. You get a code for the other ${r.players > 2 ? 'players' : 'player'}. It needs an internet connection.</p>
+        <label class="dr-seed">Your name<input type="text" name="you" maxlength="${NAME_LENGTH}" autocomplete="off" value="${esc(lastName(ctx))}"><small>The other ${r.players > 2 ? 'players see' : 'player sees'} it.</small></label>
         <p class="muted">${PRIVACY}</p>
         <div data-part="problem"></div>
         <p><button class="primary">Start online draft</button></p>
@@ -256,7 +254,7 @@ function pickPage(r) {
 /* ---------- 4. finished ---------- */
 
 function donePage(r) {
-  const screen = finishedScreen({ r, state: r.draft, players: playersOf(r), whole: () => allCards(r),
+  const screen = finishedScreen({ r, pools: [0, 1].map(player => ({ player, codes: poolOf(r.draft, player) })), players: playersOf(r), whole: () => allCards(r),
     buttons: '<button data-do="again">Draft again</button> <button class="danger" data-do="new">New draft set</button>' });
   screen.node.addEventListener('click', e => {
     const what = e.target.closest('[data-do]')?.dataset.do;
@@ -268,8 +266,8 @@ function donePage(r) {
 
 /** The end of an online draft. Only the player who made the draft set can also print all of it. */
 function onlineDonePage() {
-  const { ctx } = host, now = online.current(), { view, code } = now, set = saver.record?.id === now.set ? saver.record : null, me = online.seatOf(view);
-  const screen = finishedScreen({ r: { id: `online-${code}`, type: view.type, seed: code, useDecks: false }, state: stateOf(now), players: playersIn(view), me,
+  const { ctx } = host, now = online.current(), { view, code } = now, set = saver.record?.id === now.set ? saver.record : null;
+  const screen = finishedScreen({ r: { id: `online-${code}`, type: view.type, seed: code, useDecks: false }, pools: online.poolsIn(now), players: playersIn(view),
     whole: set && (() => allCards(set)), buttons: '<button class="danger" data-do="close-draft">Close draft</button>' });
   const { node, update } = screen, notes = build('<div></div>'), panel = hostPanel(ctx);
   node.querySelector('.dr-head').after(notes);
@@ -288,26 +286,26 @@ function onlineDonePage() {
 }
 
 /**
- * What everyone drafted. r: { id, type, seed, useDecks }, for the print list. whole: gives all cards of the draft set, or null if it isn't
- * here. buttons: HTML beside the title. me: the player on this device, who comes first.
+ * What was drafted. r: { id, type, seed, useDecks }, for the print list. pools: [{ player, codes }], in the order to show them. In an online draft
+ * with normal packs it's only yours. whole: gives all cards of the draft set, or null if it isn't here. buttons: HTML beside the title.
  */
-function finishedScreen({ r, state, players, whole, buttons, me = 0 }) {
-  const { ctx } = host, order = [me, 1 - me], pools = order.flatMap(p => ['corp', 'runner'].map(side => ({ p, side })));
+function finishedScreen({ r, pools, players, whole, buttons }) {
+  const { ctx } = host, both = pools.length > 1, sides = pools.flatMap(({ codes }, i) => ['corp', 'runner'].map(side => ({ codes, side, p: i })));
   const node = build(`<section class="dr-result">
     <div class="dr-head"><h1>Draft finished</h1>
       <div>${buttons}</div></div>
     <p class="muted">Build a Corp and a Runner deck of at least 40 cards each, with any influence and at most 3 copies of a card. A 40–44 card Corp deck needs 18–19 agenda points. Identities: The Syndicate and The Catalyst.</p>
     <div data-part="players">
       <p class="muted">Cards are listed by set and card number, so you can fetch them. If your collection here has a card, its set is the one you own it from.</p>
-      <div class="dr-cols">${'<div><div data-pool></div><div data-pool></div></div>'.repeat(2)}</div>
+      <div class="dr-cols">${both ? '<div><div data-pool></div><div data-pool></div></div>'.repeat(2) : '<div data-pool></div>'.repeat(2)}</div>
     </div>
   </section>`);
-  const print = printDialog(ctx, r, data, all => all && whole ? whole() : [0, 1].flatMap(p => poolOf(state, p)), !!whole);
-  const pull = pullSection(ctx, r, data, { piles: pilesOf(order.map(p => poolOf(state, p)), order.map(p => players[p]), data().cards),
-    intro: 'Go through your collection once, and make four piles: a Corp and a Runner pile for each player.' });
+  const print = printDialog(ctx, r, data, all => all && whole ? whole() : pools.flatMap(p => p.codes), !!whole);
+  const pull = pullSection(ctx, r, data, { piles: pilesOf(pools.map(p => p.codes), pools.map(p => players[p.player]), data().cards),
+    intro: `Go through your collection once, and make ${both ? 'four piles: a Corp and a Runner pile for each player' : 'two piles, for Corp and Runner'}.` });
   const byPlayer = node.querySelector('[data-part="players"]');
   byPlayer.after(pull.node);
-  byPlayer.before(print.button, viewSwitch(r, view => {
+  byPlayer.before(print.button, viewSwitch(r, both ? 'By player' : 'Your cards', view => {
     byPlayer.hidden = view !== 'players';
     pull.node.hidden = view !== 'pull';
   }));
@@ -316,8 +314,8 @@ function finishedScreen({ r, state, players, whole, buttons, me = 0 }) {
   function update() {
     const { cards, bySet } = data(), list = setList({ ...ctx, bySet });
     node.querySelectorAll('[data-pool]').forEach((box, i) => {
-      const { p, side } = pools[i];
-      setHtml(box, poolHtml(ctx, { state, cards, players }, p, side, { list, extra: `<button data-do="copy" data-p="${p}" data-side="${side}">Copy list</button>` }));
+      const { p, side, codes } = sides[i], { name } = players[pools[p].player];
+      setHtml(box, poolHtml(ctx, { codes, cards, name, p }, side, { list, extra: `<button data-do="copy" data-p="${p}" data-side="${side}">Copy list</button>` }));
     });
     pull.update();
     print.update();
@@ -326,7 +324,7 @@ function finishedScreen({ r, state, players, whole, buttons, me = 0 }) {
   byPlayer.addEventListener('click', e => {
     const b = e.target.closest('[data-do]'), what = b?.dataset.do;
     if (what === 'zoom') zoom(ctx, data().cards, b.dataset.code);
-    if (what === 'copy') copy(ctx, b.closest('.dr-pool').querySelector('h3').textContent, cardList(poolOf(state, +b.dataset.p), data().cards, b.dataset.side));
+    if (what === 'copy') copy(ctx, b.closest('.dr-pool').querySelector('h3').textContent, cardList(pools[+b.dataset.p].codes, data().cards, b.dataset.side));
   });
   return { node, update };
 }
