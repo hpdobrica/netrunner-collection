@@ -20,6 +20,8 @@ let opened = null, queue = Promise.resolve();
 let unsaved = false; // the last view couldn't be stored
 let ending = false;  // you ended the draft yourself
 
+export { checkService } from './connection.js';
+
 /** Online drafts are offered: the app knows a draft service. */
 export const available = !!SERVICE;
 export const current = () => record;

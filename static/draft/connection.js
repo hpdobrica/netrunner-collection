@@ -2,11 +2,24 @@
 // in docs/draft-service-spec.md. No page or storage access.
 
 // The address of the draft service. Without one, the app doesn't offer online drafts. While developing, the local server gives one: see README.
-const PUBLISHED = '';
+const PUBLISHED = 'https://netrunner-draft-api.dobrica.sh';
 export const SERVICE = globalThis.document?.querySelector('meta[name="draft-service"]')?.content || PUBLISHED;
 
 /** 128 random bits as text: a device ID or a draft key. */
 export const randomKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+/** Asks whether a draft could be started now. -> null, or { problem } with 'offline', or 'wait', 'off' or 'unreachable' as in startDraft. */
+export async function checkService(ask = (...a) => fetch(...a)) {
+  if (globalThis.navigator?.onLine === false) return { problem: 'offline' };
+  try {
+    const res = await ask(`${SERVICE}/v1/status`, { cache: 'no-store', signal: AbortSignal.timeout(10e3) });
+    if (res.ok) return null;
+    if (res.status === 429) return { problem: 'wait', wait: (await res.json()).wait };
+    return { problem: res.status === 503 ? 'off' : 'unreachable' };
+  } catch {
+    return { problem: 'unreachable' }; // also over Cloudflare's daily limit: the app can't read its error pages
+  }
+}
 
 /**
  * Asks the service to start a draft. r: the record of the draft set. -> { code }, or { problem } with 'taken' (try again with another key),

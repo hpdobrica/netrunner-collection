@@ -107,7 +107,7 @@ serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open h
 To try the service itself, install Node.js, run `npm install` and `npx wrangler dev` in `service/`, and open http://localhost:8766/tests/service/. It has two phones side by
 side and checks to run. `node crash.mjs` in `tests/service/` kills the service during a draft and tries its limits.
 To try online drafts in the app, run the service, and then `go run . -dev -port 8768 -draft-service http://127.0.0.1:8787`. The app has separate storage at http://localhost:8768 and
-http://127.0.0.1:8768, so with both open you have two players. Without `-draft-service` the app doesn't offer online drafts yet.
+http://127.0.0.1:8768, so with both open you have two players. Without `-draft-service` the app uses the published service.
 The tests of the draft set generator are there too: the random numbers, the card file, and a separate checker of all pack rules.
 They get the card data from NetrunnerDB, so they need the internet, and take
 a few minutes. Add `?seeds=10` to the address to check more draft sets, or `?only=copy limits` to run the tests with that in their name. `speed.html` measures how long making a draft set takes.

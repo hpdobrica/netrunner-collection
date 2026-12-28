@@ -59,6 +59,13 @@ async function start(request, env, address, answer) {
   return there === 'other' ? answer(409, { error: 'Try again with a new key.' }) : answer(201, { code });
 }
 
+/** Whether a draft could be started now. It asks the gate, because over a daily limit this script can still answer when drafts can't. */
+async function status(env, address, answer) {
+  if (env.NEW_DRAFTS !== 'on') return answer(503, { error: 'New drafts are switched off.' });
+  const wait = await env.GATE.getByName('gate').wait(address);
+  return wait ? answer(429, { error: 'Too many new drafts.', wait }, { 'Retry-After': String(wait) }) : answer(200, {});
+}
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url), origin = request.headers.get('Origin'), ok = allowed(origin, env);
@@ -70,6 +77,7 @@ export default {
       const address = counted(request.headers.get('CF-Connecting-IP') || 'unknown');
       if (!(await env.REQUESTS.limit({ key: address })).success) return answer(429, { error: 'Too many requests.', wait: 60 }, { 'Retry-After': '60' });
       if (pathname === '/v1/drafts') return request.method === 'POST' ? await start(request, env, address, answer) : answer(405, { error: 'POST only.' });
+      if (pathname === '/v1/status') return request.method === 'GET' ? await status(env, address, answer) : answer(405, { error: 'GET only.' });
       const code = pathname.match(/^\/v1\/drafts\/([2-9a-z]{8})\/live$/)?.[1];
       if (!code) return answer(404, { error: 'Nothing here.' });
       if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return answer(426, { error: 'WebSocket only.' });

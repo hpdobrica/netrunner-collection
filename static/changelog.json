@@ -1,9 +1,10 @@
 {
-  "checked": "2026-12-28.5",
+  "checked": "2026-12-28.6",
   "entries": [
     {
       "date": "2026-12-28",
       "new": [
+        { "v": "2026-12-28.6", "text": "**Online drafts.** Draft with friends, each on your own phone or computer: a grid draft for 2 players, or normal packs for 2 to 10. Share a code, and they can join." },
         { "v": "2026-12-28.3", "text": "**Saved drafts.** Save a finished draft to look up its cards later. Saved drafts are part of your backups." }
       ],
       "improved": [],

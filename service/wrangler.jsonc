@@ -4,9 +4,11 @@
   "main": "worker.js",
   // Not before 2026-02-24: from then on deleteAll() deletes the alarm too. From 2026-04-07 on, closing a connection is answered by itself.
   "compatibility_date": "2026-06-01",
-  // Neither of the addresses that Cloudflare gives by itself: they would be a way around the domain's rules. The real one is added in step 4.
+  // Neither of the addresses that Cloudflare gives by itself: they would be a way around the domain's rules.
   "workers_dev": false,
   "preview_urls": false,
+  // Cloudflare makes the DNS record and the certificate for it when it's published.
+  "routes": [{ "pattern": "netrunner-draft-api.dobrica.sh", "custom_domain": true }],
   // Wrangler sends no usage data to Cloudflare.
   "send_metrics": false,
   // No logs, so no codes or internet addresses are kept.

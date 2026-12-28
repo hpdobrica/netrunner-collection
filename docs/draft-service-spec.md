@@ -177,7 +177,7 @@ If the host is away after the start, the service makes a random other player the
 
 ## The interface
 
-Two addresses, and one open connection (WebSocket) per device during the draft.
+Three addresses, and one open connection (WebSocket) per device during the draft.
 
 ### `POST /v1/drafts`: start a draft
 
@@ -223,7 +223,12 @@ shows "Unknown card" if it finds none.
 | `503` | New drafts are switched off |
 
 `500` is only for our own mistakes. Every answer has the CORS headers, errors too, and `OPTIONS` is answered, or the app couldn't read them. Cloudflare's own
-error pages don't have them, so the app shows anything it can't read as "Online drafts aren't available right now".
+error pages don't have them, so the app shows anything it can't read as "Online drafting isn't available right now".
+
+### `GET /v1/status`: can a draft be started?
+
+`200` if this address could start a draft now, otherwise the same answers as above: `429`, `503` or an error. It asks the gate, because over a daily limit of the Durable Objects the
+Worker still answers when drafts can't run. It writes nothing. The app asks it when you choose *Online*.
 
 ### `GET /v1/drafts/{code}/live`: take part
 
@@ -413,7 +418,7 @@ Their `look` messages are 90 at most. They wake the object, but it only counts a
 **The worst case is a flood of requests, or drafts that use up the rows.** Refused requests count towards the 100,000 too, and no code of ours can change that. Then:
 - Cloudflare answers with errors until midnight UTC. The free plan has no charge for extra use: it stops.
 - Drafts in progress pause. Their picks are stored, and 3 days of life are long enough to outlast it.
-- The app shows "Online drafts aren't available right now". Everything else works, because it doesn't need the service.
+- The app shows "Online drafting isn't available right now". Everything else works, because it doesn't need the service.
 
 **On from the start:** the domain's one free rate limiting rule, for paths that begin with `/v1/`. It blocks an address for 10 seconds at a time, so it slows down a
 flood but doesn't stop a patient one.
@@ -463,9 +468,11 @@ flood but doesn't stop a patient one.
   - It's drawn again only when you picked or a new pack comes, so what others do never loses your selection.
   - The host panel stays open from pick to pick.
   - The finished screen has only your own cards, with a pull list for two piles. The player who made the draft set can also print all of it.
-- **The app offers online drafts only if it knows a service.** The published address goes into `static/draft/connection.js` in step 7, and until then nothing shows.
+- **The app offers online drafts only if it knows a service.** The published address is in `static/draft/connection.js`, so the service is published before the app.
 - The Content Security Policy in `index.html` has to allow the service's address, for both `https:` and `wss:`. For a local service, our own server (`main.go` with
   `-draft-service`) adds its address to the page and to the policy, so that exception can't be published.
+- **If the service isn't available,** the app says so as soon as you choose *Online*, with *Check again*, and you can't start a draft. It asks only when you choose *Online* or start or join a draft,
+  so people who don't draft online never use up the daily limits. During a draft it says that it isn't connected, and keeps trying.
 - **Leave draft** forgets the draft on this device. The others go on, and the same code leads back to it.
 - New files are added to the list in `static/sw.js`.
 - On an iPhone, the link opens in the browser, which doesn't share its storage with the installed app. So the page also suggests entering the code in the app.
@@ -492,6 +499,7 @@ The service is in a folder `service/` beside `static/`, so nothing in it is publ
 | `service/worker.js` | Addresses, allowed origins, size limits |
 | `service/wrangler.jsonc` | The setup for Cloudflare, with the limit of requests and the switch for new drafts |
 | `tests/draft/online.js`, `normal.js`, `service.js`, `connection.js` | Tests of the rules of both kinds, of the service with a small stand-in for Cloudflare (`fake-cloudflare.js`), and of the app's connection, with a clock the test sets |
+| `service/publish.mjs` | Publishes the service. The steps are in [Publishing the draft service](publishing-the-draft-service.md) |
 | `service/package.json`, `package-lock.json` | Only for `wrangler`, with its exact version |
 | `tests/service/` | A page with two phones side by side for the real service, with checks that run against it, and `crash.mjs`, which kills it during a draft and tries its limits |
 
@@ -546,8 +554,8 @@ older than the service: a change that would break them gets `/v2`.
 3. **The screens in the app,** against the local service.
 4. **The rules of normal packs and their tests,** then the service locally with 10 connections.
 5. **The screens for normal packs,** against the local service.
-6. **Publish the service** in the existing Cloudflare account, and try both kinds with real phones.
-7. **Release both in the app,** with a changelog line, after a real draft with several players.
+6. **Publish the service** in the existing Cloudflare account, as described in [Publishing the draft service](publishing-the-draft-service.md), and try both kinds from our own computer.
+7. **Release both in the app,** with a changelog line. Then try both with real phones on mobile data: the service answers only the published app.
 
 [Saved drafts](saved-drafts-spec.md) are built too, before publishing.
 

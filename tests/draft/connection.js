@@ -1,6 +1,6 @@
 // Tests of the app's side of an online draft: static/draft/connection.js and names.js, with a pretended network and clock.
 import { alone } from './data.js';
-import { Connection } from '../../static/draft/connection.js';
+import { checkService, Connection } from '../../static/draft/connection.js';
 import { neighbours, roundName, showPack } from '../../static/draft/pack.js';
 import { codeFrom, codeText, isName, nameFrom } from '../../static/draft/names.js';
 import { current, joinDraft, leave, openOnline, poolsIn } from '../../static/draft/online.js';
@@ -244,6 +244,14 @@ export default function connectionTests(test, eq) {
     const p = new Phone().connect();
     p.link.end();
     eq([p.timers.length, p.ws.closed], [0, true]);
+  });
+
+  test('online: why no draft can be started now, without waiting for a press on Start', async () => {
+    const asked = [], check = answer => checkService(async url => { asked.push(url); return answer(); });
+    eq([await check(() => new Response('{}')), await check(() => new Response('{"wait":60}', { status: 429 })), await check(() => new Response('{}', { status: 503 })),
+      await check(() => new Response('{}', { status: 500 })), await check(() => new Response('<h1>', { status: 429 })), await check(() => { throw new TypeError('Failed to fetch'); })],
+      [null, { problem: 'wait', wait: 60 }, { problem: 'off' }, ...Array(3).fill({ problem: 'unreachable' })]);
+    eq(asked.every(url => url.endsWith('/v1/status')), true);
   });
 
   test('online names and codes: what\'s typed becomes valid, or nothing', () => {

@@ -23,14 +23,16 @@ const PROBLEMS = {
   full: 'Every seat in this draft is taken.',
   removed: 'The host removed you from this draft.',
 };
-const UNREACHABLE = 'Online drafts aren\'t available right now. Check your internet connection, and try again later.';
+const UNAVAILABLE = 'Online drafting isn\'t available right now.', EITHER = 'Either the draft service isn\'t available, or you\'re offline.';
+const UNREACHABLE = `${UNAVAILABLE} ${EITHER}`;
 
-/** What went wrong when starting a draft. a: from start() in online.js. */
+/** What went wrong when starting a draft, or why none can be started now. a: from start() in online.js or checkService(). */
 export function startProblem(a) {
-  if (a.problem === 'wait') return `Too many drafts were started from here or by everyone today. Try again in ${a.wait > 5400 ? `${Math.ceil(a.wait / 3600)} hours` : plural(Math.ceil(a.wait / 60), 'minute')}.`;
+  if (a.problem === 'offline') return `${UNAVAILABLE} You're offline.`;
+  if (a.problem === 'wait') return `${UNAVAILABLE} Too many drafts were started from here or by everyone today. Try again in ${a.wait > 5400 ? `${Math.ceil(a.wait / 3600)} hours` : plural(Math.ceil(a.wait / 60), 'minute')}.`;
   if (a.problem === 'invalid') return `The draft service can't use this draft set: ${a.why}`;
   if (a.problem === 'storage') return `The draft could not be saved on this device, so it wasn't started: ${a.why}`;
-  return a.problem === 'off' ? 'New online drafts are switched off for now. Try again later.' : UNREACHABLE;
+  return a.problem === 'off' ? `${UNAVAILABLE} New drafts are switched off for now.` : UNREACHABLE;
 }
 
 /** The page to show for the online draft, or null if there's none: [key, draw, whether to scroll up]. finished: draws the finished screen. */
@@ -60,7 +62,7 @@ let tried = {};
 function connectionHtml() {
   const { state, failed } = online.link();
   if (state === 'open' || (state === 'connecting' && failed < 2)) return '';
-  return `<p class="banner borrow" role="status"><b>Not connected.</b> ${failed < 4 ? 'Connecting again…' : 'The app keeps trying. Check your internet connection.'}</p>`;
+  return `<p class="banner borrow" role="status"><b>Not connected.</b> ${failed < 4 ? 'Connecting again…' : `${EITHER} The app keeps trying, and the draft goes on when you're connected again.`}</p>`;
 }
 
 const statusOf = (p, view) => [p.no === view.you && 'you', p.no === view.host && 'host', view.phase !== 'finished' && !p.connected && 'not connected', p.away && 'away',

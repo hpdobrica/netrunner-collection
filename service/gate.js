@@ -7,20 +7,30 @@ const HOUR = 3600e3, DAY = 24 * HOUR;
 export class Gate extends DurableObject {
   time() { return Date.now(); } // the tests set another clock
 
-  /**
-   * Counts a new draft for an address. The same code counts once. Counts start again at midnight UTC.
-   * -> 0 if it may be made, or after how many seconds to try again. Then nothing is written.
-   */
-  async count(address, code) {
-    const now = this.time(), day = Math.floor(now / DAY), midnight = (day + 1) * DAY, { kv } = this.ctx.storage;
-    const stored = kv.get('today'), today = stored?.day === day ? stored : { day, codes: [], by: {} };
-    if (today.codes.includes(code)) return 0;
-    const wait = until => Math.ceil((until - now) / 1000);
-    const mine = Object.hasOwn(today.by, address) ? today.by[address] : [];
-    if (today.codes.length >= MOST.all || mine.length >= MOST.day) return wait(midnight);
+  /** The counts of today, which start again at midnight UTC. mine: when this address started its drafts. */
+  counts(address) {
+    const now = this.time(), day = Math.floor(now / DAY), stored = this.ctx.storage.kv.get('today');
+    const today = stored?.day === day ? stored : { day, codes: [], by: {} };
+    return { now, day, midnight: (day + 1) * DAY, stored, today, mine: Object.hasOwn(today.by, address) ? today.by[address] : [] };
+  }
+
+  /** -> 0 if this address may start a draft now, or after how many seconds to try again. Writes nothing. */
+  async wait(address) { return this.waitIn(this.counts(address)); }
+
+  waitIn({ now, midnight, today, mine }) {
+    const seconds = until => Math.ceil((until - now) / 1000);
+    if (today.codes.length >= MOST.all || mine.length >= MOST.day) return seconds(midnight);
     const hour = mine.filter(t => now - t < HOUR);
-    if (hour.length >= MOST.hour) return wait(Math.min(hour[0] + HOUR, midnight));
-    kv.put('today', { day, codes: [...today.codes, code], by: { ...today.by, [address]: [...mine, now] } });
+    return hour.length >= MOST.hour ? seconds(Math.min(hour[0] + HOUR, midnight)) : 0;
+  }
+
+  /** Counts a new draft for an address. The same code counts once. -> as wait(). If it isn't 0, nothing is written. */
+  async count(address, code) {
+    const counts = this.counts(address), { now, day, midnight, stored, today, mine } = counts;
+    if (today.codes.includes(code)) return 0;
+    const wait = this.waitIn(counts);
+    if (wait) return wait;
+    this.ctx.storage.kv.put('today', { day, codes: [...today.codes, code], by: { ...today.by, [address]: [...mine, now] } });
     if (today !== stored) this.ctx.storage.setAlarm(midnight);
     return 0;
   }

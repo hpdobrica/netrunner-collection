@@ -174,6 +174,7 @@ function setPage(r) {
   const { ctx } = host, { esc } = ctx, grid = r.type === 'grid', what = grid ? 'grids' : 'packs';
   const n = kind => r.packs.filter(p => p.kind === kind).length;
   let { place } = remembered(ctx), starting = false, problem = '';
+  let checking = null, blocked = ''; // the check that's running, and why no online draft can be started now
   if (place === 'online' && !online.available) place = 'device';
   if (place === 'device' && !grid) place = 'person';
   const node = build(`<section class="dr-set">
@@ -194,10 +195,13 @@ function setPage(r) {
       </div>
       <form data-part="online">
         <p class="muted">Each player picks on their own phone or computer. You get a code for the other ${r.players > 2 ? 'players' : 'player'}. It needs an internet connection.</p>
+        <div data-part="blocked"></div>
+        <div data-part="fields">
         <label class="dr-seed">Your name<input type="text" name="you" maxlength="${NAME_LENGTH}" autocomplete="off" value="${esc(lastName(ctx))}"><small>The other ${r.players > 2 ? 'players see' : 'player sees'} it.</small></label>
         <p class="muted">${PRIVACY}</p>
         <div data-part="problem"></div>
         <p><button class="primary">Start online draft</button></p>
+        </div>
         <p class="muted">Do you have a code from someone else? <a href="#draft/join">Join an online draft</a></p>
       </form>
     </section>
@@ -209,18 +213,35 @@ function setPage(r) {
   function update() {
     node.querySelector('[data-part="start"]').hidden = place !== 'device';
     person.node.hidden = place !== 'person';
-    const form = node.querySelector('form'), button = form.querySelector('button');
+    const form = node.querySelector('form'), button = form.querySelector('.primary');
     form.hidden = place !== 'online';
-    button.disabled = form.elements.you.disabled = starting;
-    button.textContent = starting ? 'Starting…' : 'Start online draft';
+    form.querySelector('[data-part="fields"]').hidden = !!blocked;
+    setHtml(form.querySelector('[data-part="blocked"]'), blocked ? `<div class="banner print" role="alert">${esc(blocked)}
+      <p class="row"><button type="button" data-do="check">Check again</button></p></div>` : '');
+    form.elements.you.disabled = starting;
+    button.disabled = starting || !!checking;
+    button.textContent = starting ? 'Starting…' : checking ? 'Checking…' : 'Start online draft';
     setHtml(form.querySelector('[data-part="problem"]'), problem ? `<p class="banner print" role="alert">${esc(problem)}</p>` : '');
     setHtml(node.querySelector('[data-part="saved"]'), savedLink());
     print.update();
     if (place === 'person') person.update();
   }
 
+  /** Only when you choose Online or ask for it, so nobody else's app calls the service. */
+  async function check() {
+    const mine = checking = {};
+    blocked = problem = '';
+    update();
+    const wrong = await online.checkService();
+    if (checking !== mine) return; // you chose something else meanwhile
+    checking = null;
+    blocked = wrong ? startProblem(wrong) : '';
+    update();
+  }
+
   node.querySelector('form').addEventListener('submit', async e => {
     e.preventDefault();
+    if (starting || checking || blocked) return;
     const name = nameFrom(e.target.elements.you.value);
     problem = name ? '' : 'Enter your name.';
     if (name) {
@@ -241,13 +262,19 @@ function setPage(r) {
   // r is the draft set as it was when this screen was drawn. The names and who picks first may have changed since.
   node.addEventListener('input', e => {
     const { name, value, dataset } = e.target, now = saver.record;
-    if (name === 'place') { place = value; remember(ctx, { place }); update(); }
+    if (name === 'place') {
+      place = value;
+      remember(ctx, { place });
+      checking = null;
+      if (place === 'online' && !starting) check(); else update();
+    }
     if (name === 'first') commit({ ...now, first: +value });
     if (dataset.name) commit({ ...now, names: now.names.map((x, p) => p === +dataset.name ? value : x) });
   });
   node.addEventListener('click', e => {
     const what = e.target.closest('[data-do]')?.dataset.do, now = saver.record;
     if (what === 'start') commit({ ...now, draft: createDraft({ stages: stagesOf(now.packs), first: now.first, starter: now.starter }) });
+    if (what === 'check') check();
     if (what === 'abandon') deleteDraftSet(now, 'Abandon this draft? Its packs are deleted.');
   });
   return { node, update };

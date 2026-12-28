@@ -232,6 +232,17 @@ export default function serviceTests(test, eq) {
     eq((await post())[0], 429);
     env.REQUESTS.limit = async () => { throw new Error('secret'); };
     eq(await post(), [500, { error: 'Something went wrong.' }, env.APP]);
+    // Whether a draft can be started: nothing is written, and it fails when drafts would.
+    const check = async (...more) => (await ask('GET', '/v1/status', undefined, ...more)).slice(0, 2);
+    Object.assign(env, { NEW_DRAFTS: 'on', REQUESTS: { limit: async () => ({ success: true }) } });
+    const { writes } = gate;
+    eq([await check(), await check(env.APP, { 'cf-connecting-ip': '5.6.7.8' }), await check('https://evil.example'), gate.writes],
+      [[429, { error: 'Too many new drafts.', wait: 3600 }], [200, {}], [403, { error: 'Not allowed from here.' }], writes]);
+    eq((await ask('POST', '/v1/status', '{}'))[0], 405);
+    env.NEW_DRAFTS = 'off';
+    eq((await check())[0], 503);
+    Object.assign(env, { NEW_DRAFTS: 'on', GATE: { getByName: () => ({ wait: async () => { throw new Error('over the daily limit'); } }) } });
+    eq((await check())[0], 500);
   });
 }
 
