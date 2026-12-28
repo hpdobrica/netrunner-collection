@@ -684,7 +684,7 @@ A faction limit that only works with enough neutral cards in the packs gives a w
 
 ## Testing
 
-The tests run in a browser, like those in `tests/draft/`, so nothing needs installing. They don't run on deploy.
+The tests run in a browser, like those in `tests/draft/`, so nothing needs installing. Every deploy waits for them.
 
 **1. The same packs as Python.** Dropped on 2026-12-27, with the starter packs. This is how it worked. With the same random numbers, the default settings must give the same packs, prints and
 pull lists. This catches most porting mistakes. Python's optional prints aren't compared, because the app doesn't have them.

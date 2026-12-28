@@ -1,4 +1,4 @@
-# Publishes static/ to GitHub Pages on every push to main. No build step: the files are served as they are.
+# Tests the app and publishes static/ to GitHub Pages on every push to main. No build step: the files are served as they are.
 name: Pages
 on:
   push:
@@ -15,15 +15,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # Node and Chrome come with the runner image. Some tests get card data from NetrunnerDB: if it's down, run the workflow on main later.
+  test:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
     steps:
-      # Pinned to commits, not tags: a tag can be moved to other code, a commit can't. Update by hand.
-      # The repository requires this of every action, including ones an action uses itself: upload-pages-artifact
-      # v3 called upload-artifact by tag and was refused; v4 pins it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Test the test runner
+        run: node --test tests/runner/*.test.mjs
+      - name: Test the app
+        run: node tests/run.mjs
+
+  # A job of its own, so that every push is checked, also if its tests fail.
+  changelog:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -41,6 +53,20 @@ jobs:
           else
             go run ./tools/changelog
           fi
+
+  deploy:
+    needs: [test, changelog]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Pinned to commits, not tags: a tag can be moved to other code, a commit can't. Update by hand.
+      # The repository requires this of every action, including ones an action uses itself: upload-pages-artifact
+      # v3 called upload-artifact by tag and was refused; v4 pins it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:

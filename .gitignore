@@ -5,3 +5,6 @@ data/
 # The draft service, run on this computer
 service/.wrangler/
 node_modules/
+
+# Logs of the tests
+logs/

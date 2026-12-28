@@ -46,7 +46,9 @@ PC; they are gone, because anyone on the network could read or overwrite it thro
 
 ## Deploying a change
 
-Every push to `main` publishes `static/` to GitHub Pages (`.github/workflows/pages.yml`).
+Every push to `main` runs the tests and then publishes `static/` to GitHub Pages (`.github/workflows/pages.yml`). If a test fails, nothing is
+published. Some tests need NetrunnerDB: if it was down, run the workflow again on `main`
+(*Run workflow* on GitHub). *Re-run* on an old run would publish that older version.
 
 The service worker (`static/sw.js`) serves the app from its cache, so a changed file reaches people only when
 **`VERSION` in `sw.js` changes**. Bump it with every deploy. Open copies then show *New version available*
@@ -101,8 +103,14 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 
 ## Tests
 
-The Draft page's rules, lists and saving have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
-serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
+`node tests/run.mjs` runs what a deploy waits for: the tests below, in Chrome without a window, and a check that every file in `static/` is in the
+list in `sw.js` that makes it work offline. It needs Node.js and Chrome, and nothing to install. If Chrome isn't found, set `CHROME` to its program file.
+Each run keeps a log in `logs/`. The runner itself is in `tests/runner/`; `node --test tests/runner/*.test.mjs` tests it.
+
+The tests run in a browser, so without the command there is nothing to install either: serve this folder (not `static/`), e.g.
+`python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
+
+The Draft page's rules, lists and saving have tests in `tests/draft/`.
 `online.js`, `normal.js`, `service.js` and `connection.js` there test online drafts, see `docs/draft-service-spec.md`.
 To try the service itself, install Node.js, run `npm install` and `npx wrangler dev` in `service/`, and open http://localhost:8766/tests/service/. It has two phones side by
 side and checks to run. `node crash.mjs` in `tests/service/` kills the service during a draft and tries its limits.
