@@ -138,7 +138,8 @@ They only use sample collections: this repository is public, so never put a real
   Copies you own of a reprint count no matter which printing they are.
 - **Setup**: tick the products you own complete (×1, ×2…) and the ones you only have part of. You can also
   paste starter/printed deck lists. Then the cards of the partial products open in the Cards list, to set
-  one by one. Setup is shown on the first run only; later, add products on *Add by set*.
+  one by one. The first run starts with a welcome screen: *Add your collection* opens setup, *Skip setup* goes to Cards, and *Restore a backup*
+  is for a new device. New collections show Null Signal products only, until you change that. Setup is shown on the first run only; later, add products on *Add by set*.
 - **Add by set** (*Add cards: By set* on Cards): whole products only. Each shows the complete boxes you own
   and how far you are into the next one (*1 box + 204/205 of another*). **+** adds a box's worth of every card;
   **−** removes one, if you own a complete box; **Clear** sets every card to 0. Removing asks first if a built deck
@@ -162,7 +163,8 @@ They only use sample collections: this repository is public, so never put a real
 - **Decks**: paste a list or a NetrunnerDB link into *Can I build this?* For each card it shows whether
   it's free, held by another built deck, or has to be printed. Save it as a deck, then **Build** it to
   borrow the cards. A deck short of cards you don't own offers **Print cards** instead: printed cards become cards you
-  own, so it's built once they're printed. **Print list** shows what you're short of, ready to copy. (Decks saved by
+  own, so it's built once they're printed. **Print list** shows what you're short of, ready to copy. To add cards one by one, choose *Edit cards* and type a name:
+  `↑`/`↓` choose from the list, and Enter adds the card. (Decks saved by
   earlier versions may still hold printed copies of their own, shown as *N printed* on the deck; × removes them.)
   Next to each card are the set symbol and card number of each printing you own, most copies first (decks record
   cards, not printings), else of its newest printing. **By set** groups a deck's cards by the first one's product in

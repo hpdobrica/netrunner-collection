@@ -33,8 +33,9 @@ async function uninstall(folder) {
   for (const name of await caches.keys()) if (isShell(name)) await caches.delete(name);
 }
 
-/** -> { win, $, go, act, errors, close }. answers: what other sites answer, as [the beginning of an address, a function that gives a Response]. */
-export async function openApp(answers = []) {
+/** -> { win, $, go, act, errors, close }. answers: what other sites answer, as [the beginning of an address, a function that gives a Response].
+    start: the stored collection, or null for someone new. */
+export async function openApp(answers = [], start = collection()) {
   const folder = new URL('../../static/', import.meta.url).href;
   // This address could have a collection of its own, if someone used the app here. The tests replace what's stored, so then they don't run.
   const there = await stored();
@@ -42,7 +43,7 @@ export async function openApp(answers = []) {
   await uninstall(folder);
   await storage(async store => {
     await done(store('nrdb', 'readwrite').put({ ...raw, fetched: new Date().toISOString() }, 'data'));
-    await done(store('state', 'readwrite').put(collection(), 'collection'));
+    if (start) await done(store('state', 'readwrite').put(start, 'collection'));
   });
   localStorage.clear();
   const frame = document.createElement('iframe'), errors = [];

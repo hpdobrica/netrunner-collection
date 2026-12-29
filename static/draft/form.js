@@ -85,7 +85,7 @@ export function formScreen(ctx, data, { newer, canJoin, savedLink = () => '', on
       <div class="dr-count" data-part="players"><span>Players</span><span class="stepper"><button type="button" data-do="fewer" aria-label="Fewer players">−</button>
         <span class="n" role="status"></span><button type="button" data-do="more" aria-label="More players">+</button></span></div>
       <p class="dr-missing" role="status" data-part="missing"></p>
-      <p data-part="empty">Your collection is empty. <a href="#welcome">Add your cards</a></p>
+      <p data-part="empty">Your collection is empty. <a href="#setup">Add your cards</a></p>
       <div data-part="unknown"></div>
       <div data-part="config"></div>
       <details class="dr-options" ${f.open ? 'open' : ''}><summary><span><b>Customize your draft</b><small data-part="changed"></small></span></summary>

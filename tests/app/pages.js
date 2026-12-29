@@ -1,11 +1,12 @@
 import { eq, test } from '../harness.js';
+import { raw } from './cards.js';
 import { openApp, stored, until } from './open-app.js';
 
 let turn = Promise.resolve();
 /** They share the app's storage, so they run one after another. */
-const withApp = (name, fn, answers) => test(`app: ${name}`, () => {
+const withApp = (name, fn, answers, start) => test(`app: ${name}`, () => {
   const mine = turn.then(async () => {
-    const app = await openApp(answers);
+    const app = await openApp(answers, start);
     try { await fn(app); eq(app.errors, []); } finally { await app.close(); }
     eq(await stored(), undefined, 'closing the app deletes its collection');
   });
@@ -88,6 +89,73 @@ withApp('a backup restores what was in it', async ({ win, $, act }) => {
   const { owned, decks, printQueue } = await stored();
   eq([owned, decks, printQueue], [before.owned, before.decks, before.printQueue]);
 });
+withApp('the arrow keys choose a card to add to a deck', async ({ $, win, go, act }) => {
+  await go('#deck/test-deck', '[data-act="deck-edit"]');
+  await act('deck-edit');
+  const field = await until(() => $('#deck-add'), 'the field');
+  const press = key => $('#deck-add').dispatchEvent(new win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  press('ArrowDown');
+  field.value = 'e';
+  field.dispatchEvent(new win.Event('input', { bubbles: true }));
+  const names = [...win.document.querySelectorAll('#deck-add-results button')].map(b => b.dataset.key), on = () => $('#deck-add-results .on').dataset.key;
+  eq([names.length > 2, on()], [true, names[0]]);
+  press('ArrowDown');
+  eq(on(), names[1]);
+  press('ArrowUp'); press('ArrowUp');
+  eq([on(), win.document.querySelectorAll('#deck-add-results .on').length], [names.at(-1), 1]);
+  eq(press('ArrowDown'), false, 'the cursor in the field stays where it is');
+  eq(on(), names[0]);
+  press('ArrowDown');
+  const before = (await stored()).decks[0].cards;
+  press('Enter');
+  const { cards } = await until(async () => { const d = (await stored()).decks[0]; return JSON.stringify(d.cards) !== JSON.stringify(before) && d; }, 'the save');
+  const added = Object.keys(cards).filter(c => cards[c] !== before[c]);
+  eq(added.map(c => raw.cards.find(x => x.code === c).title.toLowerCase()), [names[1]]);
+});
+withApp('on a phone, the previous and next buttons of card details stay in place', async ({ $, win, act }) => {
+  Object.assign(win.frameElement.style, { width: '390px', height: '700px' });
+  await until(() => win.innerWidth === 390, 'the size');
+  $('#items [data-act="card"]').click();
+  const at = () => { const { top, bottom } = $('.modal-box').getBoundingClientRect(); return [top, bottom, $('.modal-img').getBoundingClientRect().top].map(Math.round); };
+  const from = await until(() => $('.modal-box') && at(), 'the card'), heights = new Set();
+  for (;;) {
+    eq(at(), from, $('.modal-box h2').textContent);
+    heights.add($('.modal-body').scrollHeight);
+    if (!$('.mnav.in.next')) break;
+    $('.mnav.in.next').click();
+  }
+  eq([heights.size > 1, $('.modal-box').scrollHeight >= $('.modal-box').clientHeight], [true, true]);
+});
+
+const shown = ({ win }) => win.document.querySelector('#menu-publisher .on').textContent;
+withApp('someone new can add a collection, with only Null Signal products shown', async app => {
+  const { win, $, act } = app;
+  eq([win.location.hash, shown(app)], ['#welcome', 'NSG only']);
+  const hint = () => $('#app .pub-hint')?.textContent.includes('Null Signal Games');
+  eq(hint(), true);
+  await act('w-setup');
+  await until(() => $('.w-pack'), 'setup');
+  eq(hint(), true);
+  eq([...win.document.querySelectorAll('.w-pack')].map(x => x.querySelector('.w-name').firstChild.textContent.trim()).sort(), ['Downfall', 'Gateway', 'Uprising']);
+  $('[data-act="w-complete"][data-pack="df"][data-d="1"]').click();
+  await act('w-finish');
+  const c = await until(stored, 'the save');
+  eq([c.onboarded, c.publisher, c.owned, win.location.hash], [true, 'nsg', { 26001: { n: 3, custom: 0 } }, '#collection']);
+}, [], null);
+withApp('someone new can skip setup, and change which products are shown', async app => {
+  const { win, $, go, act } = app;
+  win.location.hash = '#decks';
+  await until(() => win.location.hash === '#welcome' && $('.first-run'), 'the welcome screen');
+  $('#app [data-act="publisher"][data-v="all"]').click();
+  await act('w-skip');
+  await until(() => $('#items tr'), 'the Cards list');
+  const c = await until(async () => { const c = await stored(); return c?.onboarded && c; }, 'the save');
+  eq([c.publisher, c.owned, shown(app)], ['all', {}, 'All']);
+  win.location.hash = '#setup';
+  await until(() => win.location.hash === '#sets', 'Add by set');
+}, [], null);
+withApp('a collection from before still shows all products', async app => eq([shown(app), (await stored()).publisher], ['All', undefined]));
+
 // What reading a backup makes of its fields is tested in collection.js. These are about what the app does with it.
 const date = '2026-11-14T10:00:00.000Z';
 const backup = collection => JSON.stringify({ app: 'netrunner-collection', exportedAt: date, collection: { version: 2, owned: { 26001: { n: 7, custom: 0 } }, decks: [{ id: 'test-deck', name: 'Restored' }], ...collection } });

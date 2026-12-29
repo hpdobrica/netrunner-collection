@@ -12,7 +12,7 @@ export const raw = {
     { code: 'dr', cycle_code: 'draft', position: 1, name: 'Draft' }, { code: 'empty', cycle_code: 'gateway', position: 2, name: 'Not out yet' }],
   cards: [
     card('01110', 'core', 'Hedge Fund', 'operation'), card('30075', 'gw', 'Hedge Fund', 'operation'),
-    card('01050', 'core', 'Sure Gamble', 'event', runner), card('30030', 'gw', 'Sure Gamble', 'event', runner),
+    card('01050', 'core', 'Sure Gamble', 'event', runner), card('30030', 'gw', 'Sure Gamble', 'event', { ...runner, text: 'A line of text.\n'.repeat(40) }),
     card('26001', 'df', 'Ice Wall', 'ice'), card('26002', 'ur', '15 Minutes', 'agenda'),
     card('30001', 'gw', 'Zahya Sadeghi: Versatile Smuggler', 'identity', { ...runner, quantity: 1, deck_limit: 1 }),
     card('30002', 'gw', 'Blueberry!™ Diesel', 'event', { ...runner, stripped_title: 'Blueberry! Diesel' }),
