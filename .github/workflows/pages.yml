@@ -13,6 +13,7 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: false
+  queue: max # or a waiting run is dropped when another push comes, and its commits' changelog check with it
 
 jobs:
   # Node and Chrome come with the runner image. Some tests get card data from NetrunnerDB: if it's down, run the workflow on main later.
