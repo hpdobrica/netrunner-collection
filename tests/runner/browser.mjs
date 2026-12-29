@@ -78,6 +78,8 @@ export async function openBrowser() {
   const { send, listeners } = connect(chrome);
 
   async function openTab() {
+    // Pages may make files, such as a backup. Chrome would save them in the real Downloads folder, whatever its profile.
+    await send('Browser.setDownloadBehavior', { behavior: 'deny' });
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     const call = (method, params) => send(method, params, sessionId);

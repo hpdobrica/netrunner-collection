@@ -47,8 +47,8 @@ PC; they are gone, because anyone on the network could read or overwrite it thro
 ## Deploying a change
 
 Every push to `main` runs the tests and then publishes `static/` to GitHub Pages (`.github/workflows/pages.yml`). If a test fails, nothing is
-published. Some tests need NetrunnerDB: if it was down, run the workflow again on `main`
-(*Run workflow* on GitHub). *Re-run* on an old run would publish that older version.
+published. The Draft page's tests need NetrunnerDB: while it's down, nothing can be published. Run the workflow again on `main` later
+(*Run workflow* on GitHub). Don't use that when the changelog check failed: it only checks the commits of a push. *Re-run* on an old run would publish that older version.
 
 The service worker (`static/sw.js`) serves the app from its cache, so a changed file reaches people only when
 **`VERSION` in `sw.js` changes**. Bump it with every deploy. Open copies then show *New version available*
@@ -108,7 +108,10 @@ list in `sw.js` that makes it work offline. It needs Node.js and Chrome, and not
 Each run keeps a log in `logs/`. The runner itself is in `tests/runner/`; `node --test tests/runner/*.test.mjs` tests it.
 
 The tests run in a browser, so without the command there is nothing to install either: serve this folder (not `static/`), e.g.
-`python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
+`python -m http.server 8766`, and open http://localhost:8766/tests/app/ or http://localhost:8766/tests/draft/. Opened like this, `tests/app/` saves a few files in your Downloads folder.
+
+`tests/app/` starts the whole app with made-up data to open every page and use the main buttons (`pages.js`). It needs no internet. It uses the
+storage of that address, so it refuses to run where there's a real collection, and deletes its own at the end.
 
 The Draft page's rules, lists and saving have tests in `tests/draft/`.
 `online.js`, `normal.js`, `service.js` and `connection.js` there test online drafts, see `docs/draft-service-spec.md`.

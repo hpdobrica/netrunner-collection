@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { rm, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import test, { after, before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { openBrowser } from './browser.mjs';
@@ -75,4 +79,11 @@ test('a page that crashes fails at once', { timeout: 15e3 }, async () => {
 test('several pages can run at the same time', async () => {
   const rs = await Promise.all([run('pass'), run('fail')]);
   assert.deepEqual(rs.map(r => r.ok), [true, false]);
+});
+test('a file that a page makes is not saved in the Downloads folder', async () => {
+  const name = `netrunner-test-${randomUUID()}.txt`, file = join(homedir(), 'Downloads', name);
+  const { ok } = await browser.run(`${server.url}/pages/download.html?name=${name}`, { timeout: 20e3, retryAfter: 100 });
+  const saved = await stat(file).then(() => true, () => false);
+  await rm(file, { force: true });
+  assert.deepEqual([ok, saved], [true, false]);
 });
