@@ -1,6 +1,7 @@
 # Plan: Clean up the code
 
-Status: planned, not started. From a review on 2026-12-27, while the draft options were added. Nothing here changes what users see.
+Status: on hold since 2026-12-29. Splitting `app.js` needs a build, or people can get files of different versions after a deploy. Steps 1 to 3 in part, and the plan for
+the build, are on the branch `tests-before-deploy`. The tests came without the split, see `test-improvements-plan.md`. From a review on 2026-12-27, while the draft options were added. Nothing here changes what users see.
 
 ## Where it stands
 

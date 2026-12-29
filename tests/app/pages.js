@@ -7,6 +7,7 @@ const withApp = (name, fn, answers) => test(`app: ${name}`, () => {
   const mine = turn.then(async () => {
     const app = await openApp(answers);
     try { await fn(app); eq(app.errors, []); } finally { await app.close(); }
+    eq(await stored(), undefined, 'closing the app deletes its collection');
   });
   turn = mine.catch(() => {});
   return mine;

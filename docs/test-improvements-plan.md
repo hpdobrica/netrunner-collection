@@ -1,6 +1,6 @@
 # Plan: Better tests, without splitting `app.js`
 
-Status: 2026-12-29, after a review. On the branch `test-improvements`, one commit for each step.
+Status: all steps are done, on the branch `test-improvements`, not pushed · 2026-12-30.
 
 ## Summary
 
@@ -66,10 +66,10 @@ In scratch copies, with the published `app.js`: step 1 alone passes everything, 
 
 ## Done when
 
-- [ ] `node tests/run.mjs` and `node --test tests/runner/*.test.mjs` pass.
-- [ ] `git diff main -- static` shows nothing.
-- [ ] Each of these mistakes, made in a scratch copy, makes a test fail: a field forgotten, the lock lost, old counts lost, unsafe links accepted, `__proto__` let through.
-- [ ] A test run adds nothing to the Downloads folder.
+- [x] `node tests/run.mjs` and `node --test tests/runner/*.test.mjs` pass.
+- [x] `git diff main -- static` shows nothing.
+- [x] Each of these mistakes, made in a scratch copy, makes a test fail: a field forgotten, the lock lost, old counts lost, unsafe links accepted, `__proto__` let through.
+- [x] A test run adds nothing to the Downloads folder.
 - [ ] After pushing: the workflow runs the tests and then publishes.
 
 ## Optional, later
