@@ -32,6 +32,29 @@ How to put the draft service online at `netrunner-draft-api.dobrica.sh`, by hand
    | Then take action | *Block*, for 10 seconds |
 
    The free plan has one such rule. The service has limits of its own too, so it can be published before the rule is there.
+6. **The rule that lets only the app's requests through.** Bots try addresses like `/.env` on every site. Cloudflare turns them away before they reach the
+   service, so they don't use up the daily limit. In the same place, *Create rule → Custom rules*, with the name *Draft service: only the app* and the action
+   *Block*. Choose *Edit expression* and paste:
+
+   ```
+   http.host eq "netrunner-draft-api.dobrica.sh" and not (
+     (
+       any(http.request.headers["origin"][*] eq "https://netrunner-collection.dobrica.sh")
+       or any(http.request.headers["origin"][*] eq "http://localhost:8768")
+     ) and (
+       (http.request.uri.path eq "/v1/drafts" and http.request.method in {"POST" "OPTIONS"})
+       or (http.request.uri.path eq "/v1/status" and http.request.method eq "GET")
+       or (starts_with(http.request.uri.path, "/v1/drafts/") and ends_with(http.request.uri.path, "/live") and http.request.method eq "GET")
+     )
+   )
+   ```
+
+   - **Change it before publishing** a new address or method in `service/worker.js`, or a new address of the app. Otherwise Cloudflare blocks it, and the app
+     says that online drafts aren't available.
+   - `http://localhost:8768` is for [trying it](#trying-it) from this computer.
+   - It doesn't stop someone who pretends to be the app. The rule against floods and the service's own limits are for that.
+   - To check it, open `https://netrunner-draft-api.dobrica.sh/v1/status` in a browser: it shows Cloudflare's block page, while the app can still start
+     and join a draft. *Security → Analytics* lists what was blocked.
 
 ## Every time
 
