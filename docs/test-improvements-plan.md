@@ -1,10 +1,10 @@
 # Plan: Better tests, without splitting `app.js`
 
-Status: all steps are done, on the branch `test-improvements`, not pushed · 2026-12-30.
+Status: all steps are done · 2026-12-30.
 
 ## Summary
 
-`app.js` stays one file, and the app is published as it is: no build, no new folders. What we keep from the parked split are its tests. They start the real app and use it as a person would, or call its functions:
+`app.js` stays one file, and the app is published as it is: no build, no new folders. We tried splitting it and decided against that, see `refactoring-plan.md`. What we keep are the tests written for it. They start the real app and use it as a person would, or call its functions:
 `app.js` is a plain script, so its functions can be reached from the page that started it. The code doesn't have to be in separate files.
 
 **Nothing in `static/` changes.** So there's no risk for users, no `VERSION` bump and no changelog line.
@@ -23,14 +23,11 @@ Each step is a commit of its own, and useful without the ones after it.
 
 ### 2. Test the app as a whole
 
-Take these from `40c0da1` on `tests-before-deploy`: `tests/app/pages.js`, `open-app.js`, `cards.js`, `tests.js`, `index.html` and `tests/harness.js`. Leave out what loads the split files.
-
-The 12 tests open every page, change a count, check and save lists, build a deck, find published decks, make a PDF, back up and restore, and start an installed copy from its cache. They use made-up cards and need
+The 12 tests in `tests/app/pages.js` open every page, change a count, check and save lists, build a deck, find published decks, make a PDF, back up and restore, and start an installed copy from its cache. They use made-up cards and need
 no internet.
 
 - **No downloads.** The tests make backups and a PDF, which Chrome saved in the real Downloads folder. The runner now refuses all downloads.
 - **Nothing stays behind.** Closing the app also deletes the made-up collection and card data. Otherwise someone who opens the app at that address sees them, and could add cards that the next run replaces.
-- Without the split, `cards.js` holds only the card data, and `tests.js` doesn't load the tests of split files.
 - `tests/draft/tests.js` uses `tests/harness.js` too, so there's one copy of that code. The other draft tests stay as they are.
 - `tests/app/` goes into `tests/runner/pages.mjs`, and the README describes the tests.
 
@@ -38,25 +35,23 @@ no internet.
 
 The most valuable step: people rely on their backups, and today only the saved drafts in them have a test.
 
-- **Directly:** the tests of `migrate()` and `readBackup()` from `40c0da1`, called in the started app (`tests/app/functions.js`). Old and new backups, damaged and hostile ones, limits, and files that aren't backups.
+- **Directly:** tests of `migrate()` and `readBackup()`, called in the started app (`tests/app/functions.js`). Old and new backups, damaged and hostile ones, limits, and files that aren't backups.
 - **With the app's *Restore*,** what only shows there: everything is stored, a refused file and a locked collection change nothing, cancelling changes nothing, and the safety copy holds the collection from before.
 
 Most cases can't be tested with *Restore* alone. It changes some dates itself, and storing the collection hides some mistakes, such as with `__proto__`.
 
 ### 4. Test reading deck lists
 
-The tests of `parseDeckText()` and `splitDeckInputs()` from `40c0da1`, in the same way.
+Tests of `parseDeckText()` and `splitDeckInputs()`, in the same way.
 
 ## What we don't keep
 
 | Left out | Why |
 |---|---|
-| The split of `app.js`, and the build it needs | Parked on `tests-before-deploy`, with its plan in `docs/build-spec.md` there. **Don't push `40c0da1` to `main` without the build** |
+| The split of `app.js`, and the build it needs | Too big a change for too little benefit at this moment, see `refactoring-plan.md` |
 | Tests of reading card data, planning decks, and which addresses are deck links | They use what's in `const` and `let`, which can't be reached from outside. The whole-app tests cover the common cases |
 
 If `app.js` becomes a module one day, `functions.js` stops working at once, and imports the functions instead.
-
-`docs/refactoring-plan.md` gets a note with step 2: the split is on hold, why, and where the parked work is.
 
 ## What was checked before starting
 
