@@ -110,7 +110,8 @@ Each run keeps a log in `logs/`. The runner itself is in `tests/runner/`; `node 
 The tests run in a browser, so without the command there is nothing to install either: serve this folder (not `static/`), e.g.
 `python -m http.server 8766`, and open http://localhost:8766/tests/app/ or http://localhost:8766/tests/draft/. Opened like this, `tests/app/` saves a few files in your Downloads folder.
 
-`tests/app/` starts the whole app with made-up data to open every page and use the main buttons (`pages.js`). It needs no internet. It uses the
+`tests/app/` starts the whole app with made-up data to open every page and use the main buttons (`pages.js`), and tests
+restoring backups closely (`collection.js`). It needs no internet. It uses the
 storage of that address, so it refuses to run where there's a real collection, and deletes its own at the end.
 
 The Draft page's rules, lists and saving have tests in `tests/draft/`.
