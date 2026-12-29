@@ -46,7 +46,9 @@ PC; they are gone, because anyone on the network could read or overwrite it thro
 
 ## Deploying a change
 
-Every push to `main` publishes `static/` to GitHub Pages (`.github/workflows/pages.yml`).
+Every push to `main` runs the tests and then publishes `static/` to GitHub Pages (`.github/workflows/pages.yml`). If a test fails, nothing is
+published. The Draft page's tests need NetrunnerDB: while it's down, nothing can be published. Run the workflow again on `main` later
+(*Run workflow* on GitHub). Don't use that when the changelog check failed: it only checks the commits of a push. *Re-run* on an old run would publish that older version.
 
 The service worker (`static/sw.js`) serves the app from its cache, so a changed file reaches people only when
 **`VERSION` in `sw.js` changes**. Bump it with every deploy. Open copies then show *New version available*
@@ -101,8 +103,18 @@ The home-screen icons in `static/icons/` are drawn by `go run ./tools/appicon`.
 
 ## Tests
 
-The Draft page's rules, lists and saving have tests in `tests/draft/`. They run in a browser, so there is nothing to install:
-serve this folder (not `static/`), e.g. `python -m http.server 8766`, and open http://localhost:8766/tests/draft/.
+`node tests/run.mjs` runs what a deploy waits for: the tests below, in Chrome without a window, and a check that every file in `static/` is in the
+list in `sw.js` that makes it work offline. It needs Node.js and Chrome, and nothing to install. If Chrome isn't found, set `CHROME` to its program file.
+Each run keeps a log in `logs/`. The runner itself is in `tests/runner/`; `node --test tests/runner/*.test.mjs` tests it.
+
+The tests run in a browser, so without the command there is nothing to install either: serve this folder (not `static/`), e.g.
+`python -m http.server 8766`, and open http://localhost:8766/tests/app/ or http://localhost:8766/tests/draft/. Opened like this, `tests/app/` saves a few files in your Downloads folder.
+
+`tests/app/` starts the whole app with made-up data to open every page and use the main buttons (`pages.js`), and tests
+restoring backups (`collection.js`) and reading deck lists (`decklist.js`) closely. It needs no internet. It uses the
+storage of that address, so it refuses to run where there's a real collection, and deletes its own at the end.
+
+The Draft page's rules, lists and saving have tests in `tests/draft/`.
 `online.js`, `normal.js`, `service.js` and `connection.js` there test online drafts, see `docs/draft-service-spec.md`.
 To try the service itself, install Node.js, run `npm install` and `npx wrangler dev` in `service/`, and open http://localhost:8766/tests/service/. It has two phones side by
 side and checks to run. `node crash.mjs` in `tests/service/` kills the service during a draft and tries its limits.
@@ -126,7 +138,8 @@ They only use sample collections: this repository is public, so never put a real
   Copies you own of a reprint count no matter which printing they are.
 - **Setup**: tick the products you own complete (×1, ×2…) and the ones you only have part of. You can also
   paste starter/printed deck lists. Then the cards of the partial products open in the Cards list, to set
-  one by one. Setup is shown on the first run only; later, add products on *Add by set*.
+  one by one. The first run starts with a welcome screen: *Add your collection* opens setup, *Skip setup* goes to Cards, and *Restore a backup*
+  is for a new device. New collections show Null Signal products only, until you change that. Setup is shown on the first run only; later, add products on *Add by set*.
 - **Add by set** (*Add cards: By set* on Cards): whole products only. Each shows the complete boxes you own
   and how far you are into the next one (*1 box + 204/205 of another*). **+** adds a box's worth of every card;
   **−** removes one, if you own a complete box; **Clear** sets every card to 0. Removing asks first if a built deck
@@ -150,7 +163,8 @@ They only use sample collections: this repository is public, so never put a real
 - **Decks**: paste a list or a NetrunnerDB link into *Can I build this?* For each card it shows whether
   it's free, held by another built deck, or has to be printed. Save it as a deck, then **Build** it to
   borrow the cards. A deck short of cards you don't own offers **Print cards** instead: printed cards become cards you
-  own, so it's built once they're printed. **Print list** shows what you're short of, ready to copy. (Decks saved by
+  own, so it's built once they're printed. **Print list** shows what you're short of, ready to copy. To add cards one by one, choose *Edit cards* and type a name:
+  `↑`/`↓` choose from the list, and Enter adds the card. (Decks saved by
   earlier versions may still hold printed copies of their own, shown as *N printed* on the deck; × removes them.)
   Next to each card are the set symbol and card number of each printing you own, most copies first (decks record
   cards, not printings), else of its newest printing. **By set** groups a deck's cards by the first one's product in

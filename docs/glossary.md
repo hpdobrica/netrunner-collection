@@ -10,6 +10,8 @@ add it. If a word already has a meaning here, pick another one.
 | **Tabs** | Cards, Decks, Stats and Draft: at the bottom of small screens, in the top bar on wide ones | modes |
 | **Top bar** | The bar at the top of every page, with the print queue, the lock and the options menu | header |
 | **Options menu** | The ⋯ menu in the top bar | |
+| **Welcome screen** | The first page of a new collection: add your collection, skip setup or restore a backup | onboarding |
+| **Setup** | The page where you tick the products you own, on the first run | wizard |
 | **Dialog** | A box over the page that you open and close yourself, such as a card's details or the print list | popup, modal |
 | **Popup** | A message over the page that stays until it's used, closed or solved, such as the one for a failed save | |
 
@@ -22,7 +24,7 @@ add it. If a word already has a meaning here, pick another one.
 | **Set** | Cards released together as one product, such as System Gateway. On its own, the word always means this, never a draft set | |
 | **Product** | A set as something you buy and own boxes of, on *Add by set* and in setup | |
 | **Cycle** | Sets that belong together and share a symbol, such as Borealis | |
-| **Publisher** | Null Signal (which includes NISEI) or FFG | |
+| **Publisher** | Null Signal (which includes NISEI) or FFG. The buttons that choose one say NSG and FFG | |
 
 In the code, `pack` (`DB.packs`, `pack_code`) is NetrunnerDB's word for a set. In `static/draft/`, a pack is always a draft
 pack.

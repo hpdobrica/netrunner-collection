@@ -1,6 +1,17 @@
 {
-  "checked": "2026-12-28.7",
+  "checked": "2026-12-30.4",
   "entries": [
+    {
+      "date": "2026-12-30",
+      "new": [
+        { "v": "2026-12-30.4", "text": "**Welcome screen.** A new collection starts with a choice: add your cards, skip setup or restore a backup. It shows Null Signal products only, until you change that." }
+      ],
+      "improved": [
+        { "v": "2026-12-30.4", "text": "**Arrow keys when adding cards.** While adding a card to a deck, press ↑ and ↓ to choose from the list, and Enter to add it." },
+        { "v": "2026-12-30.4", "text": "**Steadier card details on phones.** The image and the ‹ › buttons stay in place as you go from card to card." }
+      ],
+      "fixed": []
+    },
     {
       "date": "2026-12-28",
       "new": [

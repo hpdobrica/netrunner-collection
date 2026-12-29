@@ -12,12 +12,8 @@ import connectionTests from './connection.js';
 import savedTests from './saved.js';
 import serviceTests from './service.js';
 import settingsTests from './settings.js';
+import { eq, runTests, test, throws } from '../harness.js';
 
-// ?only=text in the address runs the tests with that in their name.
-const only = new URLSearchParams(location.search).get('only') || '';
-const tests = [], test = (name, fn) => { if (name.includes(only)) tests.push([name, fn]); };
-const eq = (a, b, what = '') => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error(`${what}\n  got      ${x}\n  expected ${y}`); };
-const throws = (fn, re) => { try { fn(); } catch (e) { if (re.test(e.message)) return; throw new Error(`wrong error: ${e.message}`); } throw new Error(`no error, expected ${re}`); };
 // States are frozen before every pick, so a rule that changes its input fails.
 const freeze = o => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(freeze); } return o; };
 const play = (state, ...picks) => picks.reduce((s, p) => freeze(applyPick(freeze(s), { player: currentTurn(s).player, ...p })), state);
@@ -320,13 +316,5 @@ serviceTests(test, eq);
 connectionTests(test, eq);
 savedTests(test, eq);
 
-// All at once: they share the workers in data.js, so the computer isn't busier, and the slow ones don't wait for each other.
-// The list keeps the order of the files.
-let failed = 0;
-await Promise.all(tests.map(async ([name, fn]) => {
-  const li = document.createElement('li');
-  li.textContent = `… ${name}`;
-  document.getElementById('out').append(li);
-  try { const note = await fn(); li.textContent = `✓ ${name}${note ? `: ${note}` : ''}`; } catch (e) { failed++; li.className = 'fail'; li.textContent = `✗ ${name}: ${e.message}`; }
-}));
-document.getElementById('sum').textContent = failed ? `${failed} of ${tests.length} failed` : `All ${tests.length} tests passed`;
+// The slow ones share the workers in data.js, so running them all at once doesn't make the computer busier.
+await runTests();

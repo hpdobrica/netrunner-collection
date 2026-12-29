@@ -301,12 +301,18 @@ async function writeState() {
   }
 }
 
+async function loadState() {
+  S = migrate(await idb.get('state', 'collection'));
+  base = S.meta.updated ?? null;
+  // Before setup, only Null Signal's products are shown, until another choice is made. Collections from before this default keep all.
+  if (!S.onboarded) S.publisher ||= 'nsg';
+}
+
 async function reloadState() {
   clearTimeout(saveTimer);
   dirty = counted = false;
   const { savedDrafts } = S;
-  S = migrate(await idb.get('state', 'collection'));
-  base = S.meta.updated ?? null;
+  await loadState();
   // A tab with a version of the app from before saved drafts leaves them out when it saves. This version never does.
   if (savedDrafts?.length && !S.savedDrafts) { S.savedDrafts = savedDrafts; save(false); }
   route();
@@ -577,11 +583,12 @@ function route() {
   if (UI.view !== 'collection') { UI.only = null; UI.lfocus = null; }
   // Editing a deck's cards ends when you leave its page.
   if (UI.view !== 'deck' || UI.arg !== UI.deckEdit) UI.deckEdit = null;
-  // Setup is for the first run only; afterwards products are added on Add by set. Until it is finished or
-  // skipped, every page leads to it, so a first visit through a link to another page still starts there.
-  if (UI.view === 'welcome' && S.onboarded) { location.replace('#sets'); return; }
+  // The welcome screen and setup are for the first run only; afterwards products are added on Add by set. Until setup is
+  // finished or skipped, every page leads to the welcome screen, so a first visit through a link to another page still starts there.
+  const firstRun = ['welcome', 'setup'].includes(UI.view);
+  if (firstRun && S.onboarded) { location.replace('#sets'); return; }
   // Draft works without setup: a draft can be made with an empty collection, by printing everything.
-  if (UI.view !== 'welcome' && UI.view !== 'draft' && !S.onboarded) { location.replace('#welcome'); return; }
+  if (!firstRun && UI.view !== 'draft' && !S.onboarded) { location.replace('#welcome'); return; }
   render();
 }
 
@@ -605,7 +612,7 @@ function render() {
   renderPrintMenu();
   backupNote();
   // Pages opened from another one light up its tab: a deck and Find under Decks, Add by set and setup under Cards.
-  const parent = { deck: 'decks', find: 'decks', proxies: 'decks', print: 'decks', sets: 'collection', welcome: 'collection' }[UI.view] || UI.view;
+  const parent = { deck: 'decks', find: 'decks', proxies: 'decks', print: 'decks', sets: 'collection', welcome: 'collection', setup: 'collection' }[UI.view] || UI.view;
   for (const a of $$('.tabs a')) {
     const on = a.dataset.tab === parent;
     a.classList.toggle('on', on);
@@ -613,7 +620,7 @@ function render() {
   }
   const app = $('#app');
   FIND.scored = null; // the collection or decks may have changed
-  const views = { welcome: viewWelcome, collection: viewCollection, sets: viewSets, decks: viewDecks, deck: viewDeck, stats: viewStats, find: viewFind, proxies: viewProxies, print: viewPrintDecks, draft: viewDraft };
+  const views = { welcome: viewWelcome, setup: viewSetup, collection: viewCollection, sets: viewSets, decks: viewDecks, deck: viewDeck, stats: viewStats, find: viewFind, proxies: viewProxies, print: viewPrintDecks, draft: viewDraft };
   (views[UI.view] || viewCollection)(app);
   renderModal();
 }
@@ -706,16 +713,37 @@ function toast(msg) {
 
 /* ---------- welcome / onboarding ---------- */
 
+const installHint = () => isIOS && !isStandalone() ? `<p class="install-hint">On iPhone, tap Share → <b>Add to Home Screen</b> and use the app from there:
+      Safari deletes the data of sites you haven't opened for 7 days, but not of home-screen apps.</p>` : '';
+
+const tileIcon = path => `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>`;
+
 function viewWelcome(app) {
+  app.innerHTML = `
+  <div class="first-run">
+    <img src="icons/icon-192.png" width="64" height="64" alt="">
+    <h1>Netrunner Collection</h1>
+    <p class="muted">Catalogue your cards, and see which decks you can build with them.</p>
+    ${installHint()}
+    <div class="first-pub"><span class="muted">Products to show</span>${publisherSeg()}${PUBLISHER_HINT}</div>
+    <div class="tiles">
+      <button class="tile main" data-act="w-setup">${tileIcon('M8 7V4h12v13h-3M4 7h13v13H4zM10.5 10.5v6M7.5 13.5h6')}<b>Add your collection</b><span>Tick the products you own</span></button>
+      <button class="tile" data-act="w-skip">${tileIcon('M5 12h14M13 6l6 6-6 6')}<b>Skip setup</b><span>Look around, add cards later</span></button>
+    </div>
+    <p class="muted">Used the app before? <a href="javascript:" data-act="restore">Restore a backup</a></p>
+  </div>`;
+}
+
+function viewSetup(app) {
   const W = UI.welcome;
   const cycles = groupByCycle(visiblePacks());
   app.innerHTML = `
   <div class="welcome">
     <h1>Let's catalogue your cards</h1>
     <p class="lead">Three quick steps. Nothing here is final: every count can be changed later.</p>
-    ${isIOS && !isStandalone() ? `<p class="install-hint">On iPhone, tap Share → <b>Add to Home Screen</b> and use the app from there:
-      Safari deletes the data of sites you haven't opened for 7 days, but not of home-screen apps.</p>` : ''}
+    ${installHint()}
     <p>Which products should this cover? ${publisherSeg()}</p>
+    ${PUBLISHER_HINT}
 
     <section class="step">
       <h2><span class="num">1</span> Products you own</h2>
@@ -813,9 +841,11 @@ function splitDeckInputs(text) {
   return out;
 }
 
+const PUBLISHER_HINT = '<p class="pub-hint">NSG: Null Signal Games, who make the game now. FFG: Fantasy Flight Games, who made it until 2018.</p>';
+
 function publisherSeg() {
   const cur = S.publisher || 'all';
-  return `<span class="seg">${[['all', 'All'], ['nsg', 'Null Signal only'], ['ffg', 'FFG only']]
+  return `<span class="seg">${[['all', 'All'], ['nsg', 'NSG only'], ['ffg', 'FFG only']]
     .map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-act="publisher" data-v="${v}">${l}</button>`).join('')}</span>`;
 }
 
@@ -1740,8 +1770,18 @@ function addCardResults(q, deck) {
   if (!k) return '';
   const hits = DB.titleList.filter(t => t.nameKey.includes(k) && (!side || t.side === side) && titleVisible(t))
     .sort((a, b) => b.nameKey.startsWith(k) - a.nameKey.startsWith(k)).slice(0, 10);
-  return hits.map((t, i) => `<button class="${i ? '' : 'first'}" data-act="deck-add" data-key="${esc(t.key)}">
+  return hits.map((t, i) => `<button class="${i ? '' : 'on'}" data-act="deck-add" data-key="${esc(t.key)}">
     <span class="dot" style="--fc:${fcolor(t.faction)}"></span>${esc(t.title)} <span class="muted">${TYPE_NAMES[t.type]} · owned ${titleOwned(t.key)}</span></button>`).join('');
+}
+
+// Moves the highlight in the results, around the end too. Enter adds the highlighted card.
+function moveAddCard(d) {
+  const all = $$('#deck-add-results button');
+  if (!all.length) return;
+  const at = all.findIndex(b => b.classList.contains('on')), next = all[(at + d + all.length) % all.length];
+  all[at].classList.remove('on');
+  next.classList.add('on');
+  next.scrollIntoView({ block: 'nearest' });
 }
 
 /* ---------- statistics ---------- */
@@ -2510,6 +2550,7 @@ const act = {
     el.disabled = true;
     try { await finishWelcome(); } finally { el.disabled = false; }
   },
+  'w-setup': () => { location.hash = '#setup'; },
   'w-skip': () => { S.onboarded = true; save(false);location.hash = '#collection'; },
   'publisher': el => {
     S.publisher = el.dataset.v;
@@ -2933,7 +2974,10 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     return modalStep(e.key === 'ArrowLeft' ? -1 : 1);
   }
-  if (e.target.id === 'deck-add' && e.key === 'Enter') { $('#deck-add-results button')?.click(); return; }
+  if (e.target.id === 'deck-add' && !e.isComposing) {
+    if (e.key === 'Enter') { $('#deck-add-results button.on')?.click(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveAddCard(e.key === 'ArrowDown' ? 1 : -1); return; }
+  }
   if (e.target.id === 'check-in' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { act.check(); return; }
   onListKey(e);
 });
@@ -3082,8 +3126,7 @@ window.addEventListener('appinstalled', () => checkStorage());
     if (UI.filters.pack) { UI.filters.set = DB.packByCode.get(UI.filters.pack)?.cycle_code || ''; delete UI.filters.pack; saveFilters(); }
     // "Missing from a complete set" was removed (Add by set's "N missing" does it); it falls back to all cards.
     if (UI.filters.show === 'short') { UI.filters.show = 'all'; saveFilters(); }
-    S = migrate(await idb.get('state', 'collection'));
-    base = S.meta.updated ?? null;
+    await loadState();
     // The choices for a draft were only kept on the device before; now they're part of the collection and its backups.
     const choices = store.get('draftChoices');
     if (choices) {

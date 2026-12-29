@@ -1,6 +1,13 @@
 # Plan: Clean up the code
 
-Status: planned, not started. From a review on 2026-12-27, while the draft options were added. Nothing here changes what users see.
+Status: decided against, 2026-12-30. The plan is from a review on 2026-12-27, while the draft options were added.
+
+**Why not:** it's too big a change for too little benefit at this moment. We tried it. With `app.js` in several files, people can get files of different versions shortly after a deploy, and then the app doesn't start.
+Preventing that needs a build that joins the files, which changes the folders, the local server, the tests and the deploy. Users would notice nothing, and the app works well as it is.
+
+**What we did instead:** tests for the whole app, restoring backups and reading deck lists, with `app.js` in one file. See `test-improvements-plan.md`.
+
+The rest of this page is the plan as it was, in case `app.js` gets in the way of bigger work one day.
 
 ## Where it stands
 

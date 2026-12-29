@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<h1 id="sum">Running…</h1>
+<ul id="out"></ul>
+<script type="module">
+const a = document.createElement('a');
+a.href = URL.createObjectURL(new Blob(['test']));
+a.download = new URLSearchParams(location.search).get('name');
+a.click();
+setTimeout(() => { out.innerHTML = '<li>✓ one</li>'; sum.textContent = 'All 1 tests passed'; }, 1000);
+</script>

@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<h1 id="sum">Running…</h1>
+<ul id="out"></ul>
+<script type="module">
+localStorage.setItem(crypto.randomUUID(), 1);
+setTimeout(() => {
+  const alone = localStorage.length === 1;
+  out.innerHTML = alone ? '<li>✓ alone</li>' : '<li class="fail">✗ another page uses this storage too</li>';
+  sum.textContent = alone ? 'All 1 tests passed' : '1 of 1 failed';
+}, 1500);
+</script>
