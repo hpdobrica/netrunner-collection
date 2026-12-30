@@ -26,6 +26,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      # Otherwise Linux saves the memory of a page that crashes, which takes minutes, and Chrome only tells of the crash after that.
+      - name: Turn off saving the memory of crashed programs
+        run: echo core | sudo tee /proc/sys/kernel/core_pattern
       - name: Test the test runner
         run: node --test tests/runner/*.test.mjs
       - name: Test the app
