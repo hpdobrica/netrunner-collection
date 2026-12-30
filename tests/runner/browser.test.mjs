@@ -72,9 +72,9 @@ test('a page that opens a dialog, which nobody would answer, fails at once', { t
   assert.equal(r.ok, false);
   assert.match(r.problems.join(), /Sure\?/);
 });
-// Chrome tells of a crash once the system has saved the memory of the crashed page, which can take over 10 seconds on GitHub.
-test('a page that crashes fails as a crash, without waiting for the time limit', { timeout: 90e3 }, async () => {
-  const r = await browser.run('chrome://crash', LIMITS);
+// Linux may save the memory of a crashed page first, which takes minutes. The workflow turns that off.
+test('a page that crashes fails at once', { timeout: 15e3 }, async () => {
+  const r = await browser.run('chrome://crash', { ...LIMITS, timeout: 10e3 });
   assert.equal(r.ok, false);
   assert.match(r.summary, /crashed/);
 });
