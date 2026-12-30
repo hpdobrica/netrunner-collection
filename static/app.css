@@ -201,6 +201,8 @@ table.list { width: 100%; border-collapse: collapse; }
 .first-run img { border-radius: 14px; }
 .first-run h1 { margin: 12px 0 6px; }
 .first-run p { margin: 0; }
+.first-list { margin: 16px 0 12px; padding-left: 20px; text-align: left; line-height: 1.6; }
+.first-free { font-size: 13px; }
 .first-run .install-hint { margin-top: 16px; }
 .first-pub { display: grid; justify-items: center; gap: 8px; margin: 24px 0 20px; font-size: 13px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-bottom: 24px; }

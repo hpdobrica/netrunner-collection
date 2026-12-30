@@ -142,6 +142,15 @@ withApp('someone new can add a collection, with only Null Signal products shown'
   const c = await until(stored, 'the save');
   eq([c.onboarded, c.publisher, c.owned, win.location.hash], [true, 'nsg', { 26001: { n: 3, custom: 0 } }, '#collection']);
 }, [], null);
+withApp('the welcome screen tells what the app is for', async ({ $ }) => {
+  await until(() => $('.first-run'), 'the welcome screen');
+  eq([$('.first-list').children.length, $('.first-free').textContent], [5, 'Free, works offline, no account needed.']);
+}, [], null);
+withApp('search engines and link previews get the same title, description and address', async ({ win, $ }) => {
+  const content = key => $(`meta[name="${key}"], meta[property="${key}"]`).content;
+  eq([content('og:title'), content('og:description'), content('og:url')], [win.document.title, content('description'), $('link[rel="canonical"]').href]);
+  eq(content('description').length <= 160, true, 'search results cut off a longer description');
+});
 withApp('someone new can skip setup, and change which products are shown', async app => {
   const { win, $, go, act } = app;
   win.location.hash = '#decks';
