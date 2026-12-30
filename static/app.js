@@ -724,6 +724,14 @@ function viewWelcome(app) {
     <img src="icons/icon-192.png" width="64" height="64" alt="">
     <h1>Netrunner Collection</h1>
     <p class="muted">Catalogue your cards, and see which decks you can build with them.</p>
+    <ul class="first-list">
+      <li>Keep track of the cards you own</li>
+      <li>Track your built decks, and see which other decks you can build</li>
+      <li>See statistics on your collection</li>
+      <li>Print the NSG cards you're missing</li>
+      <li>Create draft sets from NSG cards and draft with friends</li>
+    </ul>
+    <p class="muted first-free">Free, works offline, no account needed.</p>
     ${installHint()}
     <div class="first-pub"><span class="muted">Products to show</span>${publisherSeg()}${PUBLISHER_HINT}</div>
     <div class="tiles">

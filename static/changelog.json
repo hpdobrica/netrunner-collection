@@ -1,6 +1,14 @@
 {
-  "checked": "2026-12-30.5",
+  "checked": "2026-12-31.1",
   "entries": [
+    {
+      "date": "2026-12-31",
+      "new": [],
+      "improved": [
+        { "v": "2026-12-31.1", "text": "**Clearer welcome screen.** The first page of a new collection now lists what you can do with the app." }
+      ],
+      "fixed": []
+    },
     {
       "date": "2026-12-30",
       "new": [
