@@ -1,0 +1,25 @@
+# Temporary: finds out why the crash of a page isn't noticed on GitHub. Runs on this branch only, deploys nothing, and goes with the branch.
+name: Debug crash
+on:
+  push:
+    branches: [debug-crash-on-github]
+
+permissions:
+  contents: read
+
+jobs:
+  crash:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: As the tests do
+        run: node tests/runner/debug-crash.mjs url page kill
+      - name: With other flags
+        run: node tests/runner/debug-crash.mjs url-noreporter url-nosandbox url-nogpu url-discover
+      - name: Without a core dump program
+        run: |
+          echo core | sudo tee /proc/sys/kernel/core_pattern
+          node tests/runner/debug-crash.mjs url page
