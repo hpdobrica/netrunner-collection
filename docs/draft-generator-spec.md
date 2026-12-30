@@ -80,7 +80,7 @@ The page's own files are listed in the README.
 | `code` | The card's newest Null Signal or NISEI printing. Any other printing's code also leads to the card |
 | `title` | For people reading the file, and to find the card if the code isn't known |
 | `slot` | The card type, except that fracters, decoders and killers are `breaker` |
-| `roles` | `barrier gate sentry etr fracter decoder killer ai console econ` |
+| `roles` | `barrier gate sentry etr fracter decoder killer ai console econ gives-tags uses-tags` |
 | `tier` | `playable` or `power` (at most one per pack) |
 | `limit` | The copy limit, our decision. 0 means the card isn't used |
 | `anrsealed` | Copies in anrsealed's card pool. Only for our own review of the cards: the app doesn't use or show it |
@@ -94,11 +94,14 @@ The page's own files are listed in the README.
   in the file with limit 0, so that older draft sets with them still open, and may not be raised in the draft settings. Cards that
   Null Signal reprinted in its own design, such as Hedge Fund and Sure Gamble, can be used. Added on 2026-12-27; `PROPOSAL.md` had
   left it open and counted both sets.
-- **669 cards:** 525 can go in packs and 144 have limit 0, 90 of them FFG cards, which is their reason. Of the other 54,
-  Superdeep Borehole is the only one with tier `power`, as its review says, and 14 have a reason from the review. The rest have
+- **731 cards:** 579 can go in packs and 152 have limit 0, 90 of them FFG cards, which is their reason. Of the other 62,
+  Superdeep Borehole is the only one with tier `power`, as its review says, and 22 have a reason from the review. The rest have
   none, so the app shows nothing for them.
-- **Cards that aren't in the file can't be used at all:** identities, cards only FFG published, and Vantage Point until its 62 cards
-  are reviewed.
+- **Cards that aren't in the file can't be used at all:** identities and cards only FFG published.
+- **Vantage Point** was reviewed by hand on 2026-12-30: 62 cards, 54 of them usable. anrsealed and the Stimhack cube don't have the set
+  in the data we looked at, so both counts are 0.
+- **`gives-tags` and `uses-tags`** are for Corp cards that give the Runner tags, and those that need a tagged Runner or are better with
+  one. No rule uses them yet: they're for balancing tags in packs later. So far only the cards of Vantage Point have them.
 - **The order of the file is fixed**, and the generator goes through cards in that order. It never sorts by code, or by name
   in the device's language: either could give other packs for the same seed. It starts in the order Python sorts titles.
   Lists on screen keep sorting by name.
@@ -244,13 +247,13 @@ Every card has a copy limit: the most copies of it the packs of one draft set ca
 - **Copy limits can be turned off** on the form. Then every card can be in the packs, also those with limit 0, but no FFG cards. Decided on
   2026-12-27: it's for drafting with the cards you have, so every copy you own can be used, not only a full set. A card you own fewer of
   can be printed up to a full set, and that's also the most with *Use cards I don't own*. Your changed limits stay stored.
-  Singleton still works for up to 3 players then: 4 need more economy cards and agenda points than there are.
+  Singleton works for up to 3 players then, or 4 without slots: with slots, 4 need more Corp economy cards than there are.
 - Singleton makes it 1 for every card above 0, or for every card without copy limits. Owning fewer copies also means fewer, unless collection limits are ignored.
 - Copies in starter packs don't count. The number of copies a deck can hold is separate.
 - FFG cards have no limit to change: they're never in packs.
 
 **The copy limits page** (decided and built on 2026-12-27) is where you change them. It opens with the gear beside *Copy limits* on
-the form, at `#draft/limits`, so the back button leaves it. It's a page and not a dialog, because it lists 579 cards.
+the form, at `#draft/limits`, so the back button leaves it. It's a page and not a dialog, because it lists 641 cards.
 
 - **One row per card:** name, type, faction, copies you own, and the limit with minus and plus, from 0 to 4. A changed card has a mark and
   a button with its default, such as "Reset to 3". Tapping the name shows the card.
@@ -321,7 +324,8 @@ Two options on the form, from players' feedback. The slots themselves can be cha
 - Starter packs keep their counts, but their cards aren't in the packs, so with 1 copy of each in the starter pack, nobody gets a second one.
   If the starter pack has more than 1 copy of a card, the form shows a warning with a button to edit it.
 - The count of what's missing and the print list follow from it: at most 1 copy of a card for the packs, plus those for starter packs.
-- **There aren't enough different cards for 4 players or more:** they need 240 Runner cards, and 224 can be used. Then the form says for
+- **There aren't enough different cards for 4 players or more**, or 5 without slots: 4 need 240 Runner cards, and 243 can be used, but with
+  slots too few of them fit the flex slots, and Corp economy cards run short. Then the form says for
   how many players it works, and **Make draft set** is off. The app counts this, so it changes by itself when cards are added. It's
   enough for a grid draft.
 
@@ -834,4 +838,5 @@ entry, including that the Collection tab is now called Cards and that the tabs a
 - **Very large PDFs work on a phone.** All card images stay in memory until the PDF is finished. Tried on the same phone with the largest
   draft set, 1,200 cards for 10 players: the PDF has 134 pages and opens fine. So it isn't split into parts. If that ever fails on another
   phone, the idea was parts such as "Part 1 of 4", each made and saved before the next one starts.
-- **Vantage Point** needs its 62 cards reviewed before it can be in packs. Planned for once the feature works well.
+- **Tags aren't balanced.** Cards that need a tagged Runner can turn up without enough cards that give tags. The roles for it exist, see
+  "The card file", but the older cards need them too, and the draft set needs minimums.

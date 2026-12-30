@@ -82,6 +82,7 @@ pack.
 | **Full set** | As many copies of a card as a deck can hold, usually 3. Not a set, which is a product | playset |
 | **Singleton** | Packs with at most 1 copy of each card, and none of those in the starter pack. With *Curated cards*, that's 1 of each curated card, otherwise 1 of any available card | highlander |
 | **Role** | What a card does in a deck, such as economy or killer | tag |
+| **Gives tags**, **uses tags** | Two roles of Corp cards: those that give the Runner tags, and those that need a tagged Runner or are better with one | BAG |
 | **Starter pack** | The cards every player starts with, before the first pick: 2 Hedge Fund, 2 Spin Doctor and 2 Sure Gamble, unless you change it. Not opened or passed, and not a starter deck, which is a product | staples |
 | **Power card** | A very strong card. At most one per pack | bomb |
 | **Playable card** | Any other reviewed card | |

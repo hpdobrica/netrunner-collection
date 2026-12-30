@@ -130,7 +130,7 @@ export default function settingsTests(test, eq) {
     const enough = request => enoughCards({ config: DEFAULTS, cards, request });
     const most = slots => [2, 3, 4, 5, 6, 7, 8, 9, 10].filter(players => enough({ type: 'normal', players, slots, singleton: true }));
     // More with every set that is added to the card file. Then the changelog and this test change.
-    eq([most(true), most(false), enough({ type: 'grid', singleton: true }), enough({ type: 'normal', players: 10 })], [[2, 3], [2, 3], true, true]);
+    eq([most(true), most(false), enough({ type: 'grid', singleton: true }), enough({ type: 'normal', players: 10 })], [[2, 3], [2, 3, 4], true, true]);
   });
 
   test('copy limits: the packs follow them', async () => {
@@ -223,9 +223,9 @@ export default function settingsTests(test, eq) {
     eq((await run('draftSet', { config: withLimits({ 'Hedge Fund': 0 }), owned: new Map(), request: same })).packs, (await run('draftSet', { owned: new Map(), request: same })).packs);
     return `${out.length + 1} draft sets`;
   });
-  test('without copy limits: singleton still works for up to 3 players, as 4 need more economy and agenda points', () => {
+  test('without copy limits: singleton works for up to 3 players, or 4 without slots, as slots need more Corp economy cards', () => {
     const short = (players, slots) => whatsShort({ config: DEFAULTS, cards, request: { type: 'normal', players, singleton: true, starter: true, limits: false, slots } });
-    eq([short(3, true), short(3, false), short(4, true), short(4, false)], [[], [], ['Runner economy cards', 'Corp economy cards', 'agenda points'], ['agenda points']]);
+    eq([short(3, true), short(3, false), short(4, true), short(4, false)], [[], [], ['Corp economy cards'], []]);
   });
 
   /* ---------- slots ---------- */
