@@ -11,7 +11,8 @@ import { serve } from './server.mjs';
 let server, browser;
 before(async () => { server = await serve(fileURLToPath(new URL('.', import.meta.url))); browser = await openBrowser(); });
 after(async () => { await browser.close(); await server.close(); });
-const run = (page, more) => browser.run(`${server.url}/pages/${page}.html`, { timeout: 20e3, retryAfter: 100, ...more });
+const LIMITS = { timeout: 60e3, retryAfter: 100 }; // the first start of Chrome can take over 10 seconds on GitHub
+const run = (page, more) => browser.run(`${server.url}/pages/${page}.html`, { ...LIMITS, ...more });
 
 test('a page whose tests pass is ok', async () => {
   assert.deepEqual(await run('pass'), { ok: true, summary: 'All 2 tests passed', count: 2, problems: [] });
@@ -71,8 +72,9 @@ test('a page that opens a dialog, which nobody would answer, fails at once', { t
   assert.equal(r.ok, false);
   assert.match(r.problems.join(), /Sure\?/);
 });
-test('a page that crashes fails at once', { timeout: 15e3 }, async () => {
-  const r = await browser.run('chrome://crash', { timeout: 10e3, retryAfter: 100 });
+// Chrome tells of a crash once the system has saved the memory of the crashed page, which can take over 10 seconds on GitHub.
+test('a page that crashes fails as a crash, without waiting for the time limit', { timeout: 90e3 }, async () => {
+  const r = await browser.run('chrome://crash', LIMITS);
   assert.equal(r.ok, false);
   assert.match(r.summary, /crashed/);
 });
@@ -82,7 +84,7 @@ test('several pages can run at the same time', async () => {
 });
 test('a file that a page makes is not saved in the Downloads folder', async () => {
   const name = `netrunner-test-${randomUUID()}.txt`, file = join(homedir(), 'Downloads', name);
-  const { ok } = await browser.run(`${server.url}/pages/download.html?name=${name}`, { timeout: 20e3, retryAfter: 100 });
+  const { ok } = await browser.run(`${server.url}/pages/download.html?name=${name}`, LIMITS);
   const saved = await stat(file).then(() => true, () => false);
   await rm(file, { force: true });
   assert.deepEqual([ok, saved], [true, false]);
