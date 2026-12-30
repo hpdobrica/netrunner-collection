@@ -17,10 +17,10 @@ before(async () => {
 });
 after(() => rm(root, { recursive: true }));
 
-/** Checks a small project. -> { ok, text }: the result, and what was logged. */
-async function check(pages, { files = ['./', 'app.js', 'draft/view.js'], only } = {}) {
+/** Checks a small project. timeout: long, as the first start of Chrome can take over 10 seconds on GitHub. -> { ok, text }: the result, and what was logged. */
+async function check(pages, { files = ['./', 'app.js', 'draft/view.js'], only, timeout = 60e3 } = {}) {
   await writeFile(join(root, 'static/sw.js'), `const FILES = ${JSON.stringify(files)};`);
-  const lines = [], ok = await checkAll({ root, pages, only, limits: { timeout: 10e3, retryAfter: 100 }, log: x => lines.push(x) });
+  const lines = [], ok = await checkAll({ root, pages, only, limits: { timeout, retryAfter: 100 }, log: x => lines.push(x) });
   return { ok, text: lines.join('\n') };
 }
 const page = (name, least = 1) => ({ page: `pages/${name}.html`, least });
@@ -36,7 +36,8 @@ test('a file that is missing from the list is enough to fail, also in a folder',
   assert.match(text, /draft\/view\.js/);
 });
 test('a page that fails is enough to fail, whichever comes first or last', async () => {
-  for (const pages of [['fail', 'pass'], ['pass', 'fail'], ['hang', 'pass']]) assert.equal((await check(pages.map(p => page(p)))).ok, false, pages.join());
+  for (const pages of [['fail', 'pass'], ['pass', 'fail']]) assert.equal((await check(pages.map(p => page(p)))).ok, false, pages.join());
+  assert.equal((await check([page('hang'), page('pass')], { timeout: 5e3 })).ok, false, 'hang,pass');
 });
 test('fewer tests than there should be is a failure: a file of tests may have been left out', async () => {
   const { ok, text } = await check([page('pass', 3)]);
