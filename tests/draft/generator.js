@@ -33,7 +33,7 @@ export default function generatorTests(test, eq) {
     const byCode = new Map(printings.map(p => [p.code, p])), released = new Map(packs.map(p => [p.code, p.date_release || '9999']));
     const sides = { ice: 'corp', operation: 'corp', asset: 'corp', upgrade: 'corp', agenda: 'corp', breaker: 'runner', program: 'runner',
       hardware: 'runner', resource: 'runner', event: 'runner' };
-    const roles = ['barrier', 'gate', 'sentry', 'etr', 'fracter', 'decoder', 'killer', 'ai', 'console', 'econ'], bad = [];
+    const roles = ['barrier', 'gate', 'sentry', 'etr', 'fracter', 'decoder', 'killer', 'ai', 'console', 'econ', 'gives-tags', 'uses-tags'], bad = [];
     for (const c of file) {
       const p = byCode.get(c.code), ok = (v, what) => { if (!v) bad.push(`${c.code} ${c.title}: ${what}`); };
       if (!p) { ok(false, 'not in NetrunnerDB'); continue; }
