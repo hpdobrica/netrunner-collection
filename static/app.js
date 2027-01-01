@@ -1260,18 +1260,21 @@ function viewImport(app) {
   </div>`;
 }
 
-// A deck that isn't saved: a checked one, or one found on NetrunnerDB.
-function unsavedDeck(deck, sum, { back, about = '', buttons, cards }) {
+// A deck that isn't saved: a checked one, or one found on NetrunnerDB. unknown: how many lines or cards weren't recognised.
+function unsavedDeck(deck, sum, { back, about = '', buttons, cards, unknown, noun }) {
   const id = deckIdentity(deck);
+  const onlyUnknown = unknown && sum.status === 'ok';
+  const status = onlyUnknown ? 'The other cards are free, but' : statusText(sum, false);
+  const warning = unknown ? ` ${plural(unknown, noun)} ${unknown === 1 ? "wasn't" : "weren't"} recognised.` : '';
   return `
   <div class="deck-page import-result">
     ${back}
     <h1>${esc(deckName(deck))}</h1>
     <div class="muted">${id ? `${esc(id.title)} · ` : ''}${plural(sum.size, 'card')} · not saved${about}</div>
-    <div class="banner ${sum.status}">${statusText(sum, false)}</div>
+    <div class="banner ${onlyUnknown ? 'borrow' : sum.status}">${status}${warning}</div>
     <div class="row">${buttons}</div>
     ${cards}
-    ${deck.unknown?.length ? `<details class="unknown"><summary>${plural(deck.unknown.length, 'line')} not recognised</summary><pre>${esc(deck.unknown.join('\n'))}</pre></details>` : ''}
+    ${unknown ? `<details class="unknown"><summary>${plural(unknown, noun)} not recognised</summary><pre>${esc(deck.unknown.join('\n'))}</pre></details>` : ''}
   </div>`;
 }
 
@@ -1282,6 +1285,7 @@ function checkedDeck(deck) {
     back: '<a href="#import" class="back">← Edit the list</a>',
     buttons: '<button class="primary" data-act="check-save">Save to my decks</button><button data-act="check-close">Close without saving</button>',
     cards: problems.length ? `<h3>Cards that aren't free</h3><table class="list compact"><tbody>${problems.map(r => planRow(r, null)).join('')}</tbody></table>` : '',
+    unknown: deck.unknown.length, noun: 'line',
   });
 }
 
@@ -2120,7 +2124,10 @@ function collectionFrom(changes, only = null) {
 // Published decklists, fetched a day at a time from NetrunnerDB's decklists/by_date endpoint and cached in
 // IndexedDB (`nrdb` store, key `decklists`). Kept apart from the collection, so backups are unaffected.
 // Cache shape: { days: { 'YYYY-MM-DD': fetchedIso }, decks: [{ id, name, date, user, badge, votes, favs, cards }], mwl, startupCycles }
-const FIND = { cache: null, loading: false, progress: '', error: '', stop: false, scored: null };
+const FIND = { cache: null, loading: false, progress: '', error: '', stop: false, scored: null,
+  place: 0, returnTo: 0 }; // how far down the results you were, and where to go when they're drawn next
+const onResults = () => UI.view === 'find' && !UI.arg;
+const onPublished = () => UI.view === 'find' && !!UI.arg;
 const FIND_RANGES = [[1, '1 month'], [3, '3 months'], [6, '6 months'], [12, '1 year'], [24, '2 years']];
 UI.find = Object.assign({ months: 3, side: '', faction: '', format: 'standard', missing: 3, borrow: true, badge: false, q: '', sort: 'missing' },
   store.get('findFilters', {}));
@@ -2255,7 +2262,7 @@ function scoreDecklists() {
   const locks = computeLocks(), rules = formatRules(), queued = queuedByTitle();
   return FIND.cache.decks.map(d => {
     const { cards, unknown: codes } = knownCards(d);
-    const unknown = codes.reduce((a, code) => a + d.cards[code], 0);
+    const unknown = unknownCopies(d, codes);
     const deck = { cards };
     const { sum } = planDeck(deck, locks, queued);
     const id = deckIdentity(deck);
@@ -2285,6 +2292,7 @@ function knownCards(d) {
   for (const [code, q] of Object.entries(d.cards)) if (DB.byCode.has(code)) cards[code] = q; else unknown.push(code);
   return { cards, unknown };
 }
+const unknownCopies = (d, codes) => codes.reduce((a, code) => a + d.cards[code], 0);
 const publishedUrl = d => `https://netrunnerdb.com/en/decklist/${d.id}`;
 const publishedDeck = id => FIND.cache?.decks.find(d => d.id === +id);
 
@@ -2297,20 +2305,24 @@ function viewPublished(app) {
   }
   const d = publishedDeck(UI.arg);
   if (!d) { location.replace('#find'); return; }
-  const deck = { name: d.name, ...knownCards(d) };
+  const { cards, unknown } = knownCards(d);
+  const deck = { name: d.name, cards, unknown: unknown.map(code => `${d.cards[code]}x ${code}`) };
   const { rows, sum } = planDeck(deck);
   app.innerHTML = unsavedDeck(deck, sum, {
     back: '<a href="#find" class="back">← Find on NetrunnerDB</a>',
     about: ` · by ${esc(d.user)} · <a href="${publishedUrl(d)}" target="_blank" rel="noopener">on NetrunnerDB</a>`,
     buttons: `<button class="primary" data-act="find-save" data-id="${d.id}">Save to my decks</button>`,
     cards: cardTables(rows, null),
+    unknown: unknownCopies(d, unknown), noun: 'card',
   });
 }
 
 function viewFind(app) {
   if (UI.arg) return viewPublished(app);
+  const { returnTo } = FIND;
+  FIND.returnTo = 0;
   app.innerHTML = `<div class="import-page">${importHead('find')}<div class="find" id="find"><p class="loading">Loading cached decklists…</p></div></div>`;
-  loadFindCache().then(renderFind);
+  loadFindCache().then(() => { renderFind(); if (returnTo && onResults()) window.scrollTo(0, returnTo); });
 }
 
 function renderFind() {
@@ -3102,9 +3114,12 @@ document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.targ
 
 window.addEventListener('hashchange', () => {
   UI.modal = null;
+  // Back from a published deck to the same place in the results: they're drawn too late for the browser to do it.
+  if (onResults()) FIND.place = window.scrollY;
+  FIND.returnTo = onPublished() ? FIND.place : 0;
   route();
   // Opened from far down the results, a published deck would start halfway.
-  if (UI.view === 'find' && UI.arg) window.scrollTo(0, 0);
+  if (onPublished()) window.scrollTo(0, 0);
 });
 
 // The tab of the page you're on goes to its top.

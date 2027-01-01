@@ -381,6 +381,42 @@ withApp('a published deck opens without being saved', async ({ $, win, go, act }
   const deck = await until(async () => (await stored()).decks[2], 'the save');
   eq([deck.name, deck.cards, deck.source, win.location.hash], ['Published', { 30075: 2 }, 'https://netrunnerdb.com/en/decklist/5', `#deck/${deck.id}`]);
 }, publishedDecks);
+const published = decks => [[`${API}decklists/by_date/`, url => json(decks.map((d, i) => ({ id: i + 1, name: `Deck ${i + 1}`, date_creation: new Date().toISOString(), user_name: 'Ann', ...d })))(url)], ...publishedDecks.slice(1)];
+withApp('going back from a published deck leads to the same place in the results', async ({ $, win, go, act }) => {
+  win.history.scrollRestoration = 'manual'; // the browser itself restores it in a frame like this one, but not in a window
+  await go('#find', '[data-act="find-fetch"]');
+  await act('find-fetch');
+  await until(() => $('.find-row:nth-child(40)'), 'the results');
+  const open = async () => { $('.find-row:nth-child(20) b a').click(); await until(() => $('.import-result') && win.scrollY === 0, 'the deck at its top'); };
+  const sameplace = () => until(() => win.location.hash === '#find' && $('.find-row') && win.scrollY === 1500, 'the same place');
+  win.scrollTo(0, 1500);
+  await open();
+  win.history.back();
+  await sameplace();
+  await open();
+  $('.import-result .back').click();
+  await sameplace();
+  await go('#decks', '.deck-card');
+  win.scrollTo(0, 0);
+  await go('#find', '.find-row');
+  eq(win.scrollY, 0, 'only from a published deck');
+}, published(Array.from({ length: 40 }, () => ({ cards: { 30075: 2 } }))));
+withApp('a published deck with unknown cards is not ready to build', async ({ $, go, act }) => {
+  await go('#find', '[data-act="find-fetch"]');
+  await act('find-fetch');
+  await until(() => $('.find-row'), 'the results');
+  await go('#find/1', '.import-result');
+  eq([$('.banner').textContent, $('.banner').classList.contains('ok'), $('.unknown summary').textContent, $('.unknown pre').textContent],
+    ["The other cards are free, but 2 cards weren't recognised.", false, '2 cards not recognised', '2x 99999']);
+}, published([{ cards: { 30075: 2, 99999: 2 } }]));
+withApp('a pasted list with a line that is not recognised is not ready to build', async ({ $, go, act }) => {
+  (await go('#import', '#check-in')).value = '3x Hedge Fund\n1x Hedge Fnud';
+  await act('check');
+  eq((await until(() => $('.import-result .banner'), 'the result')).textContent, "The other cards are free, but 1 line wasn't recognised.");
+  (await go('#import', '#check-in')).value = '1x Sure Gamble\n1x Hedge Fnud';
+  await act('check');
+  eq((await until(() => $('.import-result .banner'), 'the result')).textContent.endsWith(" 1 line wasn't recognised."), true);
+});
 withApp('a published deck that is not known leads to the search', async ({ $, win }) => {
   win.location.hash = '#find/99';
   await until(() => win.location.hash === '#find' && $('#find h2'), 'the search');

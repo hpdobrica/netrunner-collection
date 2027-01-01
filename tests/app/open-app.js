@@ -89,7 +89,7 @@ export async function openApp(answers = [], start = collection()) {
       await uninstall(folder);
       await storage(async store => {
         await done(store('state', 'readwrite').delete('collection'));
-        await done(store('nrdb', 'readwrite').delete('data'));
+        for (const key of ['data', 'decklists']) await done(store('nrdb', 'readwrite').delete(key));
       });
       localStorage.clear();
     } };

@@ -43,6 +43,7 @@ A *← Decks* link, the heading *Import deck*, and two tabs. **Import deck** ope
 - **Find on NetrunnerDB** (`#find`): the search with all its filters, at the address it had. A deck's name opens the deck in
   the app without saving it (`#find/<its number on NetrunnerDB>`): all its cards, what it takes to build it, a link to it on
   NetrunnerDB and **Save to my decks**. *Save as deck* in the results still saves it at once.
+  Going back leads to the same place in the results.
 
 ### The result (`#import/result`)
 
@@ -50,7 +51,8 @@ A *← Decks* link, the heading *Import deck*, and two tabs. **Import deck** ope
 - The deck's name, its identity, the number of cards and *not saved*, then the status message of a deck's page, such as *To build: take
   4 from Tāo control and print 3.*
 - **Save to my decks** saves it and opens its page. **Close without saving** forgets the list and returns to Decks.
-- The cards that aren't free, and the lines that weren't recognised, as now.
+- The cards that aren't free, and the lines that weren't recognised. With any of those, the status never says just *Ready to
+  build*. The same goes for a published deck with cards that the app doesn't know.
 - Opened without a checked list, for example after a reload, it leads to *Paste a deck*.
 
 ### Create from scratch
