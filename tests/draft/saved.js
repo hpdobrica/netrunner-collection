@@ -5,7 +5,7 @@ import { newRecord } from '../../static/draft/save.js';
 import { addUnknownOf, findSame, MOST, poolsOf, readSaved, savedFrom } from '../../static/draft/saved.js';
 import { joinDraft, leave } from '../../static/draft/online.js';
 import { openDraft } from '../../static/draft/view.js';
-import { alone, cards as facts, file, printings, run, sample } from './data.js';
+import { alone, cards as facts, FFG_SETS, file, printings, run, sample } from './data.js';
 
 export default function savedTests(test, eq) {
   const info = () => cardInfo(file, facts), sorted = codes => [...codes].sort();
@@ -95,7 +95,7 @@ export default function savedTests(test, eq) {
     let storedYet = true;
     let list = [], toasts = [];
     const ctx = { esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), toast: t => toasts.push(t), store: { get() {}, set() {} }, load: async k => k === 'draft' ? record : null, swap: async () => true, saveStatus() {},
-      printings: () => printings, refreshCards: async () => {}, isEmpty: () => false, imgUrl: () => '', imgLarge: () => '', copiesOf: () => new Map(), draftConfig: () => null, draftChoices: () => null, searchKey: s => s,
+      printings: () => printings, ffgSets: FFG_SETS, refreshCards: async () => {}, isEmpty: () => false, imgUrl: () => '', imgLarge: () => '', copiesOf: () => new Map(), draftConfig: () => null, draftChoices: () => null, searchKey: s => s,
       bySet: all => [{ icon: '', name: 'Set', cards: all.map(code => ({ code, number: '', also: [] })) }],
       printTools: ({ title }) => { ctx.printTitle = title; return { chosen: '', options: '', button: '', status: '', busy: false }; },
       savedDrafts: () => list, saveSavedDrafts: v => { list = stored(v); }, isCollectionStored: () => storedYet };

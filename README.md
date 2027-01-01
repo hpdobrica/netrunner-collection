@@ -133,8 +133,9 @@ They only use sample collections: this repository is public, so never put a real
 - **Saving** is automatic. If it fails, a popup says why and offers *Try again*. Keep the app open until a save works:
   what isn't saved is lost when you close it.
 - **Publisher**: the ⋯ menu (and setup) switches between all products, Null Signal only or FFG only.
-  FFG is everything up to Reign and Reverie, Magnum Opus and NAPD Multiplayer. Null Signal is System Core 2019
-  onward, and new cycles count as Null Signal automatically. Cards only the hidden publisher printed are hidden too.
+  FFG is everything up to Reign and Reverie, Magnum Opus and NAPD Multiplayer, and also System Core 2019 and Salvaged
+  Memories: NISEI released those two, but with FFG's own cards. Null Signal is everything else, and new cycles count as
+  Null Signal automatically. Cards only the hidden publisher printed are hidden too.
   Copies you own of a reprint count no matter which printing they are.
 - **Setup**: tick the products you own complete (×1, ×2…) and the ones you only have part of. You can also
   paste starter/printed deck lists. Then the cards of the partial products open in the Cards list, to set
@@ -178,7 +179,8 @@ They only use sample collections: this repository is public, so never put a real
   Dewi, Nebula, Méliès U) also print their other faces. Print at 100%, not "fit to page".
   **Only Null Signal Games cards are printed**: a card only Fantasy Flight Games published is greyed out, listed above
   the preview and left out of the PDF. Each card uses the image of its
-  newest Null Signal printing that has one at 300 dpi; cards printed only in System Core 2019 or System Update 2021
+  newest Null Signal printing that has one at 300 dpi. FFG's design from System Core 2019 or Salvaged Memories is used only
+  for cards without another Null Signal printing. Cards printed only in System Core 2019 or System Update 2021
   have just a 300 × 420 image on NetrunnerDB and come out less sharp. If an image can't be loaded (say offline, when no PDF
   with that card was made on this device before), it says which and offers to try again or leave them out.
   **Print cards for several decks** (a button on Decks, and in the print queue) does the same for any decks you tick,

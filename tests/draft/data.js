@@ -6,7 +6,9 @@ import { withFacts } from '../../static/draft/generate.js';
 const nrdb = async name => (await (await fetch(`https://netrunnerdb.com/api/2.0/public/${name}`)).json()).data;
 export const [file, printings, packs] = await Promise.all([
   fetch('../../static/draft/cards.json').then(r => r.json()), nrdb('cards'), nrdb('packs')]);
-export const { cards, unknown } = withFacts(file, printings);
+/** Sets by NISEI with FFG's own cards, as in app.js. */
+export const FFG_SETS = ['sc19', 'sm'];
+export const { cards, unknown } = withFacts(file, printings, FFG_SETS);
 
 // Sample collections only: this repository is public, so never put a real one here.
 const NISEI = ['sc19', 'df', 'urbp', 'ur', 'mor', 'sm'], NSG = ['sg', 'su21', 'msbp', 'ms', 'ph', 'tai', 'rwr', 'elev', 'vp'];

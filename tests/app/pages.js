@@ -245,3 +245,37 @@ withApp('a PDF goes into the print queue, and printed cards into the collection'
   $(`[data-act="pq-done"][data-id="${jobs[1].id}"]`).click();
   await until(async () => (await stored()).owned[30030]?.n === 2, 'the save');
 }, [['https://card-images.netrunnerdb.com/', async () => { const image = new OffscreenCanvas(75, 105); image.getContext('2d'); return new Response(await image.convertToBlob()); }]]);
+
+// System Core 2019 and Salvaged Memories are NISEI's releases of FFG's own cards.
+const nsgOnly = (owned, cards) => ({ version: 2, onboarded: true, publisher: 'nsg', owned, packStatus: {}, printQueue: [], meta: { updated: date },
+  decks: [{ id: 'test-deck', name: 'Test', built: false, cards, source: '', notes: '' }] });
+const codes = ({ win }) => [...win.document.querySelectorAll('#items tr[data-code]')].map(r => r.dataset.code);
+withApp("NSG only hides the sets with FFG's own cards", async app => {
+  const { $, go } = app;
+  eq(codes(app).filter(c => /^(01|25|29)/.test(c)), []);
+  await go('#sets', '.prod-row[data-pack="gw"]');
+  eq([$('.prod-row[data-pack="sc19"]'), $('.prod-row[data-pack="sm"]')], [null, null]);
+  $('[data-act="publisher"][data-v="ffg"]').click();
+  await until(() => $('.prod-row[data-pack="sc19"]'), 'the FFG products');
+  eq([!!$('.prod-row[data-pack="sm"]'), $('.prod-row[data-pack="gw"]')], [true, null]);
+}, [], nsgOnly({}, {}));
+withApp('NSG only shows the Null Signal printing of a card, also if you own FFG ones', async app => {
+  const { $, go } = app;
+  eq(codes(app).filter(c => ['01110', '25146', '30075'].includes(c)).sort(), ['01110', '25146', '30075'], 'copies you own keep their row');
+  await go('#deck/test-deck', '.deck-page [data-act="card"]');
+  $('.deck-page [data-act="card"]').click();
+  eq((await until(() => $('.modal-img img'), 'the card')).src.includes('/30075.'), true, $('.modal-img img').src);
+}, [], nsgOnly({ 25146: { n: 3, custom: 0 }, '01110': { n: 1, custom: 0 } }, { 30075: 3 }));
+const asked = [];
+withApp("a PDF has FFG's own design only for cards without another Null Signal printing", async ({ $, go, act }) => {
+  await go('#deck/test-deck', '.deck-page');
+  await act('proxy-open');
+  await act('proxy-pdf');
+  const [job] = await until(async () => { const q = (await stored()).printQueue; return q.length && q; }, 'the print job');
+  eq(job.cards, { 25070: 1, 29001: 1, 30075: 1 });
+  eq([...new Set(asked.map(a => a.match(/(\d+)\.\w+$/)[1]))].sort(), ['25070', '29001', '30075']);
+}, [['https://card-images.netrunnerdb.com/', async href => {
+  asked.push(href);
+  if (href.includes('/xlarge/')) return new Response('', { status: 404 });
+  const image = new OffscreenCanvas(75, 105); image.getContext('2d'); return new Response(await image.convertToBlob());
+}]], nsgOnly({}, { 30075: 1, 25070: 1, 29001: 1 }));

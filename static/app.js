@@ -31,10 +31,12 @@ const RUNNER_FACTIONS = ['anarch', 'criminal', 'shaper', 'adam', 'apex', 'sunny-
 const CORP_FACTIONS = ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium', 'neutral-corp'];
 const TYPES = ['identity', 'agenda', 'asset', 'upgrade', 'operation', 'ice', 'event', 'hardware', 'resource', 'program'];
 const TYPE_NAMES = { identity: 'Identity', agenda: 'Agenda', asset: 'Asset', upgrade: 'Upgrade', operation: 'Operation', ice: 'Ice', event: 'Event', hardware: 'Hardware', resource: 'Resource', program: 'Program' };
-// Fantasy Flight Games published up to 2018; Null Signal Games from System Core 2019 on (and any new cycle).
+// Fantasy Flight Games published up to 2018. Any other cycle is Null Signal's, but for the sets in FFG_DESIGN_SETS.
 const FFG_CYCLES = new Set(['core', 'genesis', 'creation-and-control', 'spin', 'draft', 'honor-and-profit', 'lunar', 'order-and-chaos',
   'sansan', 'data-and-destiny', 'mumbad', 'flashpoint', 'red-sand', 'terminal-directive', 'core2', 'kitara', 'reign-and-reverie',
   'magnum-opus', 'napd']);
+// System Core 2019 and Salvaged Memories: released by NISEI, but with FFG's own cards, "© FFG" included. They count as FFG's.
+const FFG_DESIGN_SETS = ['sc19', 'sm'];
 const PUBLISHERS = { nsg: 'Null Signal', ffg: 'FFG' };
 // Set symbols come from NetrunnerDB's icon font, one per cycle (Downfall and Uprising share the Ashes symbol).
 const setIcon = cycle => `<i class="set-icon ic-${esc(cycle || '')}" aria-hidden="true"></i>`;
@@ -63,7 +65,7 @@ function loadDB(raw) {
   const packs = raw.packs.filter(p => okCode(p?.code) && okCode(p.cycle_code)).map(p => nums({ ...p }, ['position']))
     .map(p => ({ ...p, cycle: DB.cycles.get(p.cycle_code), cards: [] }))
     .sort((a, b) => (a.cycle?.order ?? 9998) - (b.cycle?.order ?? 9998) || a.position - b.position);
-  packs.forEach((p, i) => { p.order = i; p.publisher = FFG_CYCLES.has(p.cycle_code) ? 'ffg' : 'nsg'; });
+  packs.forEach((p, i) => { p.order = i; p.publisher = FFG_CYCLES.has(p.cycle_code) || FFG_DESIGN_SETS.includes(p.code) ? 'ffg' : 'nsg'; });
   DB.packByCode = new Map(packs.map(p => [p.code, p]));
   DB.byCode = new Map();
   DB.titles = new Map();
@@ -373,6 +375,8 @@ function setOwn(code, n, custom) {
 // The publisher setting hides the other publisher's products, and cards only they printed.
 const pubOk = p => !S.publisher || S.publisher === 'all' || p.publisher === S.publisher;
 const titleVisible = t => !S.publisher || S.publisher === 'all' || t.publishers.has(S.publisher);
+// Draft sets and PDFs can have cards from every set Null Signal or NISEI released, whoever designed them.
+const releasedByNsg = p => p.publisher === 'nsg' || FFG_DESIGN_SETS.includes(p.code);
 const visiblePacks = () => DB.packs.filter(pubOk);
 
 const titleOwned = key => DB.titles.get(key).printings.reduce((a, p) => a + own(p.code).n, 0);
@@ -669,7 +673,7 @@ async function viewDraft(app) {
     const { openDraft } = await import('./draft/view.js');
     if (!el.isConnected) return;
     await openDraft(el, { esc, imgUrl, imgLarge, bySet, copiesOf, toast, showText, store, printTools: draftPrintTools,
-      printings: () => [...DB.byCode.values()].filter(p => p.pack.publisher === 'nsg'), refreshCards, isEmpty: () => !Object.keys(S.owned).length,
+      printings: () => [...DB.byCode.values()].filter(p => releasedByNsg(p.pack)), ffgSets: FFG_DESIGN_SETS, refreshCards, isEmpty: () => !Object.keys(S.owned).length,
       page: UI.arg, factionName: fname, factionColor: fcolor, searchKey: loose, draftConfig: () => S.draftConfig, saveDraftConfig: v => { if (v) S.draftConfig = v; else delete S.draftConfig; save(); },
       draftChoices: () => S.draftChoices, saveDraftChoices: v => { S.draftChoices = v; save(false); },
       savedDrafts: () => S.savedDrafts || [], saveSavedDrafts: v => { S.savedDrafts = v; save(); flush(); },
@@ -1387,9 +1391,13 @@ function proxyList(deck, mode) {
 // By type and then name.
 const sortForPrint = list => list.sort((a, b) => TYPES.indexOf(a.t.type) - TYPES.indexOf(b.t.type) || a.t.title.localeCompare(b.t.title));
 
-// A card's Null Signal Games printings, newest first; none if only Fantasy Flight Games published it.
-const nsgPrintings = t => t.printings.filter(p => p.pack.publisher === 'nsg').reverse();
-const nsgPrinting = t => nsgPrintings(t)[0];
+// The printings of a card that can go into a PDF, newest first: Null Signal's own, or else those NISEI released with FFG's
+// design. None if only Fantasy Flight Games published it.
+function printablePrintings(t) {
+  const released = t.printings.filter(p => releasedByNsg(p.pack)).reverse(), nsg = released.filter(p => p.pack.publisher === 'nsg');
+  return nsg.length ? nsg : released;
+}
+const printable = t => printablePrintings(t).length > 0;
 
 // The images that go into the PDF, in order: the copies of a card's front, then those of its other faces.
 // id is the image's name on NetrunnerDB's image server (newest printing's code, plus -0, -1… for other faces);
@@ -1397,7 +1405,7 @@ const nsgPrinting = t => nsgPrintings(t)[0];
 function proxyImages(list) {
   const out = [];
   for (const x of list) {
-    const codes = nsgPrintings(x.t).map(p => p.code);
+    const codes = printablePrintings(x.t).map(p => p.code);
     if (!codes.length) continue;
     // main: the image that stands for the card itself, once per copy (Méliès U prints three fronts per copy).
     ['', ...(EXTRA_FACES[codes[0]] || [])].forEach((face, f) => {
@@ -1475,8 +1483,8 @@ function viewProxies(app) {
   const deck = S.decks.find(d => d.id === UI.arg);
   if (!deck) { app.innerHTML = '<p class="empty">Deck not found. <a href="#decks">Back to decks</a></p>'; return; }
   const mode = proxyMode(deck), list = proxyList(deck, mode);
-  const ffg = list.filter(x => !nsgPrinting(x.t)), ffgCopies = ffg.reduce((a, x) => a + x.n, 0);
-  const images = proxyImages(list), n = list.reduce((a, x) => a + (nsgPrinting(x.t) ? x.n : 0), 0);
+  const ffg = list.filter(x => !printable(x.t)), ffgCopies = ffg.reduce((a, x) => a + x.n, 0);
+  const images = proxyImages(list), n = list.reduce((a, x) => a + (printable(x.t) ? x.n : 0), 0);
   const pages = Math.ceil(images.length / 9);
   const busy = pdfBusy(PDF.job) && PDF.job.key === deck.id, dis = busy ? 'disabled' : '';
   const faces = images.length - n;
@@ -1526,7 +1534,7 @@ function printSheet() {
   const parts = decks.map(deck => {
     const list = proxyList(deck, mode);
     const images = proxyImages(list).map((x, i) => i || !P.split ? x : { ...x, newPage: true });
-    return { deck, list, images, ffg: list.filter(x => !nsgPrinting(x.t)), n: list.reduce((a, x) => a + (nsgPrinting(x.t) ? x.n : 0), 0) };
+    return { deck, list, images, ffg: list.filter(x => !printable(x.t)), n: list.reduce((a, x) => a + (printable(x.t) ? x.n : 0), 0) };
   });
   const images = parts.flatMap(p => p.images);
   const slots = proxySlots(images);
