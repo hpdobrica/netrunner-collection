@@ -24,8 +24,6 @@ const BREAKERS = ['fracter', 'decoder', 'killer']; // each beats the ICE type at
 export const FACTIONS = { corp: ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium'], runner: ['anarch', 'criminal', 'shaper'] };
 // A grid draft is for 2 players. It's sized for 3, because about a third of every grid is left over.
 export const GRID = { players: 2, sizedFor: 3, packSize: 9 };
-// Sets by NISEI whose cards are FFG's own, down to the print. FFG cards are never in drafts.
-const FFG_PRINT = ['sc19', 'sm'];
 const X_ADVANCEMENTS = 5; // Blood in the Water costs X, the cards in the Runner's grip: normally about 5
 const ANY = 'any'; // the slot of every Corp and Runner card in packs without slots
 const EPS = 1e-9;
@@ -47,18 +45,19 @@ const outside = (n, lo, hi) => n < lo ? lo - n : n > hi ? n - hi : 0;
 
 /**
  * Adds NetrunnerDB's facts to the cards of the card file. file: cards.json. printings: NetrunnerDB's cards.
+ * ffgSets: the codes of the sets by NISEI whose cards are FFG's own, down to the print.
  * -> { cards, unknown }: the cards for makeDraftSet, in the same order, and the ones NetrunnerDB's data doesn't have.
  * ffg: it has FFG's own print, so it's never in a draft. deckLimit: the copies a deck can hold.
  * printing: the code to look a card up by in that data. It only differs from code if the card was found by its title.
  */
-export function withFacts(file, printings) {
+export function withFacts(file, printings, ffgSets) {
   const byCode = new Map(), byTitle = new Map(), cards = [], unknown = [];
   for (const p of printings) { byCode.set(p.code, p); byTitle.set(p.title, p); }
   for (const c of file) {
     const p = byCode.get(c.code) || byTitle.get(c.title);
     if (!p) { unknown.push(c); continue; }
     cards.push({ ...c, printing: p.code, side: p.side_code, faction: p.faction_code, points: p.agenda_points ?? 0,
-      advancements: p.advancement_cost ?? X_ADVANCEMENTS, ffg: FFG_PRINT.includes(p.pack_code), deckLimit: p.deck_limit ?? 3 });
+      advancements: p.advancement_cost ?? X_ADVANCEMENTS, ffg: ffgSets.includes(p.pack_code), deckLimit: p.deck_limit ?? 3 });
   }
   return { cards, unknown };
 }

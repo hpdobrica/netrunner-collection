@@ -63,7 +63,7 @@ async function loadCardFile() {
  * saved: the saved draft that's open, for its cards.
  */
 function data(saved = null) {
-  const { ctx } = host, { cards: facts, unknown } = withFacts(file, ctx.printings()), cards = cardInfo(file, facts);
+  const { ctx } = host, { cards: facts, unknown } = withFacts(file, ctx.printings(), ctx.ffgSets), cards = cardInfo(file, facts);
   for (const p of saver.record?.packs || []) for (const code of p.cards) addUnknown(cards, code, p.kind);
   online.addUnknownIn(cards, online.current() || {});
   if (saved) addUnknownOf(cards, saved);

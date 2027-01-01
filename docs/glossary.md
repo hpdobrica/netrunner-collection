@@ -24,7 +24,7 @@ add it. If a word already has a meaning here, pick another one.
 | **Set** | Cards released together as one product, such as System Gateway. On its own, the word always means this, never a draft set | |
 | **Product** | A set as something you buy and own boxes of, on *Add by set* and in setup | |
 | **Cycle** | Sets that belong together and share a symbol, such as Borealis | |
-| **Publisher** | Null Signal (which includes NISEI) or FFG. The buttons that choose one say NSG and FFG | |
+| **Publisher** | Null Signal (which includes NISEI) or FFG. System Core 2019 and Salvaged Memories count as FFG: NISEI released them with FFG's own cards. The buttons that choose one say NSG and FFG | |
 
 In the code, `pack` (`DB.packs`, `pack_code`) is NetrunnerDB's word for a set. In `static/draft/`, a pack is always a draft
 pack.
@@ -37,6 +37,8 @@ pack.
 | **Cards** | The page that lists your collection | Collection list |
 | **Owned** | Copies you have, including those in built decks | |
 | **Built deck** | A deck marked as built: its cards are physically in it | |
+| **Import deck** | The page to add a deck that exists already: paste it, or find it on NetrunnerDB | add deck |
+| **Create from scratch** | Start an empty deck and add cards by name | build from scratch: building is for physical decks |
 | **Free** | Owned copies that aren't in a built deck | available |
 | **Print queue** | Cards in a PDF but not yet marked printed. Not owned yet | |
 

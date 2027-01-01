@@ -1,6 +1,18 @@
 {
-  "checked": "2026-12-31.1",
+  "checked": "2027-01-01.5",
   "entries": [
+    {
+      "date": "2027-01-01",
+      "new": [],
+      "improved": [
+        { "v": "2027-01-01.4", "text": "**Decks page reworked.** It's now clearer: your decks come first, and importing a deck or creating one has its own page." },
+        { "v": "2027-01-01.3", "text": "**Ante Up's set symbol.** Cards from the upcoming set now show its symbol next to their number." }
+      ],
+      "fixed": [
+        { "v": "2027-01-01.2", "text": "Card details show the whole card image, also for cards with many printings or a long text." },
+        { "v": "2027-01-01.1", "text": "NSG only now leaves out System Core 2019 and Salvaged Memories, which have FFG's own cards, and shows the Null Signal printing of a reprint. Choose All to see both sets." }
+      ]
+    },
     {
       "date": "2026-12-31",
       "new": [],

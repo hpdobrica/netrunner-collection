@@ -40,7 +40,7 @@ cards that never comes up.
 | Cards sitting in built decks | `computeLocks()` |
 | Cards grouped by set, under the printing you own | `bySet()` |
 | A PDF of the cards to print, and a queue that adds them to the collection | `proxyImages()`, `startPdf()`, the print queue |
-| Never printing FFG-only cards | `nsgPrintings()` |
+| Never printing FFG-only cards | `printablePrintings()` |
 | Playing a grid draft | `static/draft/` |
 
 The app groups printings by `stripped_title` and the generator by title. Compared on 2026-12-19, they agree for all 2,054
