@@ -161,8 +161,9 @@ They only use sample collections: this repository is public, so never put a real
   deconstructed, renamed and printed.
   The lock is saved with the collection, so it's still on next time and is part of backups.
   **Add cards: From a list** adds a new starter deck, trade or booster on top of what you have.
-- **Decks**: paste a list or a NetrunnerDB link into *Can I build this?* For each card it shows whether
-  it's free, held by another built deck, or has to be printed. Save it as a deck, then **Build** it to
+- **Decks**: your decks, the built ones first. **Import deck** takes a pasted list or a NetrunnerDB link, and *Can I build this?*
+  shows which cards are held by another built deck or have to be printed, before you save it or close it without saving.
+  **Create from scratch** starts an empty deck, which is saved once you add a card, a name or notes. **Build** a saved deck to
   borrow the cards. A deck short of cards you don't own offers **Print cards** instead: printed cards become cards you
   own, so it's built once they're printed. **Print list** shows what you're short of, ready to copy. To add cards one by one, choose *Edit cards* and type a name:
   `↑`/`↓` choose from the list, and Enter adds the card. (Decks saved by
@@ -183,7 +184,7 @@ They only use sample collections: this repository is public, so never put a real
   for cards without another Null Signal printing. Cards printed only in System Core 2019 or System Update 2021
   have just a 300 × 420 image on NetrunnerDB and come out less sharp. If an image can't be loaded (say offline, when no PDF
   with that card was made on this device before), it says which and offers to try again or leave them out.
-  **Print cards for several decks** (a button on Decks, and in the print queue) does the same for any decks you tick,
+  **Print cards for several decks** (*Print cards* on Decks, and in the print queue) does the same for any decks you tick,
   deck after deck in one PDF, each deck counted as on its own page; *Each deck: New page* starts every deck on a fresh
   page.
 - **Print queue** (the printer button at the top, with a dot while something waits): every PDF you download becomes a
@@ -193,10 +194,11 @@ They only use sample collections: this repository is public, so never put a real
   asked for again by Not owned or Not free, but a deck waiting for them can't be built yet. The same PDF made twice
   doesn't make a second job. The queue is saved with the collection and in backups. The PDF library ([jsPDF](https://github.com/parallax/jsPDF)
   4.2.1, MIT licence) is in `static/vendor/`, loaded only when making a PDF and precached for offline use.
-- **Find on NetrunnerDB** (a tab on Decks): fetches decklists published on NetrunnerDB over the last 1 to 24 months,
+- **Find on NetrunnerDB** (a tab on Import deck, which opens the tab you used last): fetches decklists published on NetrunnerDB over the last 1 to 24 months,
   keeps them in the browser, and ranks them by how many cards you'd be missing. Filter by side, faction, how many
   missing, tournament decks, and **Legal in Standard** or **Legal in Startup**, judged from each deck's cards (card
-  pool and current ban list), not from the ban list its author picked. **Save as deck** adds one to your decks.
+  pool and current ban list), not from the ban list its author picked. A deck's name opens it in the app without
+  saving it, with all its cards and a link to NetrunnerDB. **Save as deck** adds one to your decks.
 - **Stats**: the shape of the collection at a glance: totals, how complete each set is (one box as sold is 100%,
   counting only that set's printings), how much is tied up in built decks, breakdowns by
   faction and type, and a shopping list. Tap a bar to go to that set, deck or filtered list. Nothing new is stored.

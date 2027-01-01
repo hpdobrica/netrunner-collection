@@ -37,6 +37,8 @@ pack.
 | **Cards** | The page that lists your collection | Collection list |
 | **Owned** | Copies you have, including those in built decks | |
 | **Built deck** | A deck marked as built: its cards are physically in it | |
+| **Import deck** | The page to add a deck that exists already: paste it, or find it on NetrunnerDB | add deck |
+| **Create from scratch** | Start an empty deck and add cards by name | build from scratch: building is for physical decks |
 | **Free** | Owned copies that aren't in a built deck | available |
 | **Print queue** | Cards in a PDF but not yet marked printed. Not owned yet | |
 

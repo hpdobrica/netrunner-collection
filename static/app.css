@@ -236,9 +236,6 @@ table.list { width: 100%; border-collapse: collapse; }
 .w-some input { width: 18px; height: 18px; }
 
 /* decks */
-.decks { display: grid; gap: 24px; }
-/* Save under the check result: the step after Check */
-.check-save { margin: 0 0 8px; }
 .check-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
 .banner { margin: 12px 0 8px; padding: 10px 12px; border-radius: 6px; border-left: 4px solid var(--muted); background: var(--panel2); }
 .banner.ok { border-color: var(--ok); }
@@ -253,6 +250,12 @@ table.list { width: 100%; border-collapse: collapse; }
 .st.borrow { display: inline-block; line-height: 1.35; padding: 2px 8px; color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
 .st button.x { min-height: 0; padding: 0 4px; border: 0; background: none; color: inherit; }
 .unknown pre { white-space: pre-wrap; color: var(--muted); font-size: 12px; }
+.decks-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.decks-head h2 { margin: 0 12px 0 0; }
+.decks-add { display: flex; gap: 8px; }
+.deck-group h3 { margin: 16px 0 8px; }
+.deck-tiles { max-width: 560px; margin: 8px auto 20px; }
+.deck-tiles .tile { align-content: start; }
 .deck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .deck-card {
   display: flex; gap: 12px; padding: 10px; color: var(--text); text-decoration: none;
@@ -264,7 +267,7 @@ table.list { width: 100%; border-collapse: collapse; }
 .deck-id img.broken { display: none; }
 .deck-id.big { width: 200px; }
 .deck-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.deck-page { max-width: 1000px; margin: 0 auto; }
+.deck-page, .import-page { max-width: 1000px; margin: 0 auto; }
 .back { display: inline-block; margin-bottom: 10px; text-decoration: none; }
 .deck-head { display: flex; gap: 16px; align-items: flex-start; }
 .deck-meta { flex: 1; min-width: 0; }
@@ -403,7 +406,11 @@ ul.plain { padding-left: 18px; margin: 0; }
   .toolbar .seg button { flex: 1; }
   #results .list th:nth-child(3), #results .list td:nth-child(3), #results .list th:nth-child(4), #results .list td:nth-child(4) { display: none; }
   .deck-grid { grid-template-columns: 1fr; }
-  #check-in { height: 5.5em; }
+  /* Print cards beside the heading, the other two in a row of their own. */
+  .decks-head h2 { flex: 1; }
+  .decks-add { order: 1; width: 100%; }
+  .decks-add button { flex: 1; }
+  .deck-tiles .tile { grid-template-columns: 1fr; }
   .check-panel { padding: 12px; }
   .deck-head { flex-direction: column; }
   .deck-head .deck-id.big { display: none; }
@@ -425,8 +432,8 @@ ul.plain { padding-left: 18px; margin: 0; }
 }
 
 /* ---------- find decks ---------- */
-.find { display: grid; gap: 12px; }
-.find-list { display: grid; gap: 8px; }
+.find { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.find-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .find-row {
   display: flex; gap: 12px; align-items: flex-start; padding: 10px;
   background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--fc); border-radius: var(--radius);
@@ -441,7 +448,7 @@ ul.plain { padding-left: 18px; margin: 0; }
   .find-row > div:last-child { width: 100%; }
   .find-row > div:last-child button { width: 100%; }
 }
-.subtabs { justify-self: start; }
+.subtabs { margin: 10px 0 12px; }
 .subtabs a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 14px; border: 1px solid var(--line); margin-left: -1px; color: var(--muted); text-decoration: none; }
 .subtabs a:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
 .subtabs a:last-child { border-radius: 0 6px 6px 0; }
@@ -472,8 +479,6 @@ ul.plain { padding-left: 18px; margin: 0; }
 .proxy-break { grid-column: 1 / -1; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 4px; }
 .proxy-deck { grid-column: 1 / -1; font-weight: 600; margin-top: 6px; }
 /* proxy sheet for several decks: the decks to print */
-.decks-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.decks-head h2 { margin: 0; }
 .print-picker { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); max-width: 720px; }
 .pp-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 .pp-head > .muted { flex: 1; font-size: 13px; }

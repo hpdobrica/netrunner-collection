@@ -1,10 +1,11 @@
 {
-  "checked": "2027-01-01.3",
+  "checked": "2027-01-01.4",
   "entries": [
     {
       "date": "2027-01-01",
       "new": [],
       "improved": [
+        { "v": "2027-01-01.4", "text": "**Decks page reworked.** It's now clearer: your decks come first, and importing a deck or creating one has its own page." },
         { "v": "2027-01-01.3", "text": "**Ante Up's set symbol.** Cards from the upcoming set now show its symbol next to their number." }
       ],
       "fixed": [

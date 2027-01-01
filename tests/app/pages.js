@@ -39,8 +39,8 @@ function listen(win, answer) {
 }
 
 withApp('every page opens', async ({ go }) => {
-  for (const [hash, selector, text] of [['#collection', '#items tr[data-code="30075"]', 'Hedge Fund'], ['#sets', '.prod-row[data-pack="gw"]', 'Gateway'], ['#decks', '.deck-card', 'Test <deck>'],
-    ['#deck/test-deck', '.deck-page', 'Hedge Fund'], ['#stats', '.sx-tiles', 'Titles'], ['#find', '#find h2', 'Find decks'], ['#proxies/test-deck', '.proxy-page', 'Test <deck>'],
+  for (const [hash, selector, text] of [['#collection', '#items tr[data-code="30075"]', 'Hedge Fund'], ['#sets', '.prod-row[data-pack="gw"]', 'Gateway'], ['#decks', '.deck-group:last-child', 'Test <deck>'],
+    ['#deck/test-deck', '.deck-page', 'Hedge Fund'], ['#stats', '.sx-tiles', 'Titles'], ['#import', '.import-page', 'Paste a deck'], ['#find', '#find h2', 'Find decks'], ['#proxies/test-deck', '.proxy-page', 'Test <deck>'],
     ['#print', '.print-picker', 'Other'], ['#draft', '#draft-page h1', 'raft']]) {
     const el = await go(hash, selector);
     eq(el.textContent.includes(text), true, `${hash}: ${el.textContent.slice(0, 200)}`);
@@ -51,16 +51,17 @@ withApp('a change of a count is saved', async ({ $ }) => {
   await until(async () => (await stored()).owned[30075].n === 4, 'the save');
   eq((await stored()).meta.changesSinceBackup, 1);
 });
-withApp('a pasted list is checked against the collection', async ({ $, go, act }) => {
-  (await go('#decks', '#check-in')).value = 'Pasted\n3x Hedge Fund\n1x Sure Gamble\n1x Hedge Fnud';
+withApp('a pasted list is checked against the collection', async ({ $, win, go, act }) => {
+  (await go('#import', '#check-in')).value = 'Pasted\n3x Hedge Fund\n1x Sure Gamble\n1x Hedge Fnud';
   await act('check');
-  const text = (await until(() => $('#check-out .banner'), 'the result')).textContent;
-  eq([text.startsWith('Pasted: 4 cards'), text.includes('print 1'), $('#check-out pre').textContent], [true, true, '1x Hedge Fnud']);
+  await until(() => $('.import-result'), 'the result');
+  eq([win.location.hash, $('.import-result h1').textContent, $('.import-result .muted').textContent.includes('4 cards · not saved'),
+    $('.banner').textContent.includes('print 1'), $('.import-result pre').textContent], ['#import/result', 'Pasted', true, true, '1x Hedge Fnud']);
 });
 withApp('checking a list takes built decks and the print queue into account', async ({ $, go, act }) => {
-  (await go('#decks', '#check-in')).value = '1x Zahya Sadeghi: Versatile Smuggler\n1x Palé Ayla';
+  (await go('#import', '#check-in')).value = '1x Zahya Sadeghi: Versatile Smuggler\n1x Palé Ayla';
   await act('check');
-  const text = (await until(() => $('#check-out .banner'), 'the result')).textContent;
+  const text = (await until(() => $('.import-result .banner'), 'the result')).textContent;
   eq([text.includes('take 1 from Other'), text.includes('wait for 1 being printed')], [true, true], text);
 });
 withApp('several lists are added to the collection', async ({ $, act }) => {
@@ -219,18 +220,143 @@ const json = data => () => new Response(JSON.stringify({ data }));
 const API = 'https://netrunnerdb.com/api/2.0/public/', V3 = 'https://api.netrunnerdb.com/api/v3/public/';
 
 withApp('a checked list is saved as a deck', async ({ $, win, go, act }) => {
-  (await go('#decks', '#check-in')).value = 'Pasted\n3x Hedge Fund';
+  (await go('#import', '#check-in')).value = 'Pasted\n3x Hedge Fund';
   await act('check');
   await act('check-save');
   await until(() => $('.deck-page'), 'its page');
   const deck = await until(async () => (await stored()).decks[2], 'the save');
   eq([deck.name, deck.cards, deck.built, win.location.hash], ['Pasted', { 30075: 3 }, false, `#deck/${deck.id}`]);
 });
-withApp('a deck link is read, without the cards the app does not know', async ({ $, go, act }) => {
-  (await go('#decks', '#check-in')).value = 'https://netrunnerdb.com/en/decklist/7/linked';
+withApp('a checked list can be edited, or closed without saving', async ({ $, win, go, act }) => {
+  const before = (await stored()).decks;
+  (await go('#import', '#check-in')).value = 'Pasted\n3x Hedge Fund';
   await act('check');
-  eq([(await until(() => $('#check-out .banner'), 'the result')).textContent.startsWith('Linked: 3 cards'), $('#check-out pre').textContent], [true, '99999']);
+  await until(() => $('.import-result'), 'the result');
+  eq((await go('#import', '#check-in')).value, 'Pasted\n3x Hedge Fund');
+  await act('check');
+  await until(() => $('.import-result'), 'the result');
+  await act('check-close');
+  await until(() => $('.deck-card'), 'the decks');
+  eq([win.location.hash, (await stored()).decks], ['#decks', before]);
+  eq((await go('#import', '#check-in')).value, '');
+});
+withApp('a list without known cards says so, and an edited list has no result', async ({ $, win, go, act }) => {
+  const box = await go('#import', '#check-in');
+  const type = (el, text) => { el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); };
+  type(box, 'nothing known');
+  await act('check');
+  eq([(await until(() => $('#app .error'), 'the error')).textContent, win.location.hash, $('#check-in').value], ['No cards recognised in that list.', '#import', 'nothing known']);
+  type($('#check-in'), '3x Hedge Fund');
+  eq($('#app .error'), null);
+  await act('check');
+  await until(() => $('.import-result'), 'the result');
+  type(await go('#import', '#check-in'), '2x Hedge Fund');
+  win.location.hash = '#import/result';
+  await until(() => win.location.hash === '#import' && $('#check-in'), 'the list again');
+});
+withApp('a result without a checked list leads to the paste tab', async ({ $, win }) => {
+  win.location.hash = '#import/result';
+  await until(() => win.location.hash === '#import' && $('#check-in'), 'the paste tab');
+});
+withApp('Import deck opens the tab used last', async ({ $, go, act }) => {
+  await go('#decks', '.deck-card');
+  await act('import-open');
+  await until(() => $('#check-in'), 'the paste tab');
+  await go('#find', '#find h2');
+  await go('#decks', '.deck-card');
+  await act('import-open');
+  await until(() => $('#find h2'), 'the Find tab');
+});
+withApp('a deck from scratch is saved with its first card', async ({ $, go, act }) => {
+  await go('#decks', '.deck-card');
+  await act('deck-new');
+  const field = await until(() => $('#deck-add'), 'the field');
+  eq([(await stored()).decks.length, $('[data-act="deck-build"]'), $('[data-act="deck-delete"]')], [2, null, null]);
+  field.value = 'Hedge';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  $('#deck-add-results button').click();
+  const deck = await until(async () => (await stored()).decks[2], 'the save');
+  eq([deck.name, deck.cards, !!$('[data-act="deck-delete"]')], ['', { 30075: 1 }, true]);
+});
+withApp('a deck from scratch is saved with its name, while typing', async ({ $, win, go, act }) => {
+  await go('#decks', '.deck-card');
+  await act('deck-new');
+  const name = await until(() => $('.deck-name'), 'the name');
+  name.focus();
+  const type = text => { name.value = text; name.dispatchEvent(new Event('input', { bubbles: true })); };
+  type(' ');
+  type('M'); type('My deck');
+  const deck = await until(async () => (await stored()).decks.find(d => d.name === 'My deck'), 'the save');
+  eq([(await stored()).decks.length, $('.deck-name') === name, win.document.activeElement === name, win.location.hash],
+    [3, true, true, `#deck/${deck.id}`]);
+});
+withApp('a deck from scratch that stays empty is not kept', async ({ $, go, act }) => {
+  await go('#decks', '.deck-card');
+  await act('deck-new');
+  await until(() => $('#deck-add'), 'the field');
+  await go('#decks', '.deck-card');
+  eq([(await stored()).decks.length, $('#app').querySelectorAll('.deck-card').length], [2, 2]);
+});
+const deckButtons = $ => [...$('#app').querySelectorAll('.decks-head button')].map(b => b.textContent);
+const groups = $ => [...$('#app').querySelectorAll('.deck-group')].map(g => [g.querySelector('h3').textContent, g.querySelectorAll('.deck-card').length]);
+withApp('decks are grouped into built and not built', async ({ $, go, act }) => {
+  await go('#decks', '.deck-card');
+  eq(groups($), [['Built 1 · holding 3 cards', 1], ['Not built 1', 1]]);
+  eq([$('.deck-group .pill').textContent, deckButtons($), $('#app .empty')], ['Built', ['Import deck', 'Create from scratch', 'Print cards'], null]);
+  await go('#deck/other', '[data-act="deck-unbuild"]');
+  await act('deck-unbuild');
+  await go('#decks', '.deck-card');
+  eq(groups($), [['Not built 2', 2]]);
+});
+withApp('without decks, the Decks page offers two ways to add one', async ({ $, go, act }) => {
+  await go('#decks', '.deck-tiles');
+  eq([[...$('#app').querySelectorAll('.tile')].map(b => [b.querySelector('b').textContent, b.querySelector('span').textContent]), $('.deck-tiles + .empty').textContent, $('.decks-head')],
+    [[['Import deck', 'Paste a deck, or find one on NetrunnerDB you can build'], ['Create from scratch', 'Start empty and add cards by name']], 'No decks yet.', null]);
+  await act('deck-new');
+  await until(() => $('#deck-add'), 'the new deck');
+}, [], { version: 2, onboarded: true, owned: {}, packStatus: {}, printQueue: [], decks: [], meta: { updated: '2026-12-01T10:00:00.000Z' } });
+withApp('the result follows a count changed in the card details', async ({ $, go, act }) => {
+  (await go('#import', '#check-in')).value = '3x Ice Wall';
+  await act('check');
+  eq((await until(() => $('.import-result .banner'), 'the result')).textContent, 'To build: print 1.');
+  await act('card');
+  (await until(() => $('#modal [data-act="print-n"][data-d="1"]'), 'the count')).click();
+  await until(async () => (await stored()).owned[26001].n === 3, 'the save');
+  eq($('.import-result .banner').textContent, 'Ready to build from free cards.');
+});
+for (const [name, button, page] of [['saving', 'check-save', '.deck-page:not(.import-result)'], ['closing', 'check-close', '.deck-card']]) {
+  withApp(`Back after ${name} an import leads to the paste tab, and then to Decks`, async ({ $, win, go, act }) => {
+    await go('#decks', '.deck-card');
+    await act('import-open');
+    (await until(() => $('#check-in'), 'the paste tab')).value = '3x Hedge Fund';
+    await act('check');
+    await act(button);
+    await until(() => $(page), 'the next page');
+    win.history.back();
+    await until(() => win.location.hash === '#import' && $('#check-in'), 'the paste tab again');
+    win.history.back();
+    await until(() => win.location.hash === '#decks' && $('.deck-card'), 'the decks');
+  });
+}
+let answerLink;
+withApp('a deck link that answers after you left the page does not bring you back', async ({ $, win, go, act }) => {
+  (await go('#import', '#check-in')).value = 'https://netrunnerdb.com/en/decklist/7/linked';
+  await act('check');
+  await until(() => answerLink, 'the request');
+  await go('#decks', '.deck-card');
+  answerLink(new Response(JSON.stringify({ data: [{ name: 'Linked', cards: { 30075: 3 } }] })));
+  await new Promise(r => setTimeout(r, 200));
+  eq([win.location.hash, $('.import-result')], ['#decks', null]);
+}, [[`${API}decklist/7`, () => new Promise(r => { answerLink = r; })]]);
+withApp('a deck link is read, without the cards the app does not know', async ({ $, go, act }) => {
+  (await go('#import', '#check-in')).value = 'https://netrunnerdb.com/en/decklist/7/linked';
+  await act('check');
+  await until(() => $('.import-result'), 'the result');
+  eq([$('.import-result h1').textContent, $('.import-result .muted').textContent.includes('3 cards'), $('.import-result pre').textContent], ['Linked', true, '99999']);
 }, [[`${API}decklist/7`, json([{ name: 'Linked', cards: { 30075: 3, 99999: 1 } }])]]);
+const publishedDecks = [[`${API}decklists/by_date/`, url => json([{ id: 5, name: 'Published', date_creation: new Date().toISOString(), user_name: 'Ann', cards: { 30075: 2 } }])(url)],
+  [`${API}mwl`, json([{ code: 'standard-1', name: 'Standard', date_start: '2026-01-01', active: true, cards: {} }])],
+  [`${V3}formats/startup`, json({ attributes: { active_card_pool_id: 'pool' } })], [`${V3}card_pools/pool`, json({ attributes: { card_cycle_ids: ['gateway'] } })]];
 withApp('published decks are found and can be saved', async ({ $, go, act }) => {
   await go('#find', '[data-act="find-fetch"]');
   await act('find-fetch');
@@ -239,9 +365,26 @@ withApp('published decks are found and can be saved', async ({ $, go, act }) => 
   await act('find-save');
   const deck = await until(async () => (await stored()).decks[2], 'the save');
   eq([deck.name, deck.cards, deck.source], ['Published', { 30075: 2 }, 'https://netrunnerdb.com/en/decklist/5']);
-}, [[`${API}decklists/by_date/`, url => json([{ id: 5, name: 'Published', date_creation: new Date().toISOString(), user_name: 'Ann', cards: { 30075: 2 } }])(url)],
-  [`${API}mwl`, json([{ code: 'standard-1', name: 'Standard', date_start: '2026-01-01', active: true, cards: {} }])],
-  [`${V3}formats/startup`, json({ attributes: { active_card_pool_id: 'pool' } })], [`${V3}card_pools/pool`, json({ attributes: { card_cycle_ids: ['gateway'] } })]]);
+}, publishedDecks);
+withApp('a published deck opens without being saved', async ({ $, win, go, act }) => {
+  await go('#find', '[data-act="find-fetch"]');
+  await act('find-fetch');
+  (await until(() => $('.find-row b a'), 'the results')).click();
+  await until(() => $('.import-result'), 'the deck');
+  eq([win.location.hash, $('.import-result h1').textContent, $('.import-result .muted').textContent.includes('not saved'), $('.banner').textContent,
+    $('.import-result td [data-act="card"]').textContent, $('.import-result a[target]').href, (await stored()).decks.length],
+    ['#find/5', 'Published', true, 'Ready to build from free cards.', 'Hedge Fund', 'https://netrunnerdb.com/en/decklist/5', 2]);
+  win.history.back();
+  await until(() => win.location.hash === '#find' && $('.find-row'), 'the results again');
+  await go('#find/5', '.import-result');
+  await act('find-save');
+  const deck = await until(async () => (await stored()).decks[2], 'the save');
+  eq([deck.name, deck.cards, deck.source, win.location.hash], ['Published', { 30075: 2 }, 'https://netrunnerdb.com/en/decklist/5', `#deck/${deck.id}`]);
+}, publishedDecks);
+withApp('a published deck that is not known leads to the search', async ({ $, win }) => {
+  win.location.hash = '#find/99';
+  await until(() => win.location.hash === '#find' && $('#find h2'), 'the search');
+});
 withApp('a PDF goes into the print queue, and printed cards into the collection', async ({ $, go, act }) => {
   await go('#deck/other', '.deck-page');
   await act('proxy-open');

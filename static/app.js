@@ -558,6 +558,9 @@ async function parseDeckInput(text) {
 
 /* ---------- view state and routing ---------- */
 
+// The deck being imported: the pasted text, and the checked deck or what's wrong with it.
+const noCheck = () => ({ text: '', result: null, error: '' });
+
 const UI = {
   view: '', arg: '',
   filters: Object.assign({ q: '', side: '', faction: '', type: '', set: '', show: 'all', hideRotated: false, sort: 'name', dir: 'asc' }, store.get('filters', {})),
@@ -565,7 +568,7 @@ const UI = {
   setsHideRotated: store.get('setsHideRotated', false),
   lfocus: null, // the Collection row picked for typing counts
   welcome: { complete: {}, partial: {}, decks: '' },
-  check: { text: '', result: null, error: '' },
+  check: noCheck(),
   modal: null,
   // Stats screen options, remembered like the Collection filters.
   stats: Object.assign({ side: '', hideRotated: false, sort: 'release', hideUnowned: true }, store.get('stats', {})),
@@ -574,6 +577,7 @@ const UI = {
   // Print cards for several decks: the decks picked (none at first, this visit only), which cards, and whether
   // each deck starts a new page (both remembered).
   print: Object.assign({ ids: new Set(), mode: 'missing', split: false }, store.get('printDecks', {}), { ids: new Set() }),
+  newDeck: null, // a deck made from scratch, until it has something to save
   deckEdit: null, // the deck whose cards are being edited (Edit cards on its page)
   deckGroup: store.get('deckGroup', 'type') === 'set' ? 'set' : 'type', // a deck's cards by type or by set (remembered)
 };
@@ -615,8 +619,8 @@ function render() {
   $('#menu-publisher').innerHTML = publisherSeg();
   renderPrintMenu();
   backupNote();
-  // Pages opened from another one light up its tab: a deck and Find under Decks, Add by set and setup under Cards.
-  const parent = { deck: 'decks', find: 'decks', proxies: 'decks', print: 'decks', sets: 'collection', welcome: 'collection', setup: 'collection' }[UI.view] || UI.view;
+  // Pages opened from another one light up its tab: a deck and Import deck under Decks, Add by set and setup under Cards.
+  const parent = { deck: 'decks', import: 'decks', find: 'decks', proxies: 'decks', print: 'decks', sets: 'collection', welcome: 'collection', setup: 'collection' }[UI.view] || UI.view;
   for (const a of $$('.tabs a')) {
     const on = a.dataset.tab === parent;
     a.classList.toggle('on', on);
@@ -624,7 +628,7 @@ function render() {
   }
   const app = $('#app');
   FIND.scored = null; // the collection or decks may have changed
-  const views = { welcome: viewWelcome, setup: viewSetup, collection: viewCollection, sets: viewSets, decks: viewDecks, deck: viewDeck, stats: viewStats, find: viewFind, proxies: viewProxies, print: viewPrintDecks, draft: viewDraft };
+  const views = { welcome: viewWelcome, setup: viewSetup, collection: viewCollection, sets: viewSets, decks: viewDecks, deck: viewDeck, stats: viewStats, import: viewImport, find: viewFind, proxies: viewProxies, print: viewPrintDecks, draft: viewDraft };
   (views[UI.view] || viewCollection)(app);
   renderModal();
 }
@@ -1198,47 +1202,87 @@ function deckBadge(sum, built) {
       sum.print && `<span class="pill print">${sum.print} to print</span>`].filter(Boolean).join(' ');
 }
 
-// Sub-tabs of the Decks page: your own decks, and decklists published on NetrunnerDB.
-const decksTabs = cur => `<nav class="seg subtabs">${[['decks', 'My decks'], ['find', 'Find on NetrunnerDB']]
-  .map(([v, l]) => `<a class="${cur === v ? 'on' : ''}" href="#${v}">${l}</a>`).join('')}</nav>`;
+// Import deck has two tabs, and opens the one used last.
+const IMPORT_TABS = [['import', 'Paste a deck'], ['find', 'Find on NetrunnerDB']];
+const importHash = () => store.get('importTab', '') === 'find' ? '#find' : '#import';
+
+function importHead(tab) {
+  store.set('importTab', tab);
+  return `<a href="#decks" class="back">← Decks</a>
+    <h1>Import deck</h1>
+    <nav class="seg subtabs">${IMPORT_TABS.map(([v, l]) => `<a class="${tab === v ? 'on' : ''}" href="#${v}">${l}</a>`).join('')}</nav>`;
+}
 
 function viewDecks(app) {
+  if (!S.decks.length) {
+    app.innerHTML = `
+    <div class="tiles deck-tiles">
+      <button class="tile" data-act="import-open"><b>Import deck</b><span>Paste a deck, or find one on NetrunnerDB you can build</span></button>
+      <button class="tile" data-act="deck-new"><b>Create from scratch</b><span>Start empty and add cards by name</span></button>
+    </div>
+    <p class="empty">No decks yet.</p>`;
+    return;
+  }
   const locks = computeLocks();
-  const C = UI.check;
-  const built = S.decks.filter(d => d.built);
+  const held = [...locks.values()].flat().reduce((a, l) => a + l.qty, 0);
+  const built = S.decks.filter(d => d.built), unbuilt = S.decks.filter(d => !d.built);
+  const group = (name, decks, note = '') => decks.length ? `
+    <section class="deck-group">
+      <h3>${name} <span class="muted">${decks.length}${note}</span></h3>
+      <div class="deck-grid">${decks.map(d => deckCard(d, locks)).join('')}</div>
+    </section>` : '';
   app.innerHTML = `
-  <div class="decks">
-    ${decksTabs('decks')}
-    <section class="check-panel">
-      <h2>Can I build this?</h2>
-      <p class="muted">Paste a deck list (plain text from NetrunnerDB, Jinteki.net, …) or a NetrunnerDB deck link.</p>
-      <textarea id="check-in" rows="6" placeholder="https://netrunnerdb.com/en/decklist/…&#10;or&#10;Zahya Sadeghi: Versatile Smuggler&#10;3x Sure Gamble&#10;…">${esc(C.text)}</textarea>
-      <div class="row" id="check-row">${checkButtons(C)}</div>
-      <div id="check-out">${C.error ? `<p class="error">${esc(C.error)}</p>` : C.result ? checkResult(C.result, locks) : ''}</div>
-    </section>
-    <section>
-      <div class="decks-head">
-        <h2>Your decks <span class="muted">${S.decks.length ? `· ${built.length} built, holding ${[...locks.values()].flat().reduce((a, l) => a + l.qty, 0)} cards` : ''}</span></h2>
-        ${S.decks.length ? '<button data-act="print-open">Print cards for several decks</button>' : ''}
-      </div>
-      ${S.decks.length ? `<div class="deck-grid">${S.decks.map(d => deckCard(d, locks)).join('')}</div>`
-        : '<p class="empty">No decks yet. Check a list above and save it, or start an empty deck.</p>'}
-    </section>
+  <div class="decks-head">
+    <h2>Your decks</h2>
+    <div class="decks-add">
+      <button class="primary" data-act="import-open">Import deck</button>
+      <button class="primary" data-act="deck-new">Create from scratch</button>
+    </div>
+    <button data-act="print-open" title="Print cards for several decks">Print cards</button>
+  </div>
+  ${group('Built', built, ` · holding ${plural(held, 'card')}`)}
+  ${group('Not built', unbuilt)}`;
+}
+
+function viewImport(app) {
+  const C = UI.check;
+  if (UI.arg === 'result') {
+    if (C.result) app.innerHTML = checkedDeck(C.result); else location.replace('#import');
+    return;
+  }
+  app.innerHTML = `
+  <div class="import-page">
+    ${importHead('import')}
+    <p class="muted">Paste a deck list or a NetrunnerDB deck link. You'll see if you can build it before you save it.</p>
+    <textarea id="check-in" rows="12" aria-label="Deck list or link" placeholder="https://netrunnerdb.com/en/decklist/…&#10;or&#10;Zahya Sadeghi: Versatile Smuggler&#10;3x Sure Gamble&#10;…">${esc(C.text)}</textarea>
+    <div class="row"><button class="primary" data-act="check">Can I build this?</button></div>
+    <div id="check-error">${C.error ? `<p class="error">${esc(C.error)}</p>` : ''}</div>
   </div>`;
 }
 
-// Check is the step to take until a list is checked; then saving it is, from the button under the result.
-const checkButtons = C => `<button class="${C.result ? '' : 'primary'}" data-act="check">Check</button>
-  <button data-act="deck-new">New empty deck</button>`;
-
-function checkResult(deck, locks) {
-  const { rows, sum } = planDeck(deck, locks);
-  const problems = rows.filter(r => r.print || r.printing || r.borrowN);
+// A deck that isn't saved: a checked one, or one found on NetrunnerDB.
+function unsavedDeck(deck, sum, { back, about = '', buttons, cards }) {
+  const id = deckIdentity(deck);
   return `
-    <div class="banner ${sum.status}">${esc(deck.name || 'Deck')}: ${plural(sum.size, 'card')} · ${statusText(sum, false)}</div>
-    <div class="row check-save"><button class="primary" data-act="check-save">Save “${esc(deck.name || 'Deck')}” to my decks</button></div>
-    ${problems.length ? `<table class="list compact"><tbody>${problems.map(r => planRow(r, null)).join('')}</tbody></table>` : ''}
-    ${deck.unknown?.length ? `<details class="unknown"><summary>${plural(deck.unknown.length, 'line')} not recognised</summary><pre>${esc(deck.unknown.join('\n'))}</pre></details>` : ''}`;
+  <div class="deck-page import-result">
+    ${back}
+    <h1>${esc(deckName(deck))}</h1>
+    <div class="muted">${id ? `${esc(id.title)} · ` : ''}${plural(sum.size, 'card')} · not saved${about}</div>
+    <div class="banner ${sum.status}">${statusText(sum, false)}</div>
+    <div class="row">${buttons}</div>
+    ${cards}
+    ${deck.unknown?.length ? `<details class="unknown"><summary>${plural(deck.unknown.length, 'line')} not recognised</summary><pre>${esc(deck.unknown.join('\n'))}</pre></details>` : ''}
+  </div>`;
+}
+
+function checkedDeck(deck) {
+  const { rows, sum } = planDeck(deck);
+  const problems = rows.filter(r => r.print || r.printing || r.borrowN);
+  return unsavedDeck(deck, sum, {
+    back: '<a href="#import" class="back">← Edit the list</a>',
+    buttons: '<button class="primary" data-act="check-save">Save to my decks</button><button data-act="check-close">Close without saving</button>',
+    cards: problems.length ? `<h3>Cards that aren't free</h3><table class="list compact"><tbody>${problems.map(r => planRow(r, null)).join('')}</tbody></table>` : '',
+  });
 }
 
 function deckCard(d, locks) {
@@ -1299,12 +1343,30 @@ function deckTools(deck) {
         <input id="deck-add" placeholder="Add a card by name…" autocomplete="off">
         <div id="deck-add-results" class="ac"></div>
       </div>
-      <span class="muted">Changes are saved as you go.</span>` : ''}
+      ${deck === UI.newDeck ? '' : '<span class="muted">Changes are saved as you go.</span>'}` : ''}
+    </div>`;
+}
+
+// What it takes to build the deck, and the buttons for it. A new deck has neither until it's saved.
+function deckState(deck, sum = planDeck(deck).sum) {
+  if (deck === UI.newDeck) return '<p class="muted">Not saved yet: add a card or a name.</p>';
+  return `
+    <div class="banner ${deck.built ? (sum.status === 'ok' ? 'built' : 'print') : sum.status}">${statusText(sum, deck.built)}</div>
+    <div class="row">
+      ${deck.built ? '<button class="primary" data-act="deck-unbuild">Deconstruct (return cards)</button>'
+        : sum.print ? `<button class="primary" data-act="proxy-open">Print cards (${sum.print})</button>`
+        : sum.printing ? '<button class="primary" disabled title="Waiting for cards being printed">Build it</button>'
+        : `<button class="primary" data-act="deck-build">${sum.status === 'ok' ? 'Build it (borrow cards)' : 'Take apart other decks and build…'}</button>`}
+      ${!deck.built ? [...sum.decks.entries()].map(([d, n]) => `<button data-act="deck-unbuild" data-id="${d.id}">Deconstruct ${esc(deckName(d))} <span class="muted">(has ${n} you need)</span></button>`).join('') : ''}
+      ${sum.print ? `<button data-act="show-print">Print list (${sum.print})</button>` : ''}
+      ${!deck.built && sum.print ? '' : '<button data-act="proxy-open">Print cards</button>'}
+      <button data-act="copy-deck">Deck list</button>
+      <button class="danger" data-act="deck-delete">Delete</button>
     </div>`;
 }
 
 function viewDeck(app) {
-  const deck = S.decks.find(d => d.id === UI.arg);
+  const deck = currentDeck();
   if (!deck) { app.innerHTML = '<p class="empty">Deck not found. <a href="#decks">Back to decks</a></p>'; return; }
   const { rows, sum } = planDeck(deck);
   const id = deckIdentity(deck);
@@ -1318,18 +1380,7 @@ function viewDeck(app) {
         <input class="deck-name" data-deck-field="name" value="${esc(deck.name)}" placeholder="Deck name">
         <div class="muted">${side ? side[0].toUpperCase() + side.slice(1) : 'No cards yet'} · ${plural(sum.size, 'card')}
           ${deck.source ? ` · <a href="${esc(deck.source)}" target="_blank" rel="noopener">source</a>` : ''}</div>
-        <div class="banner ${deck.built ? (sum.status === 'ok' ? 'built' : 'print') : sum.status}">${statusText(sum, deck.built)}</div>
-        <div class="row">
-          ${deck.built ? '<button class="primary" data-act="deck-unbuild">Deconstruct (return cards)</button>'
-            : sum.print ? `<button class="primary" data-act="proxy-open">Print cards (${sum.print})</button>`
-            : sum.printing ? '<button class="primary" disabled title="Waiting for cards being printed">Build it</button>'
-            : `<button class="primary" data-act="deck-build">${sum.status === 'ok' ? 'Build it (borrow cards)' : 'Take apart other decks and build…'}</button>`}
-          ${!deck.built ? [...sum.decks.entries()].map(([d, n]) => `<button data-act="deck-unbuild" data-id="${d.id}">Deconstruct ${esc(deckName(d))} <span class="muted">(has ${n} you need)</span></button>`).join('') : ''}
-          ${sum.print ? `<button data-act="show-print">Print list (${sum.print})</button>` : ''}
-          ${!deck.built && sum.print ? '' : '<button data-act="proxy-open">Print cards</button>'}
-          <button data-act="copy-deck">Deck list</button>
-          <button class="danger" data-act="deck-delete">Delete</button>
-        </div>
+        <div id="deck-state">${deckState(deck, sum)}</div>
         <textarea class="notes" data-deck-field="notes" rows="2" placeholder="Notes (e.g. which sleeves, which alt arts)">${esc(deck.notes || '')}</textarea>
       </div>
     </div>
@@ -1338,10 +1389,13 @@ function viewDeck(app) {
       <span class="seg small" title="By set: in binder order, to gather the cards">${[['type', 'By type'], ['set', 'By set']]
         .map(([v, l]) => `<button class="${UI.deckGroup === v ? 'on' : ''}" data-act="deck-group" data-v="${v}">${l}</button>`).join('')}</span>
     </div>
-    ${deckGroups(rows).map(g => `<h3>${g.head} <span class="muted">${g.rows.reduce((a, r) => a + r.qty, 0)}</span></h3>
-        <table class="list compact"><tbody>${g.rows.map(r => planRow(r, deck)).join('')}</tbody></table>`).join('')}
+    ${cardTables(rows, deck)}
   </div>`;
 }
+
+// The cards of a deck, in groups. deck: the one on its page, or null if its cards can't be edited.
+const cardTables = (rows, deck) => deckGroups(rows).map(g => `<h3>${g.head} <span class="muted">${g.rows.reduce((a, r) => a + r.qty, 0)}</span></h3>
+  <table class="list compact"><tbody>${g.rows.map(r => planRow(r, deck)).join('')}</tbody></table>`).join('');
 
 // A deck's cards by type (as deck lists are written), or by the product of the printing you own, in binder order.
 function deckGroups(rows) {
@@ -2200,9 +2254,8 @@ async function fetchDecklists() {
 function scoreDecklists() {
   const locks = computeLocks(), rules = formatRules(), queued = queuedByTitle();
   return FIND.cache.decks.map(d => {
-    const cards = {};
-    let unknown = 0;
-    for (const [code, q] of Object.entries(d.cards)) if (DB.byCode.has(code)) cards[code] = q; else unknown += q;
+    const { cards, unknown: codes } = knownCards(d);
+    const unknown = codes.reduce((a, code) => a + d.cards[code], 0);
     const deck = { cards };
     const { sum } = planDeck(deck, locks, queued);
     const id = deckIdentity(deck);
@@ -2226,8 +2279,37 @@ function findResults() {
   return list.sort(sorts[f.sort] || sorts.missing);
 }
 
+// The cards of a published deck that the app knows, and the codes of the others.
+function knownCards(d) {
+  const cards = {}, unknown = [];
+  for (const [code, q] of Object.entries(d.cards)) if (DB.byCode.has(code)) cards[code] = q; else unknown.push(code);
+  return { cards, unknown };
+}
+const publishedUrl = d => `https://netrunnerdb.com/en/decklist/${d.id}`;
+const publishedDeck = id => FIND.cache?.decks.find(d => d.id === +id);
+
+// A published deck, opened from the results: #find/<its number on NetrunnerDB>.
+function viewPublished(app) {
+  if (!FIND.cache) {
+    app.innerHTML = '<p class="loading">Loading cached decklists…</p>';
+    loadFindCache().then(() => { if (UI.view === 'find') render(); });
+    return;
+  }
+  const d = publishedDeck(UI.arg);
+  if (!d) { location.replace('#find'); return; }
+  const deck = { name: d.name, ...knownCards(d) };
+  const { rows, sum } = planDeck(deck);
+  app.innerHTML = unsavedDeck(deck, sum, {
+    back: '<a href="#find" class="back">← Find on NetrunnerDB</a>',
+    about: ` · by ${esc(d.user)} · <a href="${publishedUrl(d)}" target="_blank" rel="noopener">on NetrunnerDB</a>`,
+    buttons: `<button class="primary" data-act="find-save" data-id="${d.id}">Save to my decks</button>`,
+    cards: cardTables(rows, null),
+  });
+}
+
 function viewFind(app) {
-  app.innerHTML = '<div class="find" id="find"><p class="loading">Loading cached decklists…</p></div>';
+  if (UI.arg) return viewPublished(app);
+  app.innerHTML = `<div class="import-page">${importHead('find')}<div class="find" id="find"><p class="loading">Loading cached decklists…</p></div></div>`;
   loadFindCache().then(renderFind);
 }
 
@@ -2238,7 +2320,6 @@ function renderFind() {
   const factions = f.side === 'corp' ? CORP_FACTIONS : f.side === 'runner' ? RUNNER_FACTIONS : [...RUNNER_FACTIONS, ...CORP_FACTIONS];
   const stale = daysToFetch(cache, f.months).length;
   box.innerHTML = `
-    ${decksTabs('find')}
     <section class="check-panel">
       <h2>Find decks I can build</h2>
       <p class="muted">Checks decklists published on NetrunnerDB against your free cards.
@@ -2285,7 +2366,7 @@ function findRow(r) {
   return `<div class="find-row" style="--fc:${id ? fcolor(id.faction) : '#888'}">
     <div class="deck-id">${id ? cardImg(id.newest.code, id.title, 'small') : '<span class="ph">No identity</span>'}</div>
     <div class="deck-info">
-      <b><a href="https://netrunnerdb.com/en/decklist/${d.id}" target="_blank" rel="noopener">${esc(d.name)}</a></b>
+      <b><a href="#find/${d.id}">${esc(deckName(d))}</a></b>
       <span class="muted">${id ? esc(id.title) : ''}</span>
       <span class="muted">${esc(d.user)} · ${d.date} · ♥ ${d.votes} · ★ ${d.favs}${d.badge ? ' · 🏆' : ''}</span>
       <span>${pills}</span>
@@ -2409,13 +2490,16 @@ function refresh(key) {
     el.outerHTML = printingRow(t, DB.byCode.get(el.dataset.code), locks, span);
   }
   if ($('#stats')) $('#stats').innerHTML = `${collectionStats(locks)} <span class="muted">· showing ${UI.resultsCount}</span>`;
-  if (['deck', 'decks', 'stats', 'proxies', 'print'].includes(UI.view)) render();
+  if (['deck', 'decks', 'import', 'stats', 'proxies', 'print'].includes(UI.view) || (UI.view === 'find' && UI.arg)) render();
   else renderModal();
 }
 
 /* ---------- actions ---------- */
 
-const currentDeck = () => S.decks.find(d => d.id === UI.arg);
+const currentDeck = () => S.decks.find(d => d.id === UI.arg) || (UI.newDeck?.id === UI.arg ? UI.newDeck : undefined);
+
+// The result is over, so the next page takes its place: Back would only lead to the paste tab twice.
+const leaveCheck = hash => { UI.check = noCheck(); location.replace(hash); };
 
 const act = {
   'card': el => {
@@ -2580,32 +2664,33 @@ const act = {
     const C = UI.check;
     const text = C.text = $('#check-in').value;
     C.error = ''; C.result = null;
+    // While a deck link was loading, the list can have changed or the page been left.
+    const gone = () => UI.check !== C || C.text !== text || UI.view !== 'import';
     try {
       const d = await parseDeckInput(text);
-      // Edited while a deck link was loading: this result is for a list that isn't in the box any more.
-      if (UI.check.text !== text) return;
+      if (gone()) return;
       if (!Object.keys(d.cards).length) throw new Error('No cards recognised in that list.');
       C.result = { id: 'check', name: d.name || 'Checked deck', cards: d.cards, unknown: d.unknown, source: d.source || '' };
-    } catch (e) { if (UI.check.text !== text) return; C.error = e.message; }
-    render();
+    } catch (e) { if (gone()) return; C.error = e.message; return render(); }
+    location.hash = '#import/result';
   },
   'check-save': () => {
     const r = UI.check.result;
     if (!r) return;
     const deck = newDeck(r.name, r.cards, r.source);
-    UI.check = { text: '', result: null, error: '' };
-    location.hash = '#deck/' + deck.id;
+    leaveCheck('#deck/' + deck.id);
   },
+  'check-close': () => leaveCheck('#decks'),
   'find-fetch': () => fetchDecklists(),
   'find-stop': () => { FIND.stop = true; },
   'find-side': el => { UI.find.side = el.dataset.v; UI.find.faction = ''; store.set('findFilters', UI.find); renderFind(); },
   'find-save': el => {
-    const r = FIND.scored?.find(x => x.d.id === +el.dataset.id);
-    if (!r) return;
-    location.hash = '#deck/' + newDeck(r.d.name, r.cards, `https://netrunnerdb.com/en/decklist/${r.d.id}`).id;
+    const d = publishedDeck(el.dataset.id);
+    if (!d) return;
+    location.hash = '#deck/' + newDeck(d.name, knownCards(d).cards, publishedUrl(d)).id;
   },
-  // A new empty deck opens ready for cards.
-  'deck-new': () => { const id = newDeck('New deck', {}).id; UI.deckEdit = id; location.hash = '#deck/' + id; },
+  // A deck from scratch opens ready for cards.
+  'deck-new': () => { const { id } = UI.newDeck = makeDeck('', {}); UI.deckEdit = id; location.hash = '#deck/' + id; },
   // Edit cards / Stop editing.
   'deck-edit': () => { UI.deckEdit = UI.deckEdit === UI.arg ? null : UI.arg; render(); focusIfNoKeyboard($('#deck-add')); },
   'deck-build': () => {
@@ -2636,6 +2721,7 @@ const act = {
   'deck-add': el => {
     const deck = currentDeck();
     deckAdjust(deck, el.dataset.key, 1);
+    keepDeck(deck);
     save(); render();
     $('#deck-add').focus();
   },
@@ -2657,6 +2743,7 @@ const act = {
     const deck = currentDeck();
     startPdf(deck.id, proxyImages(proxyList(deck, proxyMode(deck))), deckName(deck), `${safeFileName(deck.name) || 'Deck'} cards.pdf`, [deck.id]);
   },
+  'import-open': () => { location.hash = importHash(); },
   'print-open': () => { $('#pq').open = false; location.hash = '#print'; },
   'print-deck': el => { UI.print.ids[el.checked ? 'add' : 'delete'](el.dataset.id); render(); },
   'print-all': el => { UI.print.ids = el.dataset.v === 'all' ? new Set(S.decks.map(d => d.id)) : new Set(); render(); },
@@ -2790,11 +2877,20 @@ async function restoreFile(file) {
   $('#restore-file').value = '';
 }
 
-function newDeck(name, cards, source = '') {
-  const deck = { id: uid(), name, built: false, cards: { ...cards }, source, notes: '', created: new Date().toISOString() };
+const makeDeck = (name, cards, source = '') => ({ id: uid(), name, built: false, cards: { ...cards }, source, notes: '', created: new Date().toISOString() });
+
+function newDeck(name, cards, source) {
+  const deck = makeDeck(name, cards, source);
   S.decks.push(deck);
   save();
   return deck;
+}
+
+// Adds a deck made from scratch to your decks, once it has something to save.
+function keepDeck(deck) {
+  if (deck !== UI.newDeck) return;
+  S.decks.push(deck);
+  UI.newDeck = null;
 }
 
 /* ---------- print queue ---------- */
@@ -2961,13 +3057,9 @@ document.addEventListener('input', e => {
   if (el.id === 'deck-add') $('#deck-add-results').innerHTML = addCardResults(el.value, currentDeck());
   if (el.id === 'check-in') {
     const C = UI.check;
-    C.text = el.value;
-    // A result is for the list as it was checked: once the list changes, Check is the next step again.
-    if (C.result || C.error) {
-      C.result = null; C.error = '';
-      $('#check-row').innerHTML = checkButtons(C);
-      $('#check-out').innerHTML = '';
-    }
+    // A result is for the list as it was checked.
+    C.text = el.value; C.result = null; C.error = '';
+    $('#check-error').innerHTML = '';
   }
   if (el.id === 'find-q') {
     clearTimeout(searchTimer);
@@ -2977,7 +3069,14 @@ document.addEventListener('input', e => {
   // before it does (the save when the page is hidden only covers changes it knows about).
   // One edit of a field counts once towards "changes since backup", not once per pause in typing.
   if (el.dataset.deckField) {
-    currentDeck()[el.dataset.deckField] = el.value;
+    const deck = currentDeck();
+    deck[el.dataset.deckField] = el.value;
+    if (deck === UI.newDeck) {
+      if (!el.value.trim()) return;
+      keepDeck(deck);
+      // Only this part: drawing the whole page would take the focus from the field.
+      $('#deck-state').innerHTML = deckState(deck);
+    }
     save(!el.dataset.editing);
     el.dataset.editing = '1';
   }
@@ -3001,7 +3100,12 @@ document.addEventListener('keydown', e => {
 // Card images that NetrunnerDB doesn't have fall back to the title placeholder.
 document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.classList.add('broken'); }, true);
 
-window.addEventListener('hashchange', () => { UI.modal = null; route(); });
+window.addEventListener('hashchange', () => {
+  UI.modal = null;
+  route();
+  // Opened from far down the results, a published deck would start halfway.
+  if (UI.view === 'find' && UI.arg) window.scrollTo(0, 0);
+});
 
 // The tab of the page you're on goes to its top.
 $('.tabs').addEventListener('click', e => {
