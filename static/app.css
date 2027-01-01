@@ -343,7 +343,7 @@ a.sx-row:hover { background: var(--panel2); }
   position: relative; display: flex; gap: 20px; width: min(920px, 100%); max-height: calc(100vh - 32px); overflow: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px;
 }
-.modal-img { position: relative; flex: 0 0 300px; aspect-ratio: 300 / 419; border-radius: 10px; overflow: hidden; background: var(--panel2); }
+.modal-img { position: relative; flex: 0 0 300px; align-self: center; aspect-ratio: 300 / 419; border-radius: 10px; overflow: hidden; background: var(--panel2); }
 .modal-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
 .modal-img img.broken { display: none; }
 .modal-body { flex: 1; min-width: 0; }

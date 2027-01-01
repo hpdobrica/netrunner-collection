@@ -126,6 +126,12 @@ withApp('on a phone, the previous and next buttons of card details stay in place
   }
   eq([heights.size > 1, $('.modal-box').scrollHeight >= $('.modal-box').clientHeight], [true, true]);
 });
+withApp('card details show the whole image, centered beside a longer text', async ({ $ }) => {
+  $('#items tr[data-code="30030"] [data-act="card"]').click();
+  const { width, height, top, bottom } = (await until(() => $('.modal-img'), 'the card')).getBoundingClientRect(), box = $('.modal-box').getBoundingClientRect();
+  eq([$('.modal-body').getBoundingClientRect().height > height, (width / height).toFixed(2)], [true, (300 / 419).toFixed(2)]);
+  eq(Math.abs((top - box.top) - (box.bottom - bottom)) < 1, true, 'the space above and below the image');
+});
 
 const shown = ({ win }) => win.document.querySelector('#menu-publisher .on').textContent;
 withApp('someone new can add a collection, with only Null Signal products shown', async app => {
